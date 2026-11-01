@@ -43,7 +43,7 @@ export default function BottomSheet({
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-white/20" />
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-[19px] font-semibold tracking-tight">{title}</h2>
+            <h2 className="display text-[26px] font-bold leading-tight">{title}</h2>
             {subtitle && <p className="muted mt-0.5 text-[13px]">{subtitle}</p>}
           </div>
           {dismissible && onClose && (

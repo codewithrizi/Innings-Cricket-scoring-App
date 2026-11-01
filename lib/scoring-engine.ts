@@ -155,9 +155,13 @@ export interface TeamSetup {
   players: PlayerRef[];
 }
 
+export type BallKind = "TENNIS" | "HARD" | "TAPE" | "PUFF";
+
 export interface MatchSetup {
   matchId: string;
   title: string;
+  /** Ball used — drives the theme colour; PUFF uses Puff Ball Gully rules. */
+  ballType?: BallKind;
   rules: MatchRules;
   teamA: TeamSetup;
   teamB: TeamSetup;

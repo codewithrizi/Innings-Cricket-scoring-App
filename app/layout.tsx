@@ -1,7 +1,12 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/manrope";
+import "@fontsource/barlow-condensed/600.css";
+import "@fontsource/barlow-condensed/700.css";
+import "@fontsource/barlow-condensed/800.css";
 import "./globals.css";
 import IOSBottomNav from "@/components/IOSBottomNav";
 import ContrastBoot from "@/components/ContrastBoot";
+import SplashIntro from "@/components/SplashIntro";
 
 export const metadata: Metadata = {
   title: { default: "Innings — Cricket Scoring", template: "%s · Innings" },
@@ -12,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0A0D14",
+  themeColor: "#0A0F24",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -27,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ContrastBoot />
       </head>
       <body className="font-sans">
+        <SplashIntro />
         <main className="mx-auto min-h-[100dvh] w-full max-w-md pb-[calc(96px+env(safe-area-inset-bottom))]">{children}</main>
         <IOSBottomNav />
       </body>

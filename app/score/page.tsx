@@ -1,13 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
-import { ChevronRight, Coins, Lock, Minus, Plus, Shield, Wind } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Check, ChevronRight, Coins, Lock, Minus, Plus, Shield } from "lucide-react";
+import BallIcon, { BALLS, BALL_NAME } from "@/components/BallIcon";
 import { newId, saveMatch } from "@/lib/local-matches";
-import { DEFAULT_EXTRAS, DEFAULT_LOCAL_RULES, gullyPuffRules, presetRules, validateSetup, type MatchPreset, type MatchSetup, type PlayerRef } from "@/lib/scoring-engine";
+import { DEFAULT_EXTRAS, DEFAULT_LOCAL_RULES, gullyPuffRules, presetRules, validateSetup, type BallKind, type MatchPreset, type MatchSetup, type PlayerRef } from "@/lib/scoring-engine";
 
-type Step = "TEAMS" | "RULES" | "LINEUP" | "TOSS";
-type GameMode = "STANDARD" | "GULLY";
+type Step = "BALL" | "TEAMS" | "RULES" | "LINEUP" | "TOSS";
 
 interface TeamDraft {
   name: string;
@@ -76,9 +76,9 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint?: stri
 
 export default function NewMatchPage() {
   const router = useRouter();
-  const [step, setStep] = useState<Step>("TEAMS");
-  const [mode, setMode] = useState<GameMode>("STANDARD");
-  const gully = mode === "GULLY";
+  const [step, setStep] = useState<Step>("BALL");
+  const [ball, setBall] = useState<BallKind>("TENNIS");
+  const gully = ball === "PUFF";
   const [error, setError] = useState<string | null>(null);
 
   const [a, setA] = useState<TeamDraft>({ name: "Lahore Tigers", short: "LT", playersText: defaultPlayers("Tigers", 11), captain: 0, keeper: 1, bench: [] });
@@ -104,9 +104,20 @@ export default function NewMatchPage() {
 
   const overs = gully ? customOvers : preset === "T10" ? 10 : preset === "T20" ? 20 : preset === "ODI" ? 50 : customOvers;
 
-  const chooseMode = (m: GameMode) => {
-    setMode(m);
-    if (m === "GULLY") {
+  const chooseBall = (k: BallKind) => {
+    const wasGully = ball === "PUFF";
+    setBall(k);
+    if (k === "HARD" && preset === "CUSTOM") {
+      setPreset("T20");
+      setBowlerCap(4);
+      setPowerplay(6);
+    } else if (k !== "HARD" && preset === "T20" && ball === "HARD") {
+      setPreset("CUSTOM");
+      setBowlerCap(2);
+      setPowerplay(2);
+    }
+    if ((k === "PUFF") === wasGully) return;
+    if (k === "PUFF") {
       setA((d) => ({ ...d, playersText: defaultPlayers(d.name.split(" ").slice(-1)[0] || "Team A", 8), bench: [], keeper: -1 }));
       setB((d) => ({ ...d, playersText: defaultPlayers(d.name.split(" ").slice(-1)[0] || "Team B", 8), bench: [], keeper: -1 }));
       setCustomOvers(5);
@@ -119,6 +130,15 @@ export default function NewMatchPage() {
       setBowlerCap(2);
     }
   };
+  // Ball picked on the home screen (/score?ball=PUFF) skips straight to teams.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("ball") as BallKind | null;
+    if (q && ["TENNIS", "HARD", "TAPE", "PUFF"].includes(q)) {
+      chooseBall(q);
+      setStep("TEAMS");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const playersA = useMemo(() => parsePlayers(a.playersText), [a.playersText]);
   const playersB = useMemo(() => parsePlayers(b.playersText), [b.playersText]);
 
@@ -156,6 +176,7 @@ export default function NewMatchPage() {
     return {
       matchId: newId("m"),
       title: `${teamA.shortName} vs ${teamB.shortName} · ${overs} ov${gully ? " · Gully" : ""}`,
+      ballType: ball,
       rules,
       teamA,
       teamB,
@@ -165,7 +186,8 @@ export default function NewMatchPage() {
 
   const next = () => {
     setError(null);
-    if (step === "TEAMS") {
+    if (step === "BALL") setStep("TEAMS");
+    else if (step === "TEAMS") {
       if (playersA.length < 2 || playersB.length < 2) return setError("Each team needs at least 2 players.");
       if (!a.name.trim() || !b.name.trim()) return setError("Enter both team names.");
       setStep("RULES");
@@ -185,42 +207,67 @@ export default function NewMatchPage() {
     }
   };
 
-  const steps: Step[] = ["TEAMS", "RULES", "LINEUP", "TOSS"];
+  const steps: Step[] = ["BALL", "TEAMS", "RULES", "LINEUP", "TOSS"];
 
   return (
-    <div className="px-4 pt-4">
-      <h1 className="text-[30px] font-bold tracking-tight">New match</h1>
+    <div className="px-4 pt-4" data-ball={ball}>
+      <div className="flex items-end justify-between">
+        <h1 className="display text-[38px] font-extrabold leading-none">New match</h1>
+        {step !== "BALL" && (
+          <button onClick={() => setStep("BALL")} className="flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 py-1 pl-1 pr-3 text-[12px] font-semibold text-accent">
+            <BallIcon kind={ball} size={22} /> {BALL_NAME[ball]}
+          </button>
+        )}
+      </div>
       <div className="mt-3 flex gap-1.5">
         {steps.map((s, i) => (
           <button
             key={s}
             onClick={() => steps.indexOf(step) > i && setStep(s)}
-            className={`h-1 flex-1 rounded-full ${steps.indexOf(step) >= i ? "bg-pitch" : "bg-white/10"}`}
+            className={`h-1.5 flex-1 rounded-full transition-colors ${steps.indexOf(step) >= i ? "bg-accent" : "bg-white/10"}`}
             aria-label={`Step ${i + 1}`}
           />
         ))}
       </div>
 
+      {step === "BALL" && (
+        <div className="mt-6">
+          <p className="text-[15px] text-steel-300">Which ball are you playing with?</p>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            {BALLS.map((bt) => {
+              const active = ball === bt.kind;
+              return (
+                <button
+                  key={bt.kind}
+                  type="button"
+                  data-ball={bt.kind}
+                  onClick={() => chooseBall(bt.kind)}
+                  aria-pressed={active}
+                  className={`metal-card relative flex flex-col items-start p-4 text-left transition active:scale-[0.97] ${active ? "shadow-glow" : ""}`}
+                >
+                  <span className={`pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-accent blur-2xl transition-opacity ${active ? "opacity-30" : "opacity-10"}`} />
+                  {active && (
+                    <span className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-accent-ink">
+                      <Check size={14} strokeWidth={3} />
+                    </span>
+                  )}
+                  <BallIcon kind={bt.kind} size={64} className={`transition-transform ${active ? "scale-110" : ""}`} />
+                  <span className="display mt-3 text-[24px] font-bold leading-none">{bt.name}</span>
+                  <span className={`mt-1.5 text-[12px] leading-snug ${bt.kind === "PUFF" ? "text-puff-soft" : "text-steel-500"}`}>{bt.rules}</span>
+                </button>
+              );
+            })}
+          </div>
+          {gully && (
+            <div className="mt-4 rounded-2xl border border-puff/30 bg-puff/10 p-4 text-[13px] leading-relaxed text-puff-soft">
+              Puff ball uses your gully rules: one batter at a time, a touch off the bat is 1 run, four allowed, six is out, one-hand wall catch and body hit are out, wides score.
+            </div>
+          )}
+        </div>
+      )}
+
       {step === "TEAMS" && (
         <div className="mt-5 space-y-4">
-          <section className="grid grid-cols-2 gap-3">
-            {([
-              ["STANDARD", "Standard cricket", "Two batters, all formats"],
-              ["GULLY", "Puff Ball Gully", "Single batter · 6 is out"],
-            ] as const).map(([m, label, hint]) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => chooseMode(m)}
-                className={`metal-card p-4 text-left transition active:scale-[0.98] ${mode === m ? "ring-2 ring-pitch" : ""}`}
-              >
-                {m === "GULLY" && <Wind size={18} className="mb-2 text-amberx" />}
-                {m === "STANDARD" && <Shield size={18} className="mb-2 text-pitch" />}
-                <span className="block text-[15px] font-semibold">{label}</span>
-                <span className="mt-0.5 block text-[11px] text-steel-500">{hint}</span>
-              </button>
-            ))}
-          </section>
           {([
             ["A", a, setA, playersA],
             ["B", b, setB, playersB],
@@ -246,7 +293,7 @@ export default function NewMatchPage() {
       {step === "RULES" && gully && (
         <div className="mt-5 space-y-4">
           <section className="metal-card p-4">
-            <span className="label">Puff Ball Gully</span>
+            <span className="label">Puff ball match</span>
             <div className="mt-3 flex gap-2">
               {[3, 4, 5, 6, 8].map((o) => (
                 <button key={o} onClick={() => setCustomOvers(o)} className={`flex-1 rounded-xl border py-2 text-[13px] ${customOvers === o ? "border-pitch text-pitch" : "border-white/10"}`}>
@@ -260,7 +307,7 @@ export default function NewMatchPage() {
             <Toggle label="Re-bowl wides" hint="Wide does not count as a legal ball" checked={wideReball} onChange={setWideReball} />
           </section>
           <section className="metal-card p-4">
-            <span className="label">House rules</span>
+            <span className="label">Gully rules</span>
             <ul className="mt-3 space-y-2 text-[14px] text-steel-300">
               <li>• One batter at a time — no non-striker</li>
               <li>• Ball touches the bat = 1 run (no running, no 2s)</li>
@@ -376,7 +423,7 @@ export default function NewMatchPage() {
             </span>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {(["A", "B"] as const).map((k) => (
-                <button key={k} onClick={() => setTossWinner(k)} className={`rounded-2xl border px-3 py-4 text-[15px] font-semibold ${tossWinner === k ? "border-pitch bg-pitch/15" : "border-white/10 bg-white/[0.03]"}`}>
+                <button key={k} onClick={() => setTossWinner(k)} className={`rounded-2xl border px-3 py-4 text-[15px] font-semibold ${tossWinner === k ? "border-accent bg-accent/15" : "border-white/10 bg-white/[0.03]"}`}>
                   {(k === "A" ? a : b).name}
                 </button>
               ))}
@@ -384,7 +431,7 @@ export default function NewMatchPage() {
             <span className="label mt-5 block">Elected to</span>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {(["BAT", "BOWL"] as const).map((dcs) => (
-                <button key={dcs} onClick={() => setDecision(dcs)} className={`rounded-2xl border px-3 py-4 text-[15px] font-semibold ${decision === dcs ? "border-amberx bg-amberx/15 text-amberx" : "border-white/10 bg-white/[0.03]"}`}>
+                <button key={dcs} onClick={() => setDecision(dcs)} className={`rounded-2xl border px-3 py-4 text-[15px] font-semibold ${decision === dcs ? "border-accent bg-accent/15 text-accent" : "border-white/10 bg-white/[0.03]"}`}>
                   {dcs === "BAT" ? "Bat first" : "Bowl first"}
                 </button>
               ))}

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { deleteMatch, listMatchIds, loadMatch } from "@/lib/local-matches";
 import { formatOvers, replay, type MatchState } from "@/lib/scoring-engine";
+import BallIcon from "@/components/BallIcon";
 
 interface Row {
   id: string;
@@ -56,7 +57,10 @@ export default function RecentMatches({ limit, manage = false }: { limit?: numbe
           <li key={r.id} className="metal-card">
             <Link href={live ? `/match/${r.id}/score` : `/match/${r.id}`} className="block p-4 active:bg-white/[0.02]">
               <div className="flex items-center justify-between">
-                <span className="text-[13px] font-semibold text-steel-300">{r.title}</span>
+                <span className="flex items-center gap-2 text-[13px] font-semibold text-steel-300">
+                  {s && <BallIcon kind={s.setup.ballType ?? (s.setup.rules.singleBatter ? "PUFF" : "TENNIS")} size={20} />}
+                  {r.title}
+                </span>
                 {live ? (
                   <span className="flex items-center gap-1.5 rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-bold text-red-400">
                     <span className="h-1.5 w-1.5 animate-livepulse rounded-full bg-red-500" /> LIVE
@@ -78,7 +82,7 @@ export default function RecentMatches({ limit, manage = false }: { limit?: numbe
                   })}
                 </div>
               )}
-              {s?.result && <p className="mt-2 text-[13px] text-pitch">{s.result.summary}</p>}
+              {s?.result && <p className="mt-2 text-[13px] font-semibold text-pitch-glow">{s.result.summary}</p>}
             </Link>
             {manage && (
               <button

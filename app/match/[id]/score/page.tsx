@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowLeftRight, Eye, Languages, Radio, Share2, Sun, Undo2, Volume2, VolumeX } from "lucide-react";
 import BottomSheet, { ChoiceGrid } from "@/components/BottomSheet";
 import SafeAdSlot from "@/components/SafeAdSlot";
+import BallIcon from "@/components/BallIcon";
 import { useSpeech } from "@/hooks/useSpeech";
 import { useMatchChannel } from "@/hooks/useMatchChannel";
 import { calloutFor, commentaryFor, type CommentaryLang } from "@/lib/commentary";
@@ -237,9 +238,10 @@ export default function ScoreMatchPage() {
   const latestCommentary = commentaryBall ? commentaryFor(state, commentaryInningsIdx, commentaryBall, lang) : "Ready to score. First ball coming up.";
   const canScore = state.phase === "IN_PLAY";
   const gully = !!state.setup.rules.singleBatter;
+  const ballKind = state.setup.ballType ?? (gully ? "PUFF" : "TENNIS");
 
   return (
-    <div className="flex min-h-[100dvh] flex-col px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-2">
+    <div className="flex min-h-[100dvh] flex-col px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-2" data-ball={ballKind}>
       {/* ── Top bar ───────────────────────────────────────────── */}
       <header className="flex items-center justify-between py-2">
         <Link href="/matches" aria-label="Back" className="rounded-full bg-white/5 p-2.5 active:bg-white/10">
@@ -284,9 +286,12 @@ export default function ScoreMatchPage() {
 
       {/* ── Broadcast HUD ─────────────────────────────────────── */}
       <section className="metal-card px-4 py-3.5" aria-live="polite">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent via-accent to-transparent" />
+        <div className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-accent/15 blur-3xl" />
         <div className="flex items-start justify-between">
           <div>
             <div className="flex items-center gap-2">
+              <BallIcon kind={ballKind} size={22} />
               <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-bold tracking-wider text-steel-100">{sb.battingTeam.shortName}</span>
               <span className="label">Innings {inn.number}</span>
               {gully && <span className="rounded-md bg-amberx/15 px-1.5 py-0.5 text-[10px] font-bold text-amberx">GULLY</span>}
@@ -294,7 +299,7 @@ export default function ScoreMatchPage() {
               {sb.freeHit && <span className="animate-pulse rounded-md bg-leather px-1.5 py-0.5 text-[10px] font-bold text-white">FREE HIT</span>}
             </div>
             <div className="mt-1 flex items-baseline gap-2">
-              <span className="tabular text-[46px] font-bold leading-none tracking-tight">
+              <span key={`${sb.runs}-${sb.wickets}`} className="display animate-bump text-[60px] font-extrabold leading-none">
                 {sb.runs}
                 <span className="text-steel-500">/</span>
                 {sb.wickets}
@@ -308,7 +313,7 @@ export default function ScoreMatchPage() {
           <div className="grid grid-cols-1 gap-2 text-right">
             <div>
               <span className="label !text-[10px]">CRR</span>
-              <div className="tabular text-[17px] font-semibold">{sb.crr.toFixed(2)}</div>
+              <div className="display text-[24px] font-bold leading-none">{sb.crr.toFixed(2)}</div>
             </div>
             {sb.required ? (
               <div>
@@ -321,7 +326,7 @@ export default function ScoreMatchPage() {
             ) : (
               <div>
                 <span className="label !text-[10px]">Projected</span>
-                <div className="tabular text-[17px] font-semibold text-pitch">{sb.projected || "—"}</div>
+                <div className="display text-[24px] font-bold leading-none text-accent">{sb.projected || "—"}</div>
               </div>
             )}
           </div>
@@ -341,7 +346,7 @@ export default function ScoreMatchPage() {
             b ? (
               <div key={b.id} className={`grid grid-cols-[1fr_repeat(5,34px)] items-center text-[14px] tabular ${i === 0 ? "text-white" : "text-steel-300"}`}>
                 <span className="flex min-w-0 items-center gap-1.5 truncate font-medium">
-                  {i === 0 && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-pitch shadow-[0_0_8px_#10B981]" />}
+                  {i === 0 && <span className="h-2 w-2 shrink-0 rounded-full bg-accent shadow-[0_0_10px_rgb(var(--accent))]" />}
                   <span className="truncate">{b.name}</span>
                 </span>
                 <span className="text-right font-bold">{b.runs}</span>
@@ -583,16 +588,16 @@ function KeyBtn({
   const longFired = useRef(false);
   const toneCls =
     tone === "four"
-      ? "bg-gradient-to-b from-pitch-glow/30 to-pitch/15 text-pitch-glow border-pitch/40"
+      ? "bg-gradient-to-b from-pitch-glow/35 to-pitch/10 text-pitch-glow border-pitch/50"
       : tone === "six"
-        ? "bg-gradient-to-b from-amberx/30 to-amberx/10 text-amberx-soft border-amberx/40"
+        ? "bg-gradient-to-b from-amberx/40 to-amberx/10 text-amberx-soft border-amberx/50"
         : tone === "extra"
-          ? "bg-white/[0.04] text-amberx-soft border-white/10"
+          ? "bg-gradient-to-b from-tape/20 to-tape/5 text-tape-soft border-tape/30"
           : tone === "wicket"
             ? "bg-gradient-to-b from-leather-soft to-leather text-white border-leather-soft/60"
             : tone === "undo"
               ? "bg-white/[0.04] text-steel-300 border-white/10"
-              : "bg-gradient-to-b from-white/[0.09] to-white/[0.03] text-white border-white/10";
+              : "bg-gradient-to-b from-[#26306a] to-[#18204c] text-white border-white/10";
 
   const start = () => {
     if (!onLongPress || disabled) return;
@@ -624,7 +629,7 @@ function KeyBtn({
         }
         onClick();
       }}
-      className={`flex h-[56px] select-none items-center justify-center gap-2 rounded-2xl border text-[22px] font-bold tabular shadow-key transition active:translate-y-[1px] active:brightness-125 disabled:opacity-30 ${toneCls} ${className}`}
+      className={`display flex h-[56px] select-none items-center justify-center gap-2 rounded-2xl border text-[28px] font-bold shadow-key transition active:translate-y-[1px] active:brightness-125 disabled:opacity-30 ${toneCls} ${className}`}
     >
       {children}
     </button>
