@@ -39,7 +39,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: hasDatabase ? PrismaAdapter(prisma) : undefined,
   // Credentials provider requires JWT sessions.
   session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 60 },
-  secret: process.env.AUTH_SECRET,
+  // Falls back to the server-only JWT secret synced by the Supabase ↔ Vercel integration.
+  secret: process.env.AUTH_SECRET || process.env.SUPABASE_JWT_SECRET,
   trustHost: true,
   pages: { signIn: "/login" },
   providers,

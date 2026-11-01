@@ -1,6 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Innings — Cricket Scoring & Tournament Management Platform
 // Database: Supabase PostgreSQL (pooled via PgBouncer on :6543, direct on :5432)
+// Runtime URL: DATABASE_URL, or POSTGRES_PRISMA_URL from the Supabase ↔ Vercel integration (see lib/prisma.ts)
 // ─────────────────────────────────────────────────────────────────────────────
 
 generator client {

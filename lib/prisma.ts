@@ -2,11 +2,16 @@ import { PrismaClient } from "@prisma/client";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
-export const hasDatabase = Boolean(process.env.DATABASE_URL);
+/**
+ * Accepts either our own DATABASE_URL or the variables synced by the
+ * Supabase ↔ Vercel integration (POSTGRES_PRISMA_URL = pooled, pgbouncer-ready).
+ */
+export const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_PRISMA_URL || "";
+export const hasDatabase = Boolean(databaseUrl);
 
 function getClient(): PrismaClient {
   if (!globalForPrisma.prisma) {
-    globalForPrisma.prisma = new PrismaClient({ log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"] });
+    globalForPrisma.prisma = new PrismaClient({ datasourceUrl: databaseUrl || undefined, log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"] });
   }
   return globalForPrisma.prisma;
 }
