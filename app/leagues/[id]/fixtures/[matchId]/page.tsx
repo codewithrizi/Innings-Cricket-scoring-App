@@ -3,6 +3,7 @@ import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import FixtureStart, { type FixtureTeam } from "@/components/FixtureStart";
 import { prisma } from "@/lib/prisma";
+import { canScoreFixture } from "@/lib/scoring-access";
 import { getSessionUser, hasDatabase } from "@/lib/session";
 import { DEFAULT_EXTRAS, DEFAULT_LOCAL_RULES, gullyPuffRules, presetRules, type BallKind, type ExtrasConfig, type LocalRules, type MatchRules } from "@/lib/scoring-engine";
 
@@ -25,8 +26,11 @@ export default async function FixtureStartPage({ params }: { params: Promise<{ i
   });
   if (!m || m.tournamentId !== id || !m.tournament || !m.homeTeam || !m.awayTeam) notFound();
   const t = m.tournament;
-  const allowed = user.id === t.organizerId || user.id === m.homeTeam.captainId || user.id === m.awayTeam.captainId;
+  const allowed = await canScoreFixture(user.id, { tournamentId: t.id, homeTeamId: m.homeTeamId, awayTeamId: m.awayTeamId });
   if (!allowed) redirect(`/leagues/${id}`);
+  // Already being scored on another phone → hand over instead of starting a second copy
+  const live = await prisma.liveMatch.findUnique({ where: { fixtureId: m.id }, select: { id: true } });
+  if (live) redirect(`/match/${live.id}/takeover`);
 
   const ball = BALL_MAP[t.ballType] ?? "TENNIS";
   const mk = (tm: NonNullable<typeof m.homeTeam>): FixtureTeam => ({

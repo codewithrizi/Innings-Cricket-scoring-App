@@ -1,0 +1,35 @@
+import { prisma } from "@/lib/prisma";
+
+/**
+ * Who may score a tournament fixture:
+ *  - the tournament admin
+ *  - either team's captain
+ *  - squad members the captain gave scoring access to (one by one, or the whole squad)
+ */
+export async function scoringTeamIds(userId: string | null | undefined, tournamentId: string): Promise<{ isHead: boolean; teamIds: Set<string> }> {
+  if (!userId) return { isHead: false, teamIds: new Set() };
+  const [t, teams] = await Promise.all([
+    prisma.tournament.findUnique({ where: { id: tournamentId }, select: { organizerId: true } }),
+    prisma.tournamentTeam.findMany({
+      where: {
+        tournamentId,
+        OR: [{ captainId: userId }, { squad: { some: { userId, isActive: true, OR: [{ canScore: true }, { team: { squadCanScore: true } }] } } }],
+      },
+      select: { id: true },
+    }),
+  ]);
+  return { isHead: t?.organizerId === userId, teamIds: new Set(teams.map((x) => x.id)) };
+}
+
+export async function canScoreFixture(userId: string | null | undefined, fixture: { tournamentId: string | null; homeTeamId: string | null; awayTeamId: string | null }): Promise<boolean> {
+  if (!userId || !fixture.tournamentId) return false;
+  const { isHead, teamIds } = await scoringTeamIds(userId, fixture.tournamentId);
+  return isHead || (!!fixture.homeTeamId && teamIds.has(fixture.homeTeamId)) || (!!fixture.awayTeamId && teamIds.has(fixture.awayTeamId));
+}
+
+/** Captain of the team or the tournament admin may change who can score. */
+export async function canManageScorers(userId: string | null | undefined, tournamentTeamId: string): Promise<boolean> {
+  if (!userId) return false;
+  const tm = await prisma.tournamentTeam.findUnique({ where: { id: tournamentTeamId }, select: { captainId: true, tournament: { select: { organizerId: true } } } });
+  return !!tm && (tm.captainId === userId || tm.tournament.organizerId === userId);
+}

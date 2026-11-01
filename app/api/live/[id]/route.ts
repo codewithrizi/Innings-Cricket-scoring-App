@@ -56,7 +56,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
   const existing = await prisma.liveMatch.findUnique({ where: { id }, select: { scorerKeyHash: true, fixtureId: true, tournamentId: true, ratedAt: true } });
   const keyHash = sha(body.scorerKey);
-  if (existing && existing.scorerKeyHash !== keyHash) return NextResponse.json({ error: "Only the scoring device can update this match" }, { status: 403 });
+  if (existing && existing.scorerKeyHash !== keyHash) return NextResponse.json({ error: "Scoring has moved to another phone", code: "HANDED_OVER" }, { status: 403 });
 
   // Tournament fixture: only accept ids that really exist and belong together.
   let tournamentId = existing?.tournamentId ?? null;

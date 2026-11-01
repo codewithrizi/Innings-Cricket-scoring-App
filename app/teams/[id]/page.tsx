@@ -6,6 +6,7 @@ import DbNotice from "@/components/DbNotice";
 import CopyLink from "@/components/CopyLink";
 import RosterList from "@/components/RosterList";
 import ReviewPanel from "@/components/ReviewPanel";
+import ScoringAccess from "@/components/ScoringAccess";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
 
@@ -76,13 +77,21 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
         </div>
       )}
 
+      {(isCaptain || isHead) && team.registrationStatus === "APPROVED" && (
+        <ScoringAccess
+          teamId={team.id}
+          squadCanScore={team.squadCanScore}
+          players={team.squad.map((p) => ({ id: p.id, name: p.displayName, photoUrl: p.photoUrl, hasAccount: !!p.userId, canScore: p.canScore, isCaptain: !!p.userId && p.userId === team.captainId }))}
+        />
+      )}
+
       <section className="metal-card m-4">
         <div className="flex items-center justify-between px-4 pt-4">
           <h2 className="text-[16px] font-bold text-ink">Squad</h2>
           <span className="text-[13px] text-steel-500">{team.squad.length} players</span>
         </div>
         <RosterList
-          players={team.squad.map((p) => ({ id: p.id, name: p.displayName, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, tag: p.role === "TEAM_CAPTAIN" ? "(C)" : p.speciality === "WICKET_KEEPER" ? "(WK)" : null }))}
+          players={team.squad.map((p) => ({ id: p.id, name: p.displayName, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, tag: [p.role === "TEAM_CAPTAIN" ? "(C)" : p.speciality === "WICKET_KEEPER" ? "(WK)" : null, p.userId && (p.canScore || team.squadCanScore) && p.role !== "TEAM_CAPTAIN" ? "Scorer" : null].filter(Boolean).join(" ") || null }))}
         />
       </section>
     </div>

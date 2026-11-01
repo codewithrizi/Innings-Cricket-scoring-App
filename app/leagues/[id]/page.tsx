@@ -1,3 +1,4 @@
+import { scoringTeamIds } from "@/lib/scoring-access";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, MapPin, Play, Plus, Trophy } from "lucide-react";
@@ -56,7 +57,7 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
   if (!t) notFound();
 
   const isHead = user?.id === t.organizerId;
-  const myTeamIds = new Set(t.teams.filter((x) => x.captainId && x.captainId === user?.id).map((x) => x.id));
+  const { teamIds: myTeamIds } = await scoringTeamIds(user?.id, t.id);
   const tab: Tab = tabParam === "table" || tabParam === "teams" || (tabParam === "manage" && isHead) ? (tabParam as Tab) : "matches";
   const team = (tid: string | null) => t.teams.find((x) => x.id === tid);
   const approved = t.teams.filter((x) => x.registrationStatus === "APPROVED");
@@ -151,6 +152,8 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                       const away = team(m.awayTeamId);
                       const canScore =
                         !live && m.status !== "COMPLETED" && !!home && !!away && home.registrationStatus === "APPROVED" && away.registrationStatus === "APPROVED" && (isHead || myTeamIds.has(home.id) || myTeamIds.has(away.id));
+                      const mayScore = !!home && !!away && (isHead || myTeamIds.has(home.id) || myTeamIds.has(away.id));
+                      const canTakeOver = !!live && live.status !== "COMPLETED" && mayScore;
                       const scoreOf = (tid: string | undefined) => sum?.teams.find((x) => x.id === tid);
                       return (
                         <div key={m.id} className="metal-card p-4">
@@ -186,11 +189,16 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                           {(m.resultSummary || sum?.need) && (
                             <p className={`mt-2 text-[13px] font-semibold ${m.resultSummary ? "text-pitch" : "text-amberx-soft"}`}>{m.resultSummary ?? `Need ${sum!.need!.runs} in ${sum!.need!.balls} balls`}</p>
                           )}
-                          {(live || canScore) && (
+                          {(live || canScore || canTakeOver) && (
                             <div className="mt-3 flex gap-2">
                               {live && (
                                 <Link href={`/match/${live.id}`} className="btn-ghost flex-1 !py-2.5 text-[14px]">
                                   {live.status === "COMPLETED" ? "Scorecard" : "Watch live"}
+                                </Link>
+                              )}
+                              {canTakeOver && (
+                                <Link href={`/match/${live!.id}/takeover`} className="btn-primary flex-1 !py-2.5 text-[14px]">
+                                  <Play size={15} /> Score
                                 </Link>
                               )}
                               {canScore && (

@@ -332,6 +332,8 @@ model TournamentTeam {
   /// Public token for /join-squad/[teamToken] — shared via WhatsApp
   squadJoinToken     String    @unique
   squadJoinOpen      Boolean   @default(true)
+  /// Every squad member with an account may score this team's matches
+  squadCanScore      Boolean   @default(false)
 
   // ── Registration review ──
   registrationStatus TeamRegistrationStatus @default(INVITED)
@@ -382,6 +384,8 @@ model TeamSquadMember {
   jerseyNumber Int?
   isGuest      Boolean           @default(false)
   isActive     Boolean           @default(true)
+  /// Captain gave this player scoring access for the team's matches
+  canScore     Boolean           @default(false)
 
   team TournamentTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
   user User?          @relation(fields: [userId], references: [id], onDelete: SetNull)

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowLeftRight, BarChart3, Eye, Flag, Languages, MoreVertical, Radio, Share2, Sun, Undo2, Volume2, VolumeX, Zap } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Copy, Smartphone, BarChart3, Eye, Flag, Languages, MoreVertical, Radio, Share2, Sun, Undo2, Volume2, VolumeX, Zap } from "lucide-react";
 import BottomSheet, { ChoiceGrid } from "@/components/BottomSheet";
 import SafeAdSlot from "@/components/SafeAdSlot";
 import BallFx from "@/components/BallFx";
@@ -16,7 +16,7 @@ import { useSpeech } from "@/hooks/useSpeech";
 import { useMatchChannel } from "@/hooks/useMatchChannel";
 import { calloutFor, type CommentaryLang } from "@/lib/commentary";
 import CommentaryFeed from "@/components/CommentaryFeed";
-import { loadMatch, newScorerKey, saveMatch, syncLive, type StoredMatch } from "@/lib/local-matches";
+import { HANDED_OVER_EVENT, handoverUrl, loadMatch, newScorerKey, saveMatch, syncLive, type StoredMatch } from "@/lib/local-matches";
 import { showBreakInterstitial } from "@/lib/ads";
 import {
   Keypad,
@@ -111,6 +111,8 @@ export default function ScoreMatchPage() {
   const [graphOpen, setGraphOpen] = useState(false);
   const [endConfirm, setEndConfirm] = useState(false);
   const [breakAck, setBreakAck] = useState(false);
+  const [handoverOpen, setHandoverOpen] = useState(false);
+  const [handedOver, setHandedOver] = useState(false);
   const [fx, setFx] = useState<{ ball: BallRecord | null; nonce: number }>({ ball: null, nonce: 0 });
 
   useEffect(() => {
@@ -129,6 +131,15 @@ export default function ScoreMatchPage() {
     }
     setShowOdds(readShowOdds());
     setHighContrast(document.documentElement.dataset.contrast === "high");
+  }, [matchId]);
+
+  // Another phone took over scoring → lock this one.
+  useEffect(() => {
+    const on = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === matchId) setHandedOver(true);
+    };
+    window.addEventListener(HANDED_OVER_EVENT, on);
+    return () => window.removeEventListener(HANDED_OVER_EVENT, on);
   }, [matchId]);
 
   const { state, replayError } = useMemo((): { state: MatchState | null; replayError: string | null } => {
@@ -150,6 +161,7 @@ export default function ScoreMatchPage() {
 
   const persist = useCallback(
     (next: StoredMatch) => {
+      if (handedOverRef.current) return;
       setStored(next);
       saveMatch(next);
       publish({ setup: next.setup, events: next.events, sentAt: Date.now() });
@@ -157,6 +169,8 @@ export default function ScoreMatchPage() {
     },
     [publish],
   );
+  const handedOverRef = useRef(false);
+  handedOverRef.current = handedOver;
 
   const commit = useCallback(
     (ev: ScoringEvent) => {
@@ -402,7 +416,24 @@ export default function ScoreMatchPage() {
 
       {/* ── Flow sheets ─────────────────────────────────────── */}
       <OpenersSheet state={state} open={state.phase === "AWAITING_OPENERS" || (state.phase === "INNINGS_BREAK" && (breakAck || inn.isSuperOver === true))} onConfirm={(e) => commit(e)} />
-      <InningsBreakSheet state={state} open={state.phase === "INNINGS_BREAK" && !breakAck && !inn.isSuperOver} onContinue={() => setBreakAck(true)} onUndo={undo} />
+      <InningsBreakSheet
+        state={state}
+        open={state.phase === "INNINGS_BREAK" && !breakAck && !inn.isSuperOver && !handoverOpen && !handedOver}
+        onContinue={() => setBreakAck(true)}
+        onHandover={() => setHandoverOpen(true)}
+        onUndo={undo}
+      />
+      <HandoverSheet open={handoverOpen && !handedOver} stored={stored} state={state} onClose={() => setHandoverOpen(false)} />
+      <BottomSheet open={handedOver} dismissible={false} title="Scoring moved to another phone" subtitle="Someone took over scoring for this match. This phone can't add balls any more.">
+        <div className="space-y-2">
+          <Link href={`/match/${matchId}`} className="btn-primary w-full">
+            <Eye size={17} /> Watch live
+          </Link>
+          <Link href={`/match/${matchId}/takeover`} className="btn-ghost w-full">
+            <ArrowLeftRight size={17} /> Take back scoring
+          </Link>
+        </div>
+      </BottomSheet>
       <BowlerSheet state={state} open={state.phase === "AWAITING_BOWLER"} onPick={(id) => commit({ kind: "SET_BOWLER", bowlerId: id })} onUndo={undo} />
       <NewBatterSheet state={state} open={state.phase === "AWAITING_BATTER"} onPick={(id) => commit({ kind: "REPLACE_BATTER", outgoingId: "", incomingId: id })} />
       <TieSheet state={state} open={state.phase === "TIE_DECISION"} onSuperOver={() => commit({ kind: "SUPER_OVER" })} onAcceptTie={() => commit({ kind: "ACCEPT_TIE" })} onUndo={undo} />
@@ -500,6 +531,16 @@ export default function ScoreMatchPage() {
             />
           </label>
           )}
+          <button
+            disabled={state.phase === "COMPLETED"}
+            onClick={() => {
+              setMenuOpen(false);
+              setHandoverOpen(true);
+            }}
+            className="btn-ghost w-full justify-start disabled:opacity-40"
+          >
+            <Smartphone size={18} /> Hand over scoring to another phone
+          </button>
           <button disabled={state.phase === "COMPLETED"} onClick={() => setEndConfirm(true)} className="btn-ghost w-full justify-start text-leather disabled:opacity-40">
             <Flag size={18} /> End innings
           </button>
@@ -809,7 +850,7 @@ function WicketSheet({ state, open, onClose, onConfirm }: { state: MatchState; o
   );
 }
 
-function InningsBreakSheet({ state, open, onContinue, onUndo }: { state: MatchState; open: boolean; onContinue: () => void; onUndo: () => void }) {
+function InningsBreakSheet({ state, open, onContinue, onHandover, onUndo }: { state: MatchState; open: boolean; onContinue: () => void; onHandover: () => void; onUndo: () => void }) {
   const first = state.innings[0];
   const team = state.setup.teamA.id === first.battingTeamId ? state.setup.teamA : state.setup.teamB;
   const chasing = state.setup.teamA.id === first.battingTeamId ? state.setup.teamB : state.setup.teamA;
@@ -833,6 +874,9 @@ function InningsBreakSheet({ state, open, onContinue, onUndo }: { state: MatchSt
       </div>
       <button className="btn-primary mt-5 w-full" onClick={onContinue}>
         Start second innings
+      </button>
+      <button className="btn-ghost mt-2 w-full" onClick={onHandover}>
+        <Smartphone size={17} /> {chasing.shortName} will score on their phone
       </button>
       <button onClick={onUndo} className="btn-ghost mt-2 w-full text-[13px]">
         <Undo2 size={15} /> Undo last ball
@@ -904,6 +948,67 @@ function SixOutSheet({ state, open, onClose, onConfirm }: { state: MatchState; o
       >
         Confirm six-out
       </button>
+    </BottomSheet>
+  );
+}
+
+function HandoverSheet({ open, stored, state, onClose }: { open: boolean; stored: StoredMatch; state: MatchState; onClose: () => void }) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const url = typeof window !== "undefined" ? handoverUrl(stored) : null;
+  const inn = state.innings[state.currentInningsIndex];
+  const next = state.phase === "INNINGS_BREAK" ? (state.setup.teamA.id === inn.battingTeamId ? state.setup.teamB : state.setup.teamA) : null;
+  const send = async () => {
+    if (!url) return;
+    syncLive(stored, true); // make sure the latest ball is online before the other phone loads it
+    const text = `Take over scoring for ${stored.setup.title} on Innings. Open this link on your phone:`;
+    try {
+      if (navigator.share) await navigator.share({ title: "Innings scoring handover", text, url });
+      else {
+        await navigator.clipboard.writeText(`${text} ${url}`);
+        setMsg("Handover link copied. Send it on WhatsApp.");
+      }
+    } catch {
+      /* cancelled */
+    }
+  };
+  const copy = async () => {
+    if (!url) return;
+    syncLive(stored, true);
+    try {
+      await navigator.clipboard.writeText(url);
+      setMsg("Handover link copied.");
+    } catch {
+      setMsg(url);
+    }
+  };
+  return (
+    <BottomSheet open={open} title="Hand over scoring" subtitle={next ? `${next.name} can score the next innings on their own phone.` : "Continue this match on another phone."} onClose={onClose}>
+      <ol className="space-y-2 text-[14px] text-ink-2">
+        <li className="flex gap-2">
+          <span className="font-bold text-ink">1.</span> Send the handover link to the person who will score next.
+        </li>
+        <li className="flex gap-2">
+          <span className="font-bold text-ink">2.</span> They open it and tap <b>Take over scoring</b>. The score continues from the latest ball.
+        </li>
+        <li className="flex gap-2">
+          <span className="font-bold text-ink">3.</span> This phone stops scoring and can still watch live.
+        </li>
+      </ol>
+      {stored.fixtureId && (
+        <p className="mt-3 rounded-xl bg-[#E8F1FF] px-4 py-3 text-[13px] text-link">
+          Tournament match: the other team&apos;s captain or scorers can also open this match in the tournament and tap <b>Take over scoring</b>, no link needed.
+        </p>
+      )}
+      <p className="mt-3 text-[12px] text-steel-500">Only share this link with your scorer: anyone who has it can take over scoring.</p>
+      <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
+        <button className="btn-primary" onClick={send}>
+          <Share2 size={17} /> Send handover link
+        </button>
+        <button className="btn-ghost" onClick={copy} aria-label="Copy handover link">
+          <Copy size={17} />
+        </button>
+      </div>
+      {msg && <p className="mt-2 break-all text-[13px] font-semibold text-pitch-deep">{msg}</p>}
     </BottomSheet>
   );
 }

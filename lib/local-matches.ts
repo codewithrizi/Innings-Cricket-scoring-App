@@ -78,6 +78,14 @@ export function newScorerKey(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+export const HANDED_OVER_EVENT = "innings:handed-over";
+
+/** Link another phone opens to take over scoring (the key travels in the #hash, never to the server log). */
+export function handoverUrl(m: StoredMatch): string | null {
+  if (!m.scorerKey || typeof window === "undefined") return null;
+  return `${window.location.origin}/match/${encodeURIComponent(m.setup.matchId)}/takeover#k=${m.scorerKey}`;
+}
+
 let syncTimer: ReturnType<typeof setTimeout> | null = null;
 let pending: StoredMatch | null = null;
 
@@ -99,7 +107,12 @@ export function syncLive(m: StoredMatch, immediate = false): void {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ setup: p.setup, events: p.events, scorerKey: p.scorerKey, tournamentId: p.tournamentId ?? null, fixtureId: p.fixtureId ?? null }),
         keepalive: true,
-      }).catch(() => undefined);
+      })
+        .then((res) => {
+          // Another phone took over scoring: tell the score screen to lock.
+          if (res.status === 403) window.dispatchEvent(new CustomEvent(HANDED_OVER_EVENT, { detail: p.setup.matchId }));
+        })
+        .catch(() => undefined);
     },
     immediate ? 0 : 1200,
   );

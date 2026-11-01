@@ -169,3 +169,26 @@ export async function saveClub(clubId: string | null, payload: string): Promise<
   revalidatePath("/clubs");
   return { ok: "Club saved.", id };
 }
+
+// ── Scoring access: captain (or admin) chooses who can score the team's matches ──
+
+async function requireScorerManager(teamId: string): Promise<void> {
+  if (!hasDatabase) throw new Error("Database is not connected yet.");
+  const me = await requireUserId();
+  const { canManageScorers } = await import("@/lib/scoring-access");
+  if (!(await canManageScorers(me, teamId))) throw new Error("Only the captain or tournament admin can change scoring access.");
+}
+
+export async function setSquadScoring(teamId: string, on: boolean): Promise<void> {
+  await requireScorerManager(teamId);
+  await prisma.tournamentTeam.update({ where: { id: teamId }, data: { squadCanScore: on } });
+  revalidatePath(`/teams/${teamId}`);
+}
+
+export async function setPlayerScoring(teamId: string, memberId: string, on: boolean): Promise<void> {
+  await requireScorerManager(teamId);
+  const row = await prisma.teamSquadMember.findUnique({ where: { id: memberId }, select: { teamId: true } });
+  if (!row || row.teamId !== teamId) throw new Error("Player not in this team.");
+  await prisma.teamSquadMember.update({ where: { id: memberId }, data: { canScore: on } });
+  revalidatePath(`/teams/${teamId}`);
+}
