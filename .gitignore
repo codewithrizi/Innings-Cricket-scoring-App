@@ -18,3 +18,6 @@ android/app/src/main/assets/capacitor.plugins.json
 android/capacitor-cordova-android-plugins/
 .idea/
 .DS_Store
+
+# Test-only preview signing key (not the Play Store key)
+!android/app/preview.keystore

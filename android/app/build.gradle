@@ -18,6 +18,22 @@ android {
         }
     }
     signingConfigs {
+        // Test-only key committed to the repo so preview APKs keep the same signature
+        // between builds (updates install over each other). NOT used for Play Store.
+        preview {
+            storeFile file("preview.keystore")
+            storePassword "innings-preview"
+            keyAlias "preview"
+            keyPassword "innings-preview"
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+        }
+        debug {
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+        }
         release {
             // Populated by .github/workflows/publish-release.yml from GitHub Secrets.
             def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
@@ -27,13 +43,16 @@ android {
                 keyAlias System.getenv("ANDROID_KEY_ALIAS")
                 keyPassword System.getenv("ANDROID_KEY_PASSWORD")
             }
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
         }
     }
     buildTypes {
         release {
-            if (System.getenv("ANDROID_KEYSTORE_PATH") != null) {
-                signingConfig signingConfigs.release
-            }
+            // Store-signed when the release keystore is provided; otherwise a preview build
+            // signed with the committed test key (installable, non-debuggable).
+            signingConfig System.getenv("ANDROID_KEYSTORE_PATH") != null ? signingConfigs.release : signingConfigs.preview
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

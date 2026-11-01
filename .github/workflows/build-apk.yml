@@ -57,36 +57,41 @@ jobs:
       - name: Sync Capacitor (Android)
         run: npx cap sync android
 
-      - name: Assemble debug APK
+      - name: Assemble debug APK + installable preview APK
         working-directory: android
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          # assembleRelease without store secrets is signed with the committed preview key:
+          # non-debuggable, so OEM installers (Infinix/Tecno/Xiaomi) accept it.
+          ./gradlew assembleDebug assembleRelease --no-daemon --stacktrace
 
       - name: Rename artifact
         run: |
           mkdir -p dist
           cp android/app/build/outputs/apk/debug/app-debug.apk "dist/Innings-debug-${GITHUB_SHA::7}.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "dist/Innings-debug.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/Innings.apk"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: innings-debug-apk
-          path: dist/Innings-debug-*.apk
+          path: |
+            dist/Innings-debug-*.apk
+            dist/Innings.apk
           if-no-files-found: error
           retention-days: 14
 
       # Direct .apk download (no zip) — always points at the newest build on main:
-      # https://github.com/<owner>/<repo>/releases/download/debug-latest/Innings-debug.apk
+      # https://github.com/<owner>/<repo>/releases/download/debug-latest/Innings.apk  (install this)
       - name: Publish "debug-latest" pre-release
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete debug-latest --yes --cleanup-tag || true
-          gh release create debug-latest dist/Innings-debug.apk \
+          gh release create debug-latest dist/Innings.apk dist/Innings-debug.apk \
             --prerelease \
             --target "$GITHUB_SHA" \
-            --title "Innings — latest debug build" \
-            --notes "Automatic debug APK from commit ${GITHUB_SHA::7}. Install on Android (allow installs from unknown sources)."
+            --title "Innings — latest preview build" \
+            --notes "Automatic build from commit ${GITHUB_SHA::7}. Install Innings.apk on your phone. Innings-debug.apk is for developers."
