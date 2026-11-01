@@ -133,7 +133,7 @@ export default function SplashIntro() {
         @keyframes splash-out { to { opacity: 0; transform: scale(1.04); visibility: hidden } }
 
         .splash-flood { position: absolute; top: -20%; width: 70%; height: 70%; border-radius: 50%; filter: blur(40px); opacity: 0; animation: flood 1.8s ease-out 0.1s forwards; }
-        .splash-flood-l { left: -25%; background: rgba(255, 226, 160, 0.22); }
+        .splash-flood-l { left: -25%; background: rgba(210, 225, 255, 0.16); }
         .splash-flood-r { right: -25%; background: rgba(140, 170, 255, 0.24); animation-delay: 0.25s; }
         @keyframes flood { to { opacity: 1 } }
 

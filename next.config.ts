@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   images: { unoptimized: true },
+  experimental: { serverActions: { bodySizeLimit: "8mb" } },
   eslint: { ignoreDuringBuilds: true },
   async headers() {
     return [

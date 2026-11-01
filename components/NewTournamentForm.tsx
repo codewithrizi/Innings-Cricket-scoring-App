@@ -26,6 +26,7 @@ export default function NewTournamentForm() {
           <option value="HARD_TENNIS">Hard tennis</option>
           <option value="LEATHER">Leather (hard ball)</option>
           <option value="RUBBER">Rubber ball</option>
+          <option value="PUFF">Puff ball (gully rules)</option>
         </select>
       </section>
 

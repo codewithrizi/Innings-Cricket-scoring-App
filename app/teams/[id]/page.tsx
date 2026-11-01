@@ -1,15 +1,23 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Pencil } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import CopyLink from "@/components/CopyLink";
-import GuestPlayerForm from "@/components/GuestPlayerForm";
-import { toggleSquadLink } from "@/app/actions";
+import RosterList from "@/components/RosterList";
+import ReviewPanel from "@/components/ReviewPanel";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-const SPEC: Record<string, string> = { BATTER: "Batter", BOWLER: "Bowler", ALL_ROUNDER: "All-rounder", WICKET_KEEPER: "Wicket-keeper" };
+const STATUS: Record<string, { label: string; cls: string }> = {
+  INVITED: { label: "Captain invited", cls: "bg-black/[0.06] text-steel-500" },
+  DRAFT: { label: "Captain building team", cls: "bg-black/[0.06] text-steel-500" },
+  SUBMITTED: { label: "Waiting for approval", cls: "bg-[#E8F1FF] text-link" },
+  APPROVED: { label: "Approved", cls: "bg-pitch/10 text-pitch-deep" },
+  REJECTED: { label: "Changes requested", cls: "bg-leather/10 text-leather" },
+};
 
 export default async function TeamPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,47 +25,65 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
   const user = await getSessionUser();
   const team = await prisma.tournamentTeam.findUnique({
     where: { id },
-    include: { tournament: { select: { title: true, organizerId: true } }, squad: { where: { isActive: true }, orderBy: [{ role: "asc" }, { joinedAt: "asc" }] } },
+    include: {
+      tournament: { select: { id: true, title: true, organizerId: true } },
+      captain: { select: { name: true } },
+      squad: { where: { isActive: true }, orderBy: [{ role: "asc" }, { joinedAt: "asc" }] },
+    },
   });
   if (!team) notFound();
   const isCaptain = user?.id === team.captainId;
-  const canManage = isCaptain || user?.id === team.tournament.organizerId;
+  const isHead = user?.id === team.tournament.organizerId;
+  const st = STATUS[team.registrationStatus];
 
   return (
     <div className="pb-8">
-      <PageHeader title={team.name} subtitle={team.tournament.title} />
+      <PageHeader title={team.name} subtitle={team.tournament.title} back={`/leagues/${team.tournament.id}`}>
+        <div className="mt-4 flex items-center gap-3">
+          {team.logoUrl ? (
+            <img src={team.logoUrl} alt="" className="h-16 w-16 rounded-full object-cover ring-2 ring-white/30" />
+          ) : (
+            <span className="flex h-16 w-16 items-center justify-center rounded-full text-[18px] font-extrabold text-white ring-2 ring-white/30" style={{ background: team.primaryColor }}>
+              {team.shortName}
+            </span>
+          )}
+          <div>
+            <span className={`rounded-full px-2.5 py-1 text-[12px] font-bold ${st.cls}`}>{st.label}</span>
+            <p className="mt-1.5 text-[13px] text-white/70">Captain: {team.captain?.name ?? "not claimed yet"}</p>
+          </div>
+        </div>
+      </PageHeader>
+
       {isCaptain && (
-        <section className="px-4">
-          <CopyLink label="Squad join link — share on WhatsApp" path={`/join-squad/${team.squadJoinToken}`} shareText={`Join ${team.name} on Innings`} />
-          <form action={toggleSquadLink.bind(null, team.id)} className="mt-2">
-            <button className="w-full rounded-xl bg-black/[0.04] py-2 text-[12px] text-steel-300">{team.squadJoinOpen ? "Close squad link" : "Re-open squad link"}</button>
-          </form>
+        <div className="p-4 pb-0">
+          <Link href={`/teams/${id}/register`} className="btn-primary w-full">
+            <Pencil size={17} /> {team.registrationStatus === "DRAFT" || team.registrationStatus === "INVITED" ? "Build your team" : "Edit team"}
+          </Link>
+          {team.registrationStatus === "REJECTED" && team.reviewNote && <p className="mt-2 rounded-xl bg-leather/10 px-4 py-3 text-[14px] text-leather">Admin note: {team.reviewNote}</p>}
+        </div>
+      )}
+
+      {isHead && team.registrationStatus === "SUBMITTED" && (
+        <section className="metal-card m-4 mb-0 p-4">
+          <p className="mb-3 text-[15px] font-bold text-ink">Review this team</p>
+          <ReviewPanel teamId={team.id} />
         </section>
       )}
-      <section className="mt-5 px-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[19px] font-semibold">Squad</h2>
+
+      {isHead && !team.captainId && (
+        <div className="px-4 pt-4">
+          <CopyLink label="Captain invite link" path={`/claim-team/${team.captainInviteToken}`} shareText={`You're invited to captain ${team.name} in ${team.tournament.title} on Innings`} />
+        </div>
+      )}
+
+      <section className="metal-card m-4">
+        <div className="flex items-center justify-between px-4 pt-4">
+          <h2 className="text-[16px] font-bold text-ink">Squad</h2>
           <span className="text-[13px] text-steel-500">{team.squad.length} players</span>
         </div>
-        <ul className="metal-card mt-3 divide-y divide-black/[0.06]">
-          {team.squad.map((p) => (
-            <li key={p.id} className="flex items-center justify-between px-4 py-3">
-              <div>
-                <p className="text-[15px] font-medium">
-                  {p.displayName}
-                  {p.role === "TEAM_CAPTAIN" && <span className="ml-1.5 text-[11px] font-bold text-amberx">(C)</span>}
-                  {p.speciality === "WICKET_KEEPER" && <span className="ml-1 text-[11px] font-bold text-pitch">(WK)</span>}
-                </p>
-                <p className="text-[12px] text-steel-500">
-                  {SPEC[p.speciality]}
-                  {p.isGuest ? " · guest" : ""}
-                </p>
-              </div>
-            </li>
-          ))}
-          {team.squad.length === 0 && <li className="px-4 py-6 text-center text-[13px] text-steel-500">No players yet</li>}
-        </ul>
-        {canManage && <GuestPlayerForm teamId={team.id} />}
+        <RosterList
+          players={team.squad.map((p) => ({ id: p.id, name: p.displayName, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, tag: p.role === "TEAM_CAPTAIN" ? "(C)" : p.speciality === "WICKET_KEEPER" ? "(WK)" : null }))}
+        />
       </section>
     </div>
   );

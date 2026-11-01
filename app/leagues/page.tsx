@@ -16,13 +16,15 @@ const FORMAT_LABEL: Record<string, string> = {
   GROUP_STAGE_KNOCKOUT: "Groups + playoffs",
 };
 
-export default async function LeaguesPage() {
+export default async function LeaguesPage({ searchParams }: { searchParams: Promise<{ mine?: string }> }) {
+  const { mine } = await searchParams;
   const user = await getSessionUser();
   let tournaments: { id: string; title: string; city: string; format: string; oversPerInnings: number; status: string; _count: { teams: number } }[] = [];
   let failed = !hasDatabase;
   if (hasDatabase) {
     try {
       tournaments = await prisma.tournament.findMany({
+        where: mine && user ? { OR: [{ organizerId: user.id }, { teams: { some: { captainId: user.id } } }] } : undefined,
         orderBy: { createdAt: "desc" },
         take: 50,
         select: { id: true, title: true, city: true, format: true, oversPerInnings: true, status: true, _count: { select: { teams: true } } },
@@ -44,7 +46,7 @@ export default async function LeaguesPage() {
         }
       />
       {failed && <DbNotice />}
-      <ul className="space-y-3 px-4">
+      <ul className="space-y-3 p-4">
         {tournaments.map((t) => (
           <li key={t.id}>
             <Link href={`/leagues/${t.id}`} className="metal-card flex items-center gap-4 p-4 active:scale-[0.99]">

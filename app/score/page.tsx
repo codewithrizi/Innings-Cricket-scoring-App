@@ -210,11 +210,12 @@ export default function NewMatchPage() {
   const steps: Step[] = ["BALL", "TEAMS", "RULES", "LINEUP", "TOSS"];
 
   return (
-    <div className="px-4 pt-4" data-ball={ball}>
+    <div className="px-4" data-ball={ball}>
+      <div className="navy-band -mx-4 px-4 pb-4 pt-4">
       <div className="flex items-end justify-between">
-        <h1 className="display text-[38px] font-extrabold leading-none">New match</h1>
+        <h1 className="text-[22px] font-bold leading-none">New match</h1>
         {step !== "BALL" && (
-          <button onClick={() => setStep("BALL")} className="flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 py-1 pl-1 pr-3 text-[12px] font-semibold text-accent">
+          <button onClick={() => setStep("BALL")} className="flex items-center gap-1.5 rounded-full bg-white/10 py-1 pl-1 pr-3 text-[12px] font-semibold text-white">
             <BallIcon kind={ball} size={22} /> {BALL_NAME[ball]}
           </button>
         )}
@@ -224,10 +225,11 @@ export default function NewMatchPage() {
           <button
             key={s}
             onClick={() => steps.indexOf(step) > i && setStep(s)}
-            className={`h-1.5 flex-1 rounded-full transition-colors ${steps.indexOf(step) >= i ? "bg-accent" : "bg-black/[0.06]"}`}
+            className={`h-1.5 flex-1 rounded-full transition-colors ${steps.indexOf(step) >= i ? "bg-mint" : "bg-white/15"}`}
             aria-label={`Step ${i + 1}`}
           />
         ))}
+      </div>
       </div>
 
       {step === "BALL" && (

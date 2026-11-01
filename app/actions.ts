@@ -7,7 +7,7 @@ import { z } from "zod";
 import { auth, hashPassword, signIn, signOut } from "@/auth";
 import { prisma, hasDatabase } from "@/lib/prisma";
 import { normalizePhone, secureToken, slugify } from "@/lib/tokens";
-import { assignGroups, knockoutBracket, roundRobin } from "@/lib/points-table";
+import { assignGroups, computePointsTable, knockoutBracket, playoffSeeds, roundRobin } from "@/lib/points-table";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
@@ -79,7 +79,7 @@ const tournamentSchema = z.object({
   title: z.string().trim().min(3).max(80),
   city: z.string().trim().min(2).max(60),
   venue: z.string().trim().max(80).optional(),
-  ballType: z.enum(["TENNIS", "TAPE", "HARD_TENNIS", "LEATHER", "RUBBER"]),
+  ballType: z.enum(["TENNIS", "TAPE", "HARD_TENNIS", "LEATHER", "RUBBER", "PUFF"]),
   format: z.enum(["FRIENDLY_SERIES", "SINGLE_ROUND_ROBIN", "DOUBLE_ROUND_ROBIN", "KNOCKOUT", "GROUP_STAGE_KNOCKOUT"]),
   matchFormat: z.enum(["T10", "T20", "ODI", "CUSTOM"]),
   oversPerInnings: z.coerce.number().int().min(1).max(50),
@@ -167,7 +167,10 @@ export async function addTeam(tournamentId: string, _: ActionState, form: FormDa
 export async function generateFixtures(tournamentId: string): Promise<void> {
   requireDb();
   const user = await requireUser();
-  const t = await prisma.tournament.findUnique({ where: { id: tournamentId }, include: { teams: { orderBy: { seed: "asc" } }, groups: { orderBy: { order: "asc" } }, matches: { select: { id: true } } } });
+  const t = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    include: { teams: { where: { registrationStatus: "APPROVED" }, orderBy: { seed: "asc" } }, groups: { orderBy: { order: "asc" } }, matches: { select: { id: true } } },
+  });
   if (!t || t.organizerId !== user.id) throw new Error("Not allowed");
   if (t.matches.length > 0 || t.teams.length < 2) return;
 
@@ -178,7 +181,10 @@ export async function generateFixtures(tournamentId: string): Promise<void> {
     const fx = roundRobin(t.teams.map((x) => x.id), t.format === "DOUBLE_ROUND_ROBIN");
     await prisma.match.createMany({ data: fx.map((f) => ({ ...base, stage: t.format === "FRIENDLY_SERIES" ? "FRIENDLY" : "LEAGUE", matchNumber: n++, homeTeamId: f.homeTeamId, awayTeamId: f.awayTeamId })) });
   } else if (t.format === "GROUP_STAGE_KNOCKOUT") {
-    const pools = assignGroups(t.teams, Math.max(1, t.groups.length));
+    // Respect the admin's pool choices; teams without a pool are spread with snake seeding.
+    const pools: (typeof t.teams)[] = t.groups.map((g) => t.teams.filter((x) => x.groupId === g.id));
+    const unassigned = t.teams.filter((x) => !x.groupId || !t.groups.some((g) => g.id === x.groupId));
+    assignGroups(unassigned, Math.max(1, t.groups.length)).forEach((extra, i) => pools[i]?.push(...extra));
     for (let gi = 0; gi < pools.length; gi++) {
       const g = t.groups[gi];
       if (!g) continue;
@@ -233,15 +239,11 @@ export async function claimTeam(token: string): Promise<void> {
   const team = await prisma.tournamentTeam.findUnique({ where: { captainInviteToken: token } });
   if (!team) throw new Error("Invalid invite link");
   if (team.captainId && team.captainId !== user.id) throw new Error("This team already has a captain");
-  await prisma.$transaction([
-    prisma.tournamentTeam.update({ where: { id: team.id }, data: { captainId: user.id, captainClaimedAt: new Date() } }),
-    prisma.teamSquadMember.upsert({
-      where: { teamId_userId: { teamId: team.id, userId: user.id } },
-      create: { teamId: team.id, userId: user.id, displayName: user.name ?? "Captain", role: "TEAM_CAPTAIN" },
-      update: { role: "TEAM_CAPTAIN", isActive: true },
-    }),
-  ]);
-  redirect(`/teams/${team.id}`);
+  await prisma.tournamentTeam.update({
+    where: { id: team.id },
+    data: { captainId: user.id, captainClaimedAt: team.captainClaimedAt ?? new Date(), registrationStatus: team.registrationStatus === "INVITED" ? "DRAFT" : team.registrationStatus },
+  });
+  redirect(`/teams/${team.id}/register`);
 }
 
 export async function joinSquad(token: string): Promise<void> {
@@ -279,4 +281,46 @@ export async function toggleSquadLink(teamId: string): Promise<void> {
   if (!team || team.captainId !== user.id) throw new Error("Not allowed");
   await prisma.tournamentTeam.update({ where: { id: teamId }, data: { squadJoinOpen: !team.squadJoinOpen } });
   revalidatePath(`/teams/${teamId}`);
+}
+
+/** After the group stage: seed qualifiers (cross-over) into the first knockout round. */
+export async function fillPlayoffs(tournamentId: string): Promise<void> {
+  requireDb();
+  const user = await requireUser();
+  const t = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    include: {
+      groups: { orderBy: { order: "asc" } },
+      teams: { where: { registrationStatus: "APPROVED" } },
+      matches: { include: { innings: { orderBy: { number: "asc" } } } },
+    },
+  });
+  if (!t || t.organizerId !== user.id || t.format !== "GROUP_STAGE_KNOCKOUT") return;
+  const done = t.matches.filter((m) => m.stage === "GROUP" && m.status === "COMPLETED" && m.resultType && m.homeTeamId && m.awayTeamId);
+  const pts = { win: t.pointsForWin, tie: t.pointsForTie, noResult: t.pointsForNoResult, loss: t.pointsForLoss };
+  const standings = t.groups.map((g) => {
+    const teams = t.teams.filter((x) => x.groupId === g.id);
+    const ids = new Set(teams.map((x) => x.id));
+    return computePointsTable(
+      teams,
+      done.filter((m) => ids.has(m.homeTeamId!)).map((m) => ({
+        id: m.id,
+        homeTeamId: m.homeTeamId!,
+        awayTeamId: m.awayTeamId!,
+        resultType: m.resultType!,
+        winnerTeamId: m.winnerTeamId,
+        oversPerInnings: m.oversPerInnings,
+        ballsPerOver: m.ballsPerOver,
+        innings: m.innings.map((i) => ({ teamId: i.battingTeamId, runs: i.runs, legalBalls: i.legalBalls, allOut: i.allOut })),
+      })),
+      pts,
+    );
+  });
+  const seeds = playoffSeeds(standings, t.teamsAdvancingPerGroup);
+  const slots = knockoutBracket(seeds);
+  const firstStage = slots[0]?.stage;
+  for (const sl of slots.filter((x) => x.stage === firstStage)) {
+    await prisma.match.updateMany({ where: { tournamentId, bracketSlot: sl.slot }, data: { homeTeamId: sl.homeTeamId, awayTeamId: sl.awayTeamId } });
+  }
+  revalidatePath(`/leagues/${tournamentId}`);
 }

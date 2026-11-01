@@ -1,0 +1,20 @@
+import { redirect } from "next/navigation";
+import PageHeader from "@/components/PageHeader";
+import DbNotice from "@/components/DbNotice";
+import ClubForm from "@/components/ClubForm";
+import { getSessionUser, hasDatabase } from "@/lib/session";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Create club" };
+
+export default async function NewClubPage() {
+  if (!hasDatabase) return <DbNotice />;
+  const user = await getSessionUser();
+  if (!user) redirect("/login?next=/clubs/new");
+  return (
+    <div>
+      <PageHeader title="Create club" back="/clubs" />
+      <ClubForm clubId={null} initial={{ name: "", city: "", about: "", color: "#12A150", logo: null, players: [] }} />
+    </div>
+  );
+}

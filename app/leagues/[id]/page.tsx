@@ -1,20 +1,25 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, MapPin } from "lucide-react";
-import PageHeader from "@/components/PageHeader";
+import { CalendarDays, MapPin, Play, Plus, Trophy } from "lucide-react";
 import DbNotice from "@/components/DbNotice";
 import AddTeamForm from "@/components/AddTeamForm";
 import CopyLink from "@/components/CopyLink";
-import { generateFixtures } from "@/app/actions";
+import ReviewPanel from "@/components/ReviewPanel";
+import RosterList from "@/components/RosterList";
+import AutoRefresh from "@/components/AutoRefresh";
+import { fillPlayoffs, generateFixtures } from "@/app/actions";
+import { addPool, setTeamPool } from "@/app/team-actions";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
 import { computePointsTable, formatNrr, type CompletedMatch } from "@/lib/points-table";
+import type { LiveSummary } from "@/lib/live-summary";
 
 export const dynamic = "force-dynamic";
 
 const STAGE_LABEL: Record<string, string> = {
   FRIENDLY: "Friendly",
   LEAGUE: "League",
-  GROUP: "Group",
+  GROUP: "Group stage",
   ROUND_OF_16: "Round of 16",
   QUARTER_FINAL: "Quarter-finals",
   SEMI_FINAL: "Semi-finals",
@@ -24,32 +29,38 @@ const STAGE_LABEL: Record<string, string> = {
   FINAL: "Final",
 };
 const KO_ORDER = ["ROUND_OF_16", "QUARTER_FINAL", "SEMI_FINAL", "FINAL"];
+const FORMAT_LABEL: Record<string, string> = {
+  FRIENDLY_SERIES: "Series",
+  SINGLE_ROUND_ROBIN: "Round robin",
+  DOUBLE_ROUND_ROBIN: "Double round robin",
+  KNOCKOUT: "Knockout",
+  GROUP_STAGE_KNOCKOUT: "Pools + playoffs",
+};
+type Tab = "matches" | "table" | "teams" | "manage";
 
-export default async function LeagueDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function LeagueDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
-  if (!hasDatabase) {
-    return (
-      <div>
-        <PageHeader title="Tournament" />
-        <DbNotice />
-      </div>
-    );
-  }
+  const { tab: tabParam } = await searchParams;
+  if (!hasDatabase) return <DbNotice />;
   const user = await getSessionUser();
   const t = await prisma.tournament.findUnique({
     where: { id },
     include: {
       groups: { orderBy: { order: "asc" } },
-      teams: { orderBy: { seed: "asc" }, include: { captain: { select: { name: true } }, _count: { select: { squad: true } } } },
+      teams: { orderBy: { seed: "asc" }, include: { captain: { select: { name: true } }, squad: { where: { isActive: true }, orderBy: { joinedAt: "asc" } } } },
       matches: { orderBy: { matchNumber: "asc" }, include: { innings: { orderBy: { number: "asc" } } } },
+      liveMatches: { select: { id: true, fixtureId: true, status: true, summary: true } },
     },
   });
   if (!t) notFound();
 
   const isHead = user?.id === t.organizerId;
-  const teamName = (tid: string | null) => t.teams.find((x) => x.id === tid)?.name ?? "TBD";
-  const teamShort = (tid: string | null) => t.teams.find((x) => x.id === tid)?.shortName ?? "TBD";
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  const myTeamIds = new Set(t.teams.filter((x) => x.captainId && x.captainId === user?.id).map((x) => x.id));
+  const tab: Tab = tabParam === "table" || tabParam === "teams" || (tabParam === "manage" && isHead) ? (tabParam as Tab) : "matches";
+  const team = (tid: string | null) => t.teams.find((x) => x.id === tid);
+  const approved = t.teams.filter((x) => x.registrationStatus === "APPROVED");
+  const pending = t.teams.filter((x) => x.registrationStatus === "SUBMITTED");
+  const liveByFixture = new Map(t.liveMatches.filter((l) => l.fixtureId).map((l) => [l.fixtureId!, l]));
 
   const completed: CompletedMatch[] = t.matches
     .filter((m) => m.status === "COMPLETED" && m.resultType && m.homeTeamId && m.awayTeamId && (m.stage === "LEAGUE" || m.stage === "GROUP" || m.stage === "FRIENDLY"))
@@ -63,161 +74,342 @@ export default async function LeagueDetailPage({ params }: { params: Promise<{ i
       ballsPerOver: m.ballsPerOver,
       innings: m.innings.map((i) => ({ teamId: i.battingTeamId, runs: i.runs, legalBalls: i.legalBalls, allOut: i.allOut })),
     }));
-
   const pts = { win: t.pointsForWin, tie: t.pointsForTie, noResult: t.pointsForNoResult, loss: t.pointsForLoss };
   const tables =
     t.format === "GROUP_STAGE_KNOCKOUT" && t.groups.length
       ? t.groups.map((g) => {
-          const teams = t.teams.filter((x) => x.groupId === g.id);
+          const teams = approved.filter((x) => x.groupId === g.id);
           const ids = new Set(teams.map((x) => x.id));
           return { name: g.name, rows: computePointsTable(teams, completed.filter((m) => ids.has(m.homeTeamId)), pts) };
         })
       : t.format !== "KNOCKOUT"
-        ? [{ name: "Standings", rows: computePointsTable(t.teams, completed, pts) }]
+        ? [{ name: "Standings", rows: computePointsTable(approved, completed, pts) }]
         : [];
-
-  const koMatches = t.matches.filter((m) => KO_ORDER.includes(m.stage));
-  const leagueMatches = t.matches.filter((m) => !KO_ORDER.includes(m.stage));
   const advancing = t.format === "GROUP_STAGE_KNOCKOUT" ? t.teamsAdvancingPerGroup : 0;
+  const stages = [...new Set(t.matches.map((m) => m.stage))];
+  const groupStageDone = t.matches.some((m) => m.stage === "GROUP") && t.matches.filter((m) => m.stage === "GROUP").every((m) => m.status === "COMPLETED");
+
+  const TABS: { id: Tab; label: string }[] = [
+    { id: "matches", label: "Matches" },
+    { id: "table", label: "Table" },
+    { id: "teams", label: "Teams" },
+    ...(isHead ? [{ id: "manage" as Tab, label: pending.length ? `Manage (${pending.length})` : "Manage" }] : []),
+  ];
 
   return (
     <div className="pb-8">
-      <PageHeader title={t.title} subtitle={t.format.replace(/_/g, " ").toLowerCase()} />
-      <div className="muted -mt-1 flex flex-wrap gap-x-4 gap-y-1 px-4 text-[13px]">
-        <span className="flex items-center gap-1">
-          <MapPin size={12} /> {t.city}
-          {t.venue ? ` · ${t.venue}` : ""}
-        </span>
-        <span>
-          {t.oversPerInnings} overs · {t.ballType.replace("_", " ").toLowerCase()} ball
-        </span>
-        {t.maxOversPerBowler && <span>Max {t.maxOversPerBowler} ov/bowler</span>}
-      </div>
-
-      {/* Points tables */}
-      {tables.map((tbl) => (
-        <section key={tbl.name} className="metal-card mx-4 mt-5 overflow-hidden">
-          <div className="px-4 pt-4">
-            <span className="label">{tbl.name}</span>
+      <AutoRefresh every={20000} />
+      <header className="navy-band px-4 pt-4">
+        <div className="flex items-start gap-3">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amberx/20 text-amberx">
+            <Trophy size={24} />
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-[21px] font-bold leading-tight">{t.title}</h1>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-white/60">
+              <span className="flex items-center gap-1">
+                <MapPin size={11} /> {t.city}
+              </span>
+              <span>{FORMAT_LABEL[t.format]}</span>
+              <span>{t.oversPerInnings} overs</span>
+              <span>{approved.length} teams</span>
+            </p>
           </div>
-          <table className="mt-2 w-full text-[13px] tabular">
-            <thead className="text-[10px] uppercase tracking-wider text-steel-500">
-              <tr>
-                <th className="py-2 pl-4 text-left font-semibold">Team</th>
-                <th className="text-right font-semibold">P</th>
-                <th className="text-right font-semibold">W</th>
-                <th className="text-right font-semibold">L</th>
-                <th className="text-right font-semibold">T/NR</th>
-                <th className="text-right font-semibold">NRR</th>
-                <th className="pr-4 text-right font-semibold">Pts</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tbl.rows.map((r, i) => (
-                <tr key={r.teamId} className={`border-t border-black/[0.08] ${advancing && i < advancing ? "bg-pitch/[0.06]" : ""}`}>
-                  <td className="py-2.5 pl-4">
-                    <span className="mr-2 text-steel-500">{i + 1}</span>
-                    {r.name}
-                  </td>
-                  <td className="text-right">{r.played}</td>
-                  <td className="text-right">{r.won}</td>
-                  <td className="text-right">{r.lost}</td>
-                  <td className="text-right">{r.tied + r.noResult}</td>
-                  <td className={`text-right ${r.nrr >= 0 ? "text-pitch" : "text-leather"}`}>{formatNrr(r.nrr)}</td>
-                  <td className="pr-4 text-right font-bold">{r.points}</td>
-                </tr>
-              ))}
-              {tbl.rows.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-4 py-4 text-center text-steel-500">
-                    No teams yet
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </section>
-      ))}
+        </div>
+        <nav className="no-scrollbar mt-4 flex gap-6 overflow-x-auto" aria-label="Tournament sections">
+          {TABS.map((x) => (
+            <Link key={x.id} href={`/leagues/${id}?tab=${x.id}`} className={`relative shrink-0 pb-2.5 text-[15px] font-semibold ${tab === x.id ? "text-white" : "text-white/45"}`}>
+              {x.label}
+              {tab === x.id && <span className="absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-[#FF5A6E]" />}
+            </Link>
+          ))}
+        </nav>
+      </header>
 
-      {/* Knockout visualiser */}
-      {koMatches.length > 0 && (
-        <section className="mt-6">
-          <h2 className="px-4 text-[19px] font-semibold">Knockouts</h2>
-          <div className="no-scrollbar mt-3 flex gap-4 overflow-x-auto px-4 pb-2">
-            {KO_ORDER.filter((s) => koMatches.some((m) => m.stage === s)).map((stage) => (
-              <div key={stage} className="flex w-[180px] shrink-0 flex-col justify-around gap-3">
-                <span className="label">{STAGE_LABEL[stage]}</span>
-                {koMatches
-                  .filter((m) => m.stage === stage)
-                  .map((m) => (
-                    <div key={m.id} className={`metal-card p-3 ${stage === "FINAL" ? "ring-1 ring-amberx/40" : ""}`}>
-                      <span className="text-[10px] font-bold text-steel-500">{m.bracketSlot}</span>
-                      {[m.homeTeamId, m.awayTeamId].map((tid, idx) => (
-                        <div key={idx} className={`mt-1 flex justify-between text-[13px] ${m.winnerTeamId && m.winnerTeamId === tid ? "font-semibold text-pitch" : "text-steel-300"}`}>
-                          <span className="truncate">{tid ? teamName(tid) : "TBD"}</span>
+      {tab === "matches" && (
+        <div className="space-y-5 p-4">
+          {t.matches.length === 0 && (
+            <div className="metal-card p-5 text-center">
+              <CalendarDays className="mx-auto text-steel-500" />
+              <p className="mt-2 font-semibold text-ink">Fixtures not created yet</p>
+              <p className="mt-1 text-[13px] text-steel-500">{isHead ? "Approve teams, then create fixtures from Manage." : "The organiser will publish the schedule soon."}</p>
+            </div>
+          )}
+          {stages.map((stage) => {
+            const list = t.matches.filter((m) => m.stage === stage);
+            const blocks = stage === "GROUP" ? t.groups.map((g) => ({ name: g.name, list: list.filter((m) => m.groupId === g.id) })) : [{ name: STAGE_LABEL[stage], list }];
+            return blocks.map((block) =>
+              block.list.length === 0 ? null : (
+                <section key={`${stage}-${block.name}`}>
+                  <h2 className="mb-2 text-[13px] font-bold text-steel-500">{block.name}</h2>
+                  <div className="space-y-2">
+                    {block.list.map((m) => {
+                      const live = liveByFixture.get(m.id);
+                      const sum = live?.summary as LiveSummary | undefined;
+                      const home = team(m.homeTeamId);
+                      const away = team(m.awayTeamId);
+                      const canScore =
+                        !live && m.status !== "COMPLETED" && !!home && !!away && home.registrationStatus === "APPROVED" && away.registrationStatus === "APPROVED" && (isHead || myTeamIds.has(home.id) || myTeamIds.has(away.id));
+                      const scoreOf = (tid: string | undefined) => sum?.teams.find((x) => x.id === tid);
+                      return (
+                        <div key={m.id} className="metal-card p-4">
+                          <div className="flex items-center justify-between text-[12px] text-steel-500">
+                            <span>
+                              Match {m.matchNumber}
+                              {m.bracketSlot ? ` · ${m.bracketSlot}` : ""}
+                            </span>
+                            {live && live.status !== "COMPLETED" ? (
+                              <span className="flex items-center gap-1 rounded bg-leather px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                <span className="h-1.5 w-1.5 animate-livepulse rounded-full bg-white" /> LIVE
+                              </span>
+                            ) : (
+                              <span>{m.status === "COMPLETED" ? "Result" : "Upcoming"}</span>
+                            )}
+                          </div>
+                          {[home, away].map((tm, i) => {
+                            const sc = scoreOf(tm?.id);
+                            return (
+                              <div key={i} className="mt-2 flex items-center justify-between">
+                                <span className={`flex items-center gap-2 text-[15px] ${m.winnerTeamId && m.winnerTeamId === tm?.id ? "font-bold text-ink" : "text-ink-2"}`}>
+                                  <TeamBadge t={tm} />
+                                  {tm?.name ?? "To be decided"}
+                                </span>
+                                {sc && sc.runs !== null && (
+                                  <span className="font-bold tabular text-ink">
+                                    {sc.runs}-{sc.wickets} <span className="text-[12px] font-normal text-steel-500">({sc.overs})</span>
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                          {(m.resultSummary || sum?.need) && (
+                            <p className={`mt-2 text-[13px] font-semibold ${m.resultSummary ? "text-pitch" : "text-amberx-soft"}`}>{m.resultSummary ?? `Need ${sum!.need!.runs} in ${sum!.need!.balls} balls`}</p>
+                          )}
+                          {(live || canScore) && (
+                            <div className="mt-3 flex gap-2">
+                              {live && (
+                                <Link href={`/match/${live.id}`} className="btn-ghost flex-1 !py-2.5 text-[14px]">
+                                  {live.status === "COMPLETED" ? "Scorecard" : "Watch live"}
+                                </Link>
+                              )}
+                              {canScore && (
+                                <Link href={`/leagues/${id}/fixtures/${m.id}`} className="btn-primary flex-1 !py-2.5 text-[14px]">
+                                  <Play size={15} /> Start scoring
+                                </Link>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ),
+            );
+          })}
+          {t.matches.some((m) => KO_ORDER.includes(m.stage)) && (
+            <section>
+              <h2 className="mb-2 text-[13px] font-bold text-steel-500">Bracket</h2>
+              <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+                {KO_ORDER.filter((s) => t.matches.some((m) => m.stage === s)).map((stage) => (
+                  <div key={stage} className="flex w-[170px] shrink-0 flex-col justify-around gap-3">
+                    <span className="text-[12px] font-bold text-steel-500">{STAGE_LABEL[stage]}</span>
+                    {t.matches
+                      .filter((m) => m.stage === stage)
+                      .map((m) => (
+                        <div key={m.id} className={`metal-card p-3 ${stage === "FINAL" ? "ring-2 ring-amberx" : ""}`}>
+                          <span className="text-[10px] font-bold text-steel-500">{m.bracketSlot}</span>
+                          {[m.homeTeamId, m.awayTeamId].map((tid, k) => (
+                            <p key={k} className={`mt-1 truncate text-[13px] ${m.winnerTeamId && m.winnerTeamId === tid ? "font-bold text-pitch" : "text-ink-2"}`}>
+                              {team(tid)?.name ?? "TBD"}
+                            </p>
+                          ))}
                         </div>
                       ))}
-                      {m.sharedPoints && <span className="mt-1 block text-[10px] text-amberx">Shared (washout)</span>}
-                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {tab === "table" && (
+        <div className="space-y-4 p-4">
+          {tables.length === 0 && <p className="text-center text-[14px] text-steel-500">Knockout tournaments don&apos;t have a points table — see the bracket under Matches.</p>}
+          {tables.map((tbl) => (
+            <section key={tbl.name} className="metal-card overflow-hidden">
+              <div className="bg-navy-2 px-4 py-2.5 text-[14px] font-bold text-white">{tbl.name}</div>
+              <table className="w-full text-[13px] tabular">
+                <thead className="bg-canvas text-[11px] text-steel-500">
+                  <tr>
+                    <th className="py-2 pl-4 text-left font-semibold">Team</th>
+                    <th className="text-right font-semibold">P</th>
+                    <th className="text-right font-semibold">W</th>
+                    <th className="text-right font-semibold">L</th>
+                    <th className="text-right font-semibold">NR</th>
+                    <th className="text-right font-semibold">NRR</th>
+                    <th className="pr-4 text-right font-semibold">Pts</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tbl.rows.map((r, i) => (
+                    <tr key={r.teamId} className={`border-t border-black/[0.05] ${advancing && i < advancing ? "bg-pitch/[0.06]" : ""}`}>
+                      <td className="py-2.5 pl-4">
+                        <Link href={`/teams/${r.teamId}`} className="flex items-center gap-2 font-medium text-ink">
+                          <span className="w-4 text-steel-500">{i + 1}</span>
+                          <TeamBadge t={team(r.teamId)} small />
+                          <span className="truncate">{team(r.teamId)?.shortName ?? r.name}</span>
+                        </Link>
+                      </td>
+                      <td className="text-right">{r.played}</td>
+                      <td className="text-right">{r.won}</td>
+                      <td className="text-right">{r.lost}</td>
+                      <td className="text-right">{r.tied + r.noResult}</td>
+                      <td className={`text-right ${r.nrr >= 0 ? "text-pitch" : "text-leather"}`}>{formatNrr(r.nrr)}</td>
+                      <td className="pr-4 text-right font-bold">{r.points}</td>
+                    </tr>
                   ))}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Fixtures */}
-      {leagueMatches.length > 0 && (
-        <section className="mt-6 px-4">
-          <h2 className="text-[19px] font-semibold">Fixtures</h2>
-          <ul className="mt-3 space-y-2">
-            {leagueMatches.map((m) => (
-              <li key={m.id} className="flex items-center justify-between rounded-2xl border border-black/[0.08] bg-black/[0.03] px-4 py-3 text-[14px]">
-                <span className="text-steel-500">#{m.matchNumber}</span>
-                <span className="flex-1 px-3 font-medium">
-                  {teamShort(m.homeTeamId)} <span className="text-steel-500">vs</span> {teamShort(m.awayTeamId)}
-                </span>
-                <span className="text-[11px] text-steel-500">{m.resultSummary ?? (m.stage === "GROUP" ? t.groups.find((g) => g.id === m.groupId)?.name : m.status.toLowerCase())}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* Teams & delegation */}
-      <section className="mt-6 px-4">
-        <h2 className="text-[19px] font-semibold">Teams</h2>
-        <ul className="mt-3 space-y-3">
-          {t.teams.map((tm) => (
-            <li key={tm.id} className="metal-card p-4">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl text-[12px] font-bold text-black" style={{ background: tm.primaryColor }}>
-                  {tm.shortName}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{tm.name}</p>
-                  <p className="text-[12px] text-steel-500">
-                    {tm.captain?.name ? `Captain: ${tm.captain.name}` : "Captain not claimed"} · {tm._count.squad} players
-                  </p>
-                </div>
-              </div>
-              {isHead && !tm.captainId && <CopyLink label="Captain invite link" path={`/claim-team/${tm.captainInviteToken}`} base={base} shareText={`You're invited to captain ${tm.name} in ${t.title} on Innings`} />}
-            </li>
+                  {tbl.rows.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-4 text-center text-steel-500">
+                        No approved teams yet
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+              {advancing > 0 && <p className="px-4 py-2 text-[11px] text-steel-500">Top {advancing} go to the playoffs.</p>}
+            </section>
           ))}
-        </ul>
-        {isHead && (
-          <>
-            <AddTeamForm tournamentId={t.id} />
-            {t.matches.length === 0 && t.teams.length >= 2 && (
-              <form action={generateFixtures.bind(null, t.id)} className="mt-3">
-                <button className="btn-ghost w-full">
-                  <CalendarDays size={16} /> Generate fixtures
-                </button>
+        </div>
+      )}
+
+      {tab === "teams" && (
+        <div className="space-y-2 p-4">
+          {approved.length === 0 && <p className="text-center text-[14px] text-steel-500">No approved teams yet.</p>}
+          {approved.map((tm) => (
+            <Link key={tm.id} href={`/teams/${tm.id}`} className="metal-card flex items-center gap-3 p-3.5">
+              <TeamBadge t={tm} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[15px] font-semibold text-ink">{tm.name}</p>
+                <p className="text-[12px] text-steel-500">
+                  {tm.squad.length} players{tm.groupId ? ` · ${t.groups.find((g) => g.id === tm.groupId)?.name}` : ""}
+                </p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {tab === "manage" && isHead && (
+        <div className="space-y-5 p-4">
+          <CopyLink label="Tournament link — anyone can follow without signing in" path={`/leagues/${id}`} shareText={`Follow ${t.title} live on Innings`} />
+
+          {pending.length > 0 && (
+            <section>
+              <h2 className="mb-2 text-[15px] font-bold text-ink">Team requests</h2>
+              <div className="space-y-3">
+                {pending.map((tm) => (
+                  <div key={tm.id} className="metal-card overflow-hidden">
+                    <div className="flex items-center gap-3 p-4">
+                      <TeamBadge t={tm} />
+                      <div>
+                        <p className="font-semibold text-ink">{tm.name}</p>
+                        <p className="text-[12px] text-steel-500">
+                          Captain {tm.captain?.name ?? "—"} · {tm.squad.length} players
+                        </p>
+                      </div>
+                    </div>
+                    <RosterList players={tm.squad.map((p) => ({ id: p.id, name: p.displayName, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle }))} />
+                    <div className="border-t border-black/[0.06] p-4">
+                      <ReviewPanel teamId={tm.id} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section>
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-[15px] font-bold text-ink">All teams</h2>
+              {t.format === "GROUP_STAGE_KNOCKOUT" && (
+                <form action={addPool.bind(null, id)}>
+                  <button className="flex items-center gap-1 text-[13px] font-semibold text-link">
+                    <Plus size={14} /> Add pool
+                  </button>
+                </form>
+              )}
+            </div>
+            <div className="space-y-2">
+              {t.teams.map((tm) => (
+                <div key={tm.id} className="metal-card p-3.5">
+                  <div className="flex items-center gap-3">
+                    <TeamBadge t={tm} />
+                    <div className="min-w-0 flex-1">
+                      <Link href={`/teams/${tm.id}`} className="block truncate font-semibold text-ink">
+                        {tm.name}
+                      </Link>
+                      <p className="text-[12px] text-steel-500">{tm.registrationStatus.toLowerCase()}</p>
+                    </div>
+                    {t.format === "GROUP_STAGE_KNOCKOUT" && t.groups.length > 0 && (
+                      <form action={setTeamPool.bind(null, tm.id)} className="flex items-center gap-1">
+                        <select name="groupId" defaultValue={tm.groupId ?? ""} className="rounded-lg border border-black/15 bg-white px-2 py-1.5 text-[13px]" aria-label={`Pool for ${tm.name}`}>
+                          <option value="">No pool</option>
+                          {t.groups.map((g) => (
+                            <option key={g.id} value={g.id}>
+                              {g.name}
+                            </option>
+                          ))}
+                        </select>
+                        <button className="rounded-lg bg-navy px-2 py-1.5 text-[12px] font-bold text-white">Set</button>
+                      </form>
+                    )}
+                  </div>
+                  {!tm.captainId && <CopyLink label="Captain invite link" path={`/claim-team/${tm.captainInviteToken}`} shareText={`You're invited to captain ${tm.name} in ${t.title} on Innings`} />}
+                </div>
+              ))}
+            </div>
+            <AddTeamForm tournamentId={id} />
+          </section>
+
+          <section className="metal-card space-y-2 p-4">
+            <h2 className="text-[15px] font-bold text-ink">Fixtures</h2>
+            {t.matches.length === 0 ? (
+              <>
+                <p className="text-[13px] text-steel-500">
+                  {approved.length} approved team{approved.length === 1 ? "" : "s"}.{" "}
+                  {t.format === "GROUP_STAGE_KNOCKOUT" ? "Each pool plays a round robin; the top teams fill the playoff bracket." : "Fixtures are created automatically for the format."}
+                </p>
+                <form action={generateFixtures.bind(null, id)}>
+                  <button disabled={approved.length < 2} className="btn-primary w-full">
+                    <CalendarDays size={17} /> Create fixtures
+                  </button>
+                </form>
+              </>
+            ) : (
+              <p className="text-[13px] text-steel-500">{t.matches.length} matches scheduled.</p>
+            )}
+            {t.format === "GROUP_STAGE_KNOCKOUT" && t.matches.length > 0 && (
+              <form action={fillPlayoffs.bind(null, id)}>
+                <button className="btn-ghost w-full">{groupStageDone ? "Send qualifiers to playoffs" : "Fill playoffs from current table"}</button>
               </form>
             )}
-          </>
-        )}
-      </section>
+          </section>
+        </div>
+      )}
     </div>
+  );
+}
+
+function TeamBadge({ t, small }: { t?: { logoUrl: string | null; primaryColor: string; shortName: string } | null; small?: boolean }) {
+  const size = small ? "h-6 w-6 text-[8px]" : "h-9 w-9 text-[10px]";
+  if (!t) return <span className={`flex shrink-0 items-center justify-center rounded-full bg-canvas font-bold text-steel-500 ${size}`}>?</span>;
+  if (t.logoUrl) return <img src={t.logoUrl} alt="" className={`shrink-0 rounded-full object-cover ${size}`} />;
+  return (
+    <span className={`flex shrink-0 items-center justify-center rounded-full font-bold text-white ${size}`} style={{ background: t.primaryColor }}>
+      {t.shortName}
+    </span>
   );
 }
