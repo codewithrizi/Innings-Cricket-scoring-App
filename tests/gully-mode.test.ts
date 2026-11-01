@@ -30,6 +30,9 @@ assert.equal(s.innings[0].runs, 5);
 // Wide scores
 s = push(Keypad.wide());
 assert.equal(s.innings[0].runs, 6);
+// 2 runs don't exist in gully
+assert.throws(() => push(Keypad.runs(2)));
+ev = ev.slice(0, -1);
 // Swap strike is rejected
 assert.throws(() => push({ kind: "SWAP_STRIKE" }));
 ev = ev.slice(0, -1);

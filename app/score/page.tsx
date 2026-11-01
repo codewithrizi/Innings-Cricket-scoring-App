@@ -263,7 +263,7 @@ export default function NewMatchPage() {
             <span className="label">House rules</span>
             <ul className="mt-3 space-y-2 text-[14px] text-steel-300">
               <li>• One batter at a time — no non-striker</li>
-              <li>• Ball touches the bat = 1 run</li>
+              <li>• Ball touches the bat = 1 run (no running, no 2s)</li>
               <li>• Four is allowed</li>
               <li>• Six is <span className="font-semibold text-red-400">OUT</span></li>
               <li>• One-hand catch off the wall is out</li>

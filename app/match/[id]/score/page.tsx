@@ -424,18 +424,15 @@ export default function ScoreMatchPage() {
                 1<span className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-steel-500">Touch</span>
               </span>
             </KeyBtn>
-            <KeyBtn disabled={!canScore} onClick={() => commit(Keypad.runs(2))}>
-              2
-            </KeyBtn>
             <KeyBtn tone="four" disabled={!canScore} onClick={() => commit(Keypad.runs(4))}>
               4
             </KeyBtn>
-            <KeyBtn tone="extra" disabled={!canScore} onClick={() => commit(Keypad.wide())} onLongPress={() => setWdOpen(true)} title="Long-press to add runs taken on a wide">
+            <KeyBtn tone="extra" disabled={!canScore} onClick={() => commit(Keypad.wide())}>
               WD
             </KeyBtn>
-            <KeyBtn tone="wicket" disabled={!canScore} onClick={() => setSixOutOpen(true)} title="Six is out">
-              <span className="flex flex-col items-center leading-none">
-                6<span className="mt-1 text-[10px] font-bold uppercase tracking-wider text-white/80">Out</span>
+            <KeyBtn tone="wicket" className="col-span-2" disabled={!canScore} onClick={() => setSixOutOpen(true)} title="Six is out">
+              <span className="flex items-baseline gap-2">
+                6<span className="text-[13px] font-bold uppercase tracking-wider text-white/85">Out</span>
               </span>
             </KeyBtn>
             <KeyBtn tone="wicket" className="col-span-2" disabled={!canScore} onClick={() => setWicketOpen(true)}>
@@ -777,7 +774,7 @@ function WicketSheet({ state, open, onClose, onConfirm }: { state: MatchState; o
         </>
       )}
 
-      {type === "RUN_OUT" && (
+      {type === "RUN_OUT" && !single && (
         <>
           <p className="label mb-2 mt-4">Runs completed before the run out</p>
           <div className="grid grid-cols-4 gap-2">

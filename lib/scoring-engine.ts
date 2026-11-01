@@ -726,6 +726,8 @@ function applyDelivery(state: MatchState, inn: InningsState, ev: DeliveryEvent):
   const extraRuns = ev.extraRuns ?? 0;
   if (!Number.isInteger(extraRuns) || extraRuns < 0 || extraRuns > 7) throw new ScoringError("Extra runs must be 0–7");
   if (ev.extra === "WIDE" && ev.batRuns > 0) throw new ScoringError("A wide cannot have runs off the bat");
+  if (single && ![0, 1, 4].includes(ev.batRuns)) throw new ScoringError("Gully mode: only 0, 1 (touch) or 4 can be scored off the bat");
+  if (single && (ev.extraRuns ?? 0) > 0) throw new ScoringError("Gully mode: no runs are taken on extras");
   if ((ev.extra === "BYE" || ev.extra === "LEG_BYE") && ev.batRuns > 0) throw new ScoringError("Byes / leg-byes cannot have runs off the bat");
   if (ev.extra === "BYE" && !ex.byesAllowed) throw new ScoringError("Byes are disabled for this match");
   if (ev.extra === "LEG_BYE" && !ex.legByesAllowed) throw new ScoringError("Leg-byes are disabled for this match");
