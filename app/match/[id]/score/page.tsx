@@ -14,7 +14,8 @@ import { useTeamRecords } from "@/hooks/useTeamRecords";
 import { oddsAllowed, readShowOdds, writeShowOdds } from "@/lib/odds";
 import { useSpeech } from "@/hooks/useSpeech";
 import { useMatchChannel } from "@/hooks/useMatchChannel";
-import { calloutFor, commentaryFor, type CommentaryLang } from "@/lib/commentary";
+import { calloutFor, type CommentaryLang } from "@/lib/commentary";
+import CommentaryFeed from "@/components/CommentaryFeed";
 import { loadMatch, newScorerKey, saveMatch, syncLive, type StoredMatch } from "@/lib/local-matches";
 import { showBreakInterstitial } from "@/lib/ads";
 import {
@@ -309,19 +310,7 @@ export default function ScoreMatchPage() {
           {commentaryBalls.length === 0 ? (
             <p className="text-[13px] text-steel-500">Ready to score. First ball coming up.</p>
           ) : (
-            <ul className="space-y-2.5">
-              {commentaryBalls.map(({ b, idx }) => (
-                <li key={`${idx}-${b.sequence}`} className="flex gap-3">
-                  <BallDot b={b} size="sm" />
-                  <p className="text-[13px] leading-snug text-ink-2">
-                    <span className="mr-1 font-semibold tabular text-steel-500">
-                      {b.overNumber}.{b.ballInOver}
-                    </span>
-                    {commentaryFor(state, idx, b, lang)}
-                  </p>
-                </li>
-              ))}
-            </ul>
+<CommentaryFeed state={state} items={commentaryBalls} lang={lang} compact />
           )}
         </div>
         <div className="mt-2">

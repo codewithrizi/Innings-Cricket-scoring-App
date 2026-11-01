@@ -85,18 +85,23 @@ export default function RecentMatches({ limit, manage = false }: { limit?: numbe
               {s?.result && <p className="mt-2 text-[13px] font-semibold text-pitch-glow">{s.result.summary}</p>}
             </Link>
             {manage && (
-              <button
-                onClick={() => {
-                  if (confirm("Delete this match from this device?")) {
-                    deleteMatch(r.id);
-                    refresh();
-                  }
-                }}
-                className="absolute right-3 top-10 rounded-full p-2 text-steel-700 active:text-leather"
-                aria-label="Delete match"
-              >
-                <Trash2 size={15} />
-              </button>
+              <div className="flex items-center justify-between border-t border-black/[0.06] px-4 py-2">
+                <Link href={live ? `/match/${r.id}/score` : `/match/${r.id}`} className="text-[13px] font-semibold text-link">
+                  {live ? "Continue scoring" : "View scorecard"}
+                </Link>
+                <button
+                  onClick={() => {
+                    if (confirm("Delete this match from this device?")) {
+                      deleteMatch(r.id);
+                      refresh();
+                    }
+                  }}
+                  className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold text-leather active:bg-red-500/10"
+                  aria-label={`Delete ${r.title}`}
+                >
+                  <Trash2 size={15} /> Delete
+                </button>
+              </div>
             )}
           </li>
         );

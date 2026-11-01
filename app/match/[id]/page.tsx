@@ -11,7 +11,8 @@ import OddsPanel from "@/components/OddsPanel";
 import { BallDot, ScoreBand, ScoreTables, WinMeter } from "@/components/LiveScore";
 import { useMatchChannel, type MatchSnapshot } from "@/hooks/useMatchChannel";
 import { useTeamRecords } from "@/hooks/useTeamRecords";
-import { commentaryFor, type CommentaryLang } from "@/lib/commentary";
+import { type CommentaryLang } from "@/lib/commentary";
+import CommentaryFeed from "@/components/CommentaryFeed";
 import { loadMatch, type StoredMatch } from "@/lib/local-matches";
 import { oddsAllowed, readShowOdds, writeShowOdds } from "@/lib/odds";
 import { economy, formatOvers, replay, strikeRate, type BallRecord, type MatchState } from "@/lib/scoring-engine";
@@ -249,22 +250,7 @@ export default function LiveMatchPage() {
 }
 
 function CommentaryList({ state, items, lang }: { state: MatchState; items: { b: BallRecord; idx: number }[]; lang: CommentaryLang }) {
-  if (items.length === 0) return <p className="py-2 text-[14px] text-steel-500">No balls bowled yet.</p>;
-  return (
-    <ol className="divide-y divide-black/[0.06]">
-      {items.map(({ b, idx }) => (
-        <li key={`${idx}-${b.sequence}`} className="flex gap-3 py-3">
-          <div className="flex w-10 shrink-0 flex-col items-center gap-1">
-            <span className="text-[12px] font-semibold tabular text-steel-500">
-              {b.overNumber}.{b.ballInOver}
-            </span>
-            <BallDot b={b} size="sm" />
-          </div>
-          <p className="text-[14px] leading-snug text-ink">{commentaryFor(state, idx, b, lang)}</p>
-        </li>
-      ))}
-    </ol>
-  );
+  return <CommentaryFeed state={state} items={items} lang={lang} />;
 }
 
 function Scorecard({ state }: { state: MatchState }) {
