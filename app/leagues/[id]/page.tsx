@@ -114,7 +114,7 @@ export default async function LeagueDetailPage({ params }: { params: Promise<{ i
             </thead>
             <tbody>
               {tbl.rows.map((r, i) => (
-                <tr key={r.teamId} className={`border-t border-white/[0.05] ${advancing && i < advancing ? "bg-pitch/[0.06]" : ""}`}>
+                <tr key={r.teamId} className={`border-t border-black/[0.08] ${advancing && i < advancing ? "bg-pitch/[0.06]" : ""}`}>
                   <td className="py-2.5 pl-4">
                     <span className="mr-2 text-steel-500">{i + 1}</span>
                     {r.name}
@@ -123,7 +123,7 @@ export default async function LeagueDetailPage({ params }: { params: Promise<{ i
                   <td className="text-right">{r.won}</td>
                   <td className="text-right">{r.lost}</td>
                   <td className="text-right">{r.tied + r.noResult}</td>
-                  <td className={`text-right ${r.nrr >= 0 ? "text-pitch" : "text-red-400"}`}>{formatNrr(r.nrr)}</td>
+                  <td className={`text-right ${r.nrr >= 0 ? "text-pitch" : "text-leather"}`}>{formatNrr(r.nrr)}</td>
                   <td className="pr-4 text-right font-bold">{r.points}</td>
                 </tr>
               ))}
@@ -172,7 +172,7 @@ export default async function LeagueDetailPage({ params }: { params: Promise<{ i
           <h2 className="text-[19px] font-semibold">Fixtures</h2>
           <ul className="mt-3 space-y-2">
             {leagueMatches.map((m) => (
-              <li key={m.id} className="flex items-center justify-between rounded-2xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-[14px]">
+              <li key={m.id} className="flex items-center justify-between rounded-2xl border border-black/[0.08] bg-black/[0.03] px-4 py-3 text-[14px]">
                 <span className="text-steel-500">#{m.matchNumber}</span>
                 <span className="flex-1 px-3 font-medium">
                   {teamShort(m.homeTeamId)} <span className="text-steel-500">vs</span> {teamShort(m.awayTeamId)}

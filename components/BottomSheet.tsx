@@ -32,22 +32,22 @@ export default function BottomSheet({
     <div className="fixed inset-0 z-[60] flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
       <button
         aria-label="Close"
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+        className="absolute inset-0 bg-navy/60 backdrop-blur-sm"
         onClick={() => dismissible && onClose?.()}
         tabIndex={-1}
       />
       <div
-        className="glass relative w-full max-w-md animate-pop rounded-t-[28px] border-b-0 bg-panel/95 px-5 pt-3"
+        className="glass relative w-full max-w-md animate-pop rounded-t-[28px] border-b-0 bg-white px-5 pt-3"
         style={{ paddingBottom: "calc(20px + env(safe-area-inset-bottom))", maxHeight: "88dvh", overflowY: "auto" }}
       >
-        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-white/20" />
+        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-black/10" />
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
             <h2 className="display text-[26px] font-bold leading-tight">{title}</h2>
             {subtitle && <p className="muted mt-0.5 text-[13px]">{subtitle}</p>}
           </div>
           {dismissible && onClose && (
-            <button onClick={onClose} aria-label="Close" className="rounded-full bg-white/5 p-2 text-steel-300 active:bg-white/10">
+            <button onClick={onClose} aria-label="Close" className="rounded-full bg-black/[0.04] p-2 text-steel-300 active:bg-black/[0.06]">
               <X size={18} />
             </button>
           )}
@@ -80,7 +80,7 @@ export function ChoiceGrid<T extends string>({
             disabled={o.disabled}
             onClick={() => onChange(o.value)}
             className={`rounded-2xl border px-3 py-3 text-left text-[14px] font-medium transition active:scale-[0.98] disabled:opacity-35 ${
-              active ? "border-pitch bg-pitch/15 text-white" : "border-white/10 bg-white/[0.03] text-steel-100"
+              active ? "border-pitch bg-pitch/10 text-ink ring-1 ring-pitch" : "border-black/10 bg-black/[0.03] text-steel-100"
             }`}
           >
             <span className="block truncate">{o.label}</span>

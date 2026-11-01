@@ -12,9 +12,9 @@ export default function PhoneAuthForm({ next }: { next: string }) {
 
   return (
     <div className="metal-card p-4">
-      <div className="mb-4 grid grid-cols-2 rounded-xl bg-black/40 p-1">
+      <div className="mb-4 grid grid-cols-2 rounded-xl bg-black/[0.04] p-1">
         {(["login", "register"] as const).map((m) => (
-          <button key={m} type="button" onClick={() => setMode(m)} className={`rounded-lg py-2 text-[13px] font-semibold ${mode === m ? "bg-white/10 text-white" : "text-steel-500"}`}>
+          <button key={m} type="button" onClick={() => setMode(m)} className={`rounded-lg py-2 text-[13px] font-semibold ${mode === m ? "bg-white text-ink shadow-metal" : "text-steel-500"}`}>
             {m === "login" ? "Sign in" : "Create account"}
           </button>
         ))}
@@ -24,7 +24,7 @@ export default function PhoneAuthForm({ next }: { next: string }) {
         {mode === "register" && <input name="name" required minLength={2} autoComplete="name" placeholder="Full name" className="field" />}
         <input name="phone" type="tel" inputMode="tel" required autoComplete="tel" placeholder="Phone number (03XX XXXXXXX)" className="field" />
         <input name="password" type="password" required minLength={6} autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="Password" className="field" />
-        {state?.error && <p className="rounded-xl bg-leather/20 px-3 py-2 text-[13px] text-red-300">{state.error}</p>}
+        {state?.error && <p className="rounded-xl bg-leather/10 px-3 py-2 text-[13px] text-leather">{state.error}</p>}
         <button disabled={pending} className="btn-primary w-full">
           {pending ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
         </button>

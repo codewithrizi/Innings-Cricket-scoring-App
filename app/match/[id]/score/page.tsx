@@ -3,14 +3,19 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowLeftRight, Eye, Languages, Radio, Share2, Sun, Undo2, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, BarChart3, Eye, Flag, Languages, MoreVertical, Radio, Share2, Sun, Undo2, Volume2, VolumeX, Zap } from "lucide-react";
 import BottomSheet, { ChoiceGrid } from "@/components/BottomSheet";
 import SafeAdSlot from "@/components/SafeAdSlot";
-import BallIcon from "@/components/BallIcon";
+import BallFx from "@/components/BallFx";
+import MatchGraphs from "@/components/MatchGraphs";
+import OddsPanel from "@/components/OddsPanel";
+import { BallDot, ScoreBand, ScoreTables, WinMeter } from "@/components/LiveScore";
+import { useTeamRecords } from "@/hooks/useTeamRecords";
+import { readShowOdds, writeShowOdds } from "@/lib/odds";
 import { useSpeech } from "@/hooks/useSpeech";
 import { useMatchChannel } from "@/hooks/useMatchChannel";
 import { calloutFor, commentaryFor, type CommentaryLang } from "@/lib/commentary";
-import { loadMatch, saveMatch, type StoredMatch } from "@/lib/local-matches";
+import { loadMatch, newScorerKey, saveMatch, syncLive, type StoredMatch } from "@/lib/local-matches";
 import { showBreakInterstitial } from "@/lib/ads";
 import {
   Keypad,
@@ -50,8 +55,8 @@ function BallChip({ b }: { b: BallRecord }) {
       : b.batRuns === 4 && b.extra === "NONE"
         ? "bg-pitch text-black border-pitch-glow"
         : b.extra !== "NONE"
-          ? "bg-white/10 text-amberx-soft border-white/10"
-          : "bg-white/[0.06] text-steel-100 border-white/10";
+          ? "bg-black/[0.06] text-amberx-soft border-black/10"
+          : "bg-black/[0.03] text-steel-100 border-black/10";
   return (
     <span className={`flex h-8 min-w-8 shrink-0 animate-pop items-center justify-center rounded-full border px-1.5 text-[12px] font-bold tabular ${cls}`}>
       {b.label}
@@ -93,24 +98,35 @@ export default function ScoreMatchPage() {
   const [error, setError] = useState<string | null>(null);
   const [lang, setLang] = useState<CommentaryLang>("en");
   const [highContrast, setHighContrast] = useState(false);
+  const [showOdds, setShowOdds] = useState(false);
   const { speak, muted, toggleMute } = useSpeech();
 
-  // Sheets
   const [wicketOpen, setWicketOpen] = useState(false);
   const [nbOpen, setNbOpen] = useState(false);
   const [wdOpen, setWdOpen] = useState(false);
   const [sixOutOpen, setSixOutOpen] = useState(false);
   const [byeOpen, setByeOpen] = useState<null | "BYE" | "LEG_BYE">(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [graphOpen, setGraphOpen] = useState(false);
+  const [endConfirm, setEndConfirm] = useState(false);
   const [breakAck, setBreakAck] = useState(false);
+  const [fx, setFx] = useState<{ ball: BallRecord | null; nonce: number }>({ ball: null, nonce: 0 });
 
   useEffect(() => {
-    setStored(loadMatch(matchId));
+    let m = loadMatch(matchId);
+    if (m && !m.scorerKey) {
+      m = { ...m, scorerKey: newScorerKey() };
+      saveMatch(m);
+    }
+    setStored(m);
     setLoaded(true);
+    if (m) syncLive(m, true);
     try {
       setLang((localStorage.getItem(LANG_KEY) as CommentaryLang) || "en");
     } catch {
       /* ignore */
     }
+    setShowOdds(readShowOdds());
     setHighContrast(document.documentElement.dataset.contrast === "high");
   }, [matchId]);
 
@@ -123,11 +139,22 @@ export default function ScoreMatchPage() {
     }
   }, [stored]);
 
-  // Realtime spectator stream
+  const records = useTeamRecords(stored?.setup);
+
   const storedRef = useRef(stored);
   storedRef.current = stored;
   const { publish, connected, viewers } = useMatchChannel(matchId, "scorer", () =>
     storedRef.current ? { setup: storedRef.current.setup, events: storedRef.current.events, sentAt: Date.now() } : null,
+  );
+
+  const persist = useCallback(
+    (next: StoredMatch) => {
+      setStored(next);
+      saveMatch(next);
+      publish({ setup: next.setup, events: next.events, sentAt: Date.now() });
+      syncLive(next);
+    },
+    [publish],
   );
 
   const commit = useCallback(
@@ -136,42 +163,38 @@ export default function ScoreMatchPage() {
       const res = tryApply(stored.setup, stored.events, ev);
       if (!res.ok) {
         setError(res.error);
-        if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.([30, 40, 30]);
+        navigator.vibrate?.([30, 40, 30]);
         return;
       }
       setError(null);
-      const next: StoredMatch = { ...stored, events: res.events, updatedAt: Date.now() };
-      setStored(next);
-      saveMatch(next);
-      publish({ setup: next.setup, events: next.events, sentAt: Date.now() });
-      if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.(12);
-
+      const prevIdx = replay(stored.setup, stored.events).currentInningsIndex;
+      persist({ ...stored, events: res.events, updatedAt: Date.now() });
+      navigator.vibrate?.(12);
       if (ev.kind === "DELIVERY") {
-        const prevInningsIdx = replay(stored.setup, stored.events).currentInningsIndex;
-        const inn = res.state.innings[prevInningsIdx];
+        const inn = res.state.innings[prevIdx];
         const ball = inn.balls[inn.balls.length - 1];
-        if (ball) speak(calloutFor(ball));
-        if (res.state.phase === "INNINGS_BREAK" && prevInningsIdx === 0) {
+        if (ball) {
+          speak(calloutFor(ball));
+          setFx((f) => ({ ball, nonce: f.nonce + 1 }));
+        }
+        if (res.state.phase === "INNINGS_BREAK" && prevIdx === 0) {
           setBreakAck(false);
           void showBreakInterstitial("INNINGS_BREAK");
         }
         if (res.state.phase === "COMPLETED") void showBreakInterstitial("MATCH_END");
       }
+      if (ev.kind === "SUPER_OVER") setBreakAck(true);
     },
-    [stored, publish, speak],
+    [stored, persist, speak],
   );
 
   const undo = useCallback(() => {
     if (!stored || stored.events.length === 0) return;
-    const events = undoLastBall(stored.events);
-    const next: StoredMatch = { ...stored, events, updatedAt: Date.now() };
-    setStored(next);
-    saveMatch(next);
-    publish({ setup: next.setup, events: next.events, sentAt: Date.now() });
+    persist({ ...stored, events: undoLastBall(stored.events), updatedAt: Date.now() });
     setError(null);
     speak("Ball undone");
-    if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.([10, 30, 10]);
-  }, [stored, publish, speak]);
+    navigator.vibrate?.([10, 30, 10]);
+  }, [stored, persist, speak]);
 
   const toggleLang = () => {
     const next: CommentaryLang = lang === "en" ? "roman-ur" : "en";
@@ -202,10 +225,10 @@ export default function ScoreMatchPage() {
       if (navigator.share) await navigator.share({ title: "Innings — Live", text, url });
       else {
         await navigator.clipboard.writeText(url);
-        setError("Live link copied to clipboard");
+        setError("Live link copied");
       }
     } catch {
-      /* user cancelled */
+      /* cancelled */
     }
   };
 
@@ -227,198 +250,99 @@ export default function ScoreMatchPage() {
     );
   }
 
-  const sb = scoreboard(state);
   const inn = currentInnings(state);
   const inningsIdx = state.currentInningsIndex;
-  const bpo = state.setup.rules.ballsPerOver;
   const lastBall = inn.balls[inn.balls.length - 1];
-  const prevInnings = inningsIdx > 0 ? state.innings[0] : null;
-  const commentaryInningsIdx = lastBall ? inningsIdx : prevInnings ? 0 : inningsIdx;
-  const commentaryBall = lastBall ?? (prevInnings ? prevInnings.balls[prevInnings.balls.length - 1] : undefined);
-  const latestCommentary = commentaryBall ? commentaryFor(state, commentaryInningsIdx, commentaryBall, lang) : "Ready to score. First ball coming up.";
+  const prevInnings = inningsIdx > 0 ? state.innings[inningsIdx - 1] : null;
+  const commentaryBalls = [...state.innings.flatMap((i, idx) => i.balls.map((b) => ({ b, idx })))].slice(-3).reverse();
   const canScore = state.phase === "IN_PLAY";
   const gully = !!state.setup.rules.singleBatter;
-  const ballKind = state.setup.ballType ?? (gully ? "PUFF" : "TENNIS");
+  void lastBall;
+  void prevInnings;
 
   return (
-    <div className="flex min-h-[100dvh] flex-col px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-2" data-ball={ballKind}>
-      {/* ── Top bar ───────────────────────────────────────────── */}
-      <header className="flex items-center justify-between py-2">
-        <Link href="/matches" aria-label="Back" className="rounded-full bg-white/5 p-2.5 active:bg-white/10">
-          <ArrowLeft size={18} />
+    <div className="flex h-[100dvh] flex-col bg-canvas">
+      {/* ── App bar ─────────────────────────────────────────── */}
+      <header className="navy-band flex items-center gap-2 px-3 py-2.5">
+        <Link href="/matches" aria-label="Back" className="rounded-full p-1.5 active:bg-white/10">
+          <ArrowLeft size={22} />
         </Link>
-        <div className="flex min-w-0 flex-col items-center px-2">
-          <span className="truncate text-[13px] font-semibold">{state.setup.title}</span>
-          <span className="flex items-center gap-1.5 text-[11px] text-steel-500">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[16px] font-bold">{state.setup.title}</p>
+          <p className="flex items-center gap-1.5 text-[11px] text-white/60">
             {connected ? (
               <>
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-livepulse rounded-full bg-red-500" />
-                  <span className="relative h-1.5 w-1.5 rounded-full bg-red-500" />
-                </span>
-                LIVE <Eye size={11} className="ml-1" /> {viewers}
+                <span className="h-1.5 w-1.5 animate-livepulse rounded-full bg-[#FF5A6E]" /> Live · <Eye size={11} /> {viewers} watching
               </>
             ) : (
               <>
-                <Radio size={11} /> Offline-safe
+                <Radio size={11} /> Saved on this phone
               </>
             )}
+          </p>
+        </div>
+        <button onClick={toggleLang} aria-label="Commentary language" className="rounded-full px-2 py-1.5 text-[11px] font-bold active:bg-white/10">
+          <span className="flex items-center gap-1">
+            <Languages size={15} />
+            {lang === "en" ? "EN" : "UR"}
           </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button onClick={toggleLang} aria-label="Commentary language" className="rounded-full bg-white/5 px-2.5 py-2 text-[11px] font-bold active:bg-white/10">
-            <span className="flex items-center gap-1">
-              <Languages size={14} />
-              {lang === "en" ? "EN" : "UR"}
-            </span>
-          </button>
-          <button onClick={toggleContrast} aria-label="Sunlight contrast" aria-pressed={highContrast} className={`rounded-full p-2.5 ${highContrast ? "bg-amberx text-black" : "bg-white/5"}`}>
-            <Sun size={16} />
-          </button>
-          <button onClick={toggleMute} aria-label={muted ? "Unmute callouts" : "Mute callouts"} aria-pressed={!muted} className="rounded-full bg-white/5 p-2.5 active:bg-white/10">
-            {muted ? <VolumeX size={16} className="text-steel-500" /> : <Volume2 size={16} className="text-pitch" />}
-          </button>
-          <button onClick={share} aria-label="Share live link" className="rounded-full bg-white/5 p-2.5 active:bg-white/10">
-            <Share2 size={16} />
-          </button>
-        </div>
+        </button>
+        <button onClick={toggleMute} aria-label={muted ? "Unmute callouts" : "Mute callouts"} className="rounded-full p-2 active:bg-white/10">
+          {muted ? <VolumeX size={18} className="text-white/50" /> : <Volume2 size={18} />}
+        </button>
+        <button onClick={() => setGraphOpen(true)} aria-label="Match graphs" className="rounded-full p-2 active:bg-white/10">
+          <BarChart3 size={18} />
+        </button>
+        <button onClick={() => setMenuOpen(true)} aria-label="More" className="rounded-full p-2 active:bg-white/10">
+          <MoreVertical size={18} />
+        </button>
       </header>
 
-      {/* ── Broadcast HUD ─────────────────────────────────────── */}
-      <section className="metal-card px-4 py-3.5" aria-live="polite">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent via-accent to-transparent" />
-        <div className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-accent/15 blur-3xl" />
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <BallIcon kind={ballKind} size={22} />
-              <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-bold tracking-wider text-steel-100">{sb.battingTeam.shortName}</span>
-              <span className="label">Innings {inn.number}</span>
-              {gully && <span className="rounded-md bg-amberx/15 px-1.5 py-0.5 text-[10px] font-bold text-amberx">GULLY</span>}
-              {sb.powerplay && <span className="rounded-md bg-amberx/15 px-1.5 py-0.5 text-[10px] font-bold text-amberx">PP</span>}
-              {sb.freeHit && <span className="animate-pulse rounded-md bg-leather px-1.5 py-0.5 text-[10px] font-bold text-white">FREE HIT</span>}
-            </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span key={`${sb.runs}-${sb.wickets}`} className="display animate-bump text-[60px] font-extrabold leading-none">
-                {sb.runs}
-                <span className="text-steel-500">/</span>
-                {sb.wickets}
-              </span>
-            </div>
-            <span className="tabular text-[15px] text-steel-300">
-              {sb.overs}
-              <span className="text-steel-500">/{sb.maxOvers} ov</span>
-            </span>
-          </div>
-          <div className="grid grid-cols-1 gap-2 text-right">
-            <div>
-              <span className="label !text-[10px]">CRR</span>
-              <div className="display text-[24px] font-bold leading-none">{sb.crr.toFixed(2)}</div>
-            </div>
-            {sb.required ? (
-              <div>
-                <span className="label !text-[10px]">Need</span>
-                <div className="tabular text-[15px] font-semibold text-amberx">
-                  {sb.required.runs} off {sb.required.balls}
-                </div>
-                <div className="tabular text-[11px] text-steel-500">RRR {sb.required.rrr.toFixed(2)}</div>
-              </div>
-            ) : (
-              <div>
-                <span className="label !text-[10px]">Projected</span>
-                <div className="display text-[24px] font-bold leading-none text-accent">{sb.projected || "—"}</div>
-              </div>
-            )}
-          </div>
+      {/* ── Scrollable live view ────────────────────────────── */}
+      <div className="no-scrollbar flex-1 overflow-y-auto">
+        <div className="relative">
+          <ScoreBand state={state} />
+          <BallFx ball={fx.ball} nonce={fx.nonce} />
         </div>
-
-        {/* Batters */}
-        <div className="mt-3 space-y-1 border-t border-white/[0.06] pt-2.5">
-          <div className="grid grid-cols-[1fr_repeat(5,34px)] text-[10px] font-semibold uppercase tracking-wider text-steel-500">
-            <span>Batter</span>
-            <span className="text-right">R</span>
-            <span className="text-right">B</span>
-            <span className="text-right">4s</span>
-            <span className="text-right">6s</span>
-            <span className="text-right">SR</span>
-          </div>
-          {(gully ? [sb.striker] : [sb.striker, sb.nonStriker]).map((b, i) =>
-            b ? (
-              <div key={b.id} className={`grid grid-cols-[1fr_repeat(5,34px)] items-center text-[14px] tabular ${i === 0 ? "text-white" : "text-steel-300"}`}>
-                <span className="flex min-w-0 items-center gap-1.5 truncate font-medium">
-                  {i === 0 && <span className="h-2 w-2 shrink-0 rounded-full bg-accent shadow-[0_0_10px_rgb(var(--accent))]" />}
-                  <span className="truncate">{b.name}</span>
-                </span>
-                <span className="text-right font-bold">{b.runs}</span>
-                <span className="text-right">{b.balls}</span>
-                <span className="text-right">{b.fours}</span>
-                <span className="text-right">{b.sixes}</span>
-                <span className="text-right text-[12px]">{strikeRate(b.runs, b.balls).toFixed(0)}</span>
-              </div>
-            ) : (
-              <div key={i} className="text-[13px] text-steel-700">
-                —
-              </div>
-            ),
-          )}
-        </div>
-
-        {/* Bowler */}
-        <div className="mt-2.5 border-t border-white/[0.06] pt-2.5">
-          <div className="grid grid-cols-[1fr_repeat(5,34px)] text-[10px] font-semibold uppercase tracking-wider text-steel-500">
-            <span>Bowler</span>
-            <span className="text-right">O</span>
-            <span className="text-right">M</span>
-            <span className="text-right">R</span>
-            <span className="text-right">W</span>
-            <span className="text-right">Econ</span>
-          </div>
-          {sb.bowler ? (
-            <div className="grid grid-cols-[1fr_repeat(5,34px)] items-center text-[14px] tabular">
-              <span className="truncate font-medium">{sb.bowler.name}</span>
-              <span className="text-right">{formatOvers(sb.bowler.legalBalls, bpo)}</span>
-              <span className="text-right">{sb.bowler.maidens}</span>
-              <span className="text-right">{sb.bowler.runs}</span>
-              <span className="text-right font-bold text-pitch">{sb.bowler.wickets}</span>
-              <span className="text-right text-[12px]">{economy(sb.bowler.runs, sb.bowler.legalBalls, bpo).toFixed(1)}</span>
-            </div>
+        <ScoreTables state={state} />
+        <div className="mt-2 bg-white px-4 py-3">
+          {commentaryBalls.length === 0 ? (
+            <p className="text-[13px] text-steel-500">Ready to score. First ball coming up.</p>
           ) : (
-            <div className="text-[13px] text-steel-500">Select bowler</div>
+            <ul className="space-y-2.5">
+              {commentaryBalls.map(({ b, idx }) => (
+                <li key={`${idx}-${b.sequence}`} className="flex gap-3">
+                  <BallDot b={b} size="sm" />
+                  <p className="text-[13px] leading-snug text-ink-2">
+                    <span className="mr-1 font-semibold tabular text-steel-500">
+                      {b.overNumber}.{b.ballInOver}
+                    </span>
+                    {commentaryFor(state, idx, b, lang)}
+                  </p>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
-
-        {/* This over */}
-        <div className="mt-2.5 flex items-center gap-2 border-t border-white/[0.06] pt-2.5">
-          <span className="label shrink-0 !text-[10px]">This over</span>
-          <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
-            {sb.thisOver.length === 0 ? <span className="text-[12px] text-steel-700">—</span> : sb.thisOver.map((b) => <BallChip key={b.sequence} b={b} />)}
+        <div className="mt-2">
+          <WinMeter state={state} records={records} />
+        </div>
+        {showOdds && (
+          <div className="mt-2">
+            <OddsPanel state={state} records={records} />
           </div>
-        </div>
-        <div className="mt-2 flex justify-between text-[11px] text-steel-500 tabular">
-          <span>
-            P'ship {sb.partnership.runs} ({sb.partnership.balls})
-          </span>
-          <span>Extras {sb.extrasTotal}</span>
-          {sb.target !== null && <span>Target {sb.target}</span>}
-        </div>
-      </section>
+        )}
+        <div className="h-3" />
+      </div>
 
-      {/* ── Commentary ticker ─────────────────────────────────── */}
-      <p className="mt-2.5 line-clamp-2 min-h-[36px] px-1 text-[13px] leading-snug text-steel-300" aria-live="polite">
-        {latestCommentary}
-      </p>
-
-      {/* ── Ad safe zone (≥30px dead space each side) ─────────── */}
-      <SafeAdSlot enabled={state.phase !== "COMPLETED"} />
-
-      {error && (
-        <div role="alert" className="-mt-5 mb-3 rounded-xl border border-amberx/30 bg-amberx/10 px-3 py-2 text-[13px] text-amberx-soft">
-          {error}
-        </div>
-      )}
-
-      {/* ── Keypad ────────────────────────────────────────────── */}
-      <section className="mt-auto" aria-label="Scoring keypad">
+      {/* ── Ad + keypad (fixed area, ad ≥32px above keys) ───── */}
+      <section className="border-t border-black/[0.06] bg-white px-3 pb-[calc(10px+env(safe-area-inset-bottom))]" aria-label="Scoring keypad">
+        <SafeAdSlot enabled={state.phase !== "COMPLETED"} className="mb-8 mt-2" />
+        {error && (
+          <div role="alert" className="-mt-6 mb-2 rounded-lg bg-[#FFF4DC] px-3 py-1.5 text-[13px] font-medium text-amberx-soft">
+            {error}
+          </div>
+        )}
         {gully ? (
           <div className="grid grid-cols-4 gap-2">
             <KeyBtn disabled={!canScore} onClick={() => commit(Keypad.runs(0))}>
@@ -426,7 +350,7 @@ export default function ScoreMatchPage() {
             </KeyBtn>
             <KeyBtn disabled={!canScore} onClick={() => commit(Keypad.runs(1))} title="Ball touched the bat">
               <span className="flex flex-col items-center leading-none">
-                1<span className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-steel-500">Touch</span>
+                1<span className="mt-0.5 font-sans text-[10px] font-bold uppercase tracking-wide text-steel-500">Touch</span>
               </span>
             </KeyBtn>
             <KeyBtn tone="four" disabled={!canScore} onClick={() => commit(Keypad.runs(4))}>
@@ -436,64 +360,63 @@ export default function ScoreMatchPage() {
               WD
             </KeyBtn>
             <KeyBtn tone="wicket" className="col-span-2" disabled={!canScore} onClick={() => setSixOutOpen(true)} title="Six is out">
-              <span className="flex items-baseline gap-2">
-                6<span className="text-[13px] font-bold uppercase tracking-wider text-white/85">Out</span>
-              </span>
+              6 OUT
             </KeyBtn>
             <KeyBtn tone="wicket" className="col-span-2" disabled={!canScore} onClick={() => setWicketOpen(true)}>
               Wicket
             </KeyBtn>
             <KeyBtn tone="undo" className="col-span-4" disabled={stored.events.length === 0} onClick={undo}>
-              <Undo2 size={20} /> Undo ball
+              <Undo2 size={20} /> Undo
             </KeyBtn>
           </div>
         ) : (
-        <>
-        <div className="mb-2 grid grid-cols-3 gap-2">
-          <button disabled={!canScore} onClick={() => commit({ kind: "SWAP_STRIKE" })} className="btn-ghost !py-2.5 text-[13px] disabled:opacity-40">
-            <ArrowLeftRight size={15} /> Swap
-          </button>
-          <button disabled={!canScore} onClick={() => setByeOpen("BYE")} className="btn-ghost !py-2.5 text-[13px] disabled:opacity-40">
-            Bye
-          </button>
-          <button disabled={!canScore} onClick={() => setByeOpen("LEG_BYE")} className="btn-ghost !py-2.5 text-[13px] disabled:opacity-40">
-            Leg bye
-          </button>
-        </div>
-        <div className="grid grid-cols-4 gap-2">
-          {([0, 1, 2, 3] as const).map((n) => (
-            <KeyBtn key={n} disabled={!canScore} onClick={() => commit(Keypad.runs(n))}>
-              {n}
-            </KeyBtn>
-          ))}
-          <KeyBtn tone="four" disabled={!canScore} onClick={() => commit(Keypad.runs(4))}>
-            4
-          </KeyBtn>
-          <KeyBtn tone="six" disabled={!canScore} onClick={() => commit(Keypad.runs(6))}>
-            6
-          </KeyBtn>
-          <KeyBtn tone="extra" disabled={!canScore} onClick={() => commit(Keypad.wide())} onLongPress={() => setWdOpen(true)} title="Long-press to add runs taken on a wide">
-            WD
-          </KeyBtn>
-          <KeyBtn tone="extra" disabled={!canScore} onClick={() => setNbOpen(true)}>
-            NB
-          </KeyBtn>
-          <KeyBtn tone="wicket" className="col-span-2" disabled={!canScore} onClick={() => setWicketOpen(true)}>
-            Wicket
-          </KeyBtn>
-          <KeyBtn tone="undo" className="col-span-2" disabled={stored.events.length === 0} onClick={undo}>
-            <Undo2 size={20} /> Undo ball
-          </KeyBtn>
-        </div>
-        </>
+          <>
+            <div className="mb-2 grid grid-cols-3 gap-2">
+              <button disabled={!canScore} onClick={() => commit({ kind: "SWAP_STRIKE" })} className="btn-ghost !py-2 text-[13px] disabled:opacity-40">
+                <ArrowLeftRight size={15} /> Swap
+              </button>
+              <button disabled={!canScore} onClick={() => setByeOpen("BYE")} className="btn-ghost !py-2 text-[13px] disabled:opacity-40">
+                Bye
+              </button>
+              <button disabled={!canScore} onClick={() => setByeOpen("LEG_BYE")} className="btn-ghost !py-2 text-[13px] disabled:opacity-40">
+                Leg bye
+              </button>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {([0, 1, 2, 3] as const).map((n) => (
+                <KeyBtn key={n} disabled={!canScore} onClick={() => commit(Keypad.runs(n))}>
+                  {n}
+                </KeyBtn>
+              ))}
+              <KeyBtn tone="four" disabled={!canScore} onClick={() => commit(Keypad.runs(4))}>
+                4
+              </KeyBtn>
+              <KeyBtn tone="six" disabled={!canScore} onClick={() => commit(Keypad.runs(6))}>
+                6
+              </KeyBtn>
+              <KeyBtn tone="extra" disabled={!canScore} onClick={() => commit(Keypad.wide())} onLongPress={() => setWdOpen(true)} title="Long-press to add runs taken on a wide">
+                WD
+              </KeyBtn>
+              <KeyBtn tone="extra" disabled={!canScore} onClick={() => setNbOpen(true)}>
+                NB
+              </KeyBtn>
+              <KeyBtn tone="wicket" className="col-span-2" disabled={!canScore} onClick={() => setWicketOpen(true)}>
+                Wicket
+              </KeyBtn>
+              <KeyBtn tone="undo" className="col-span-2" disabled={stored.events.length === 0} onClick={undo}>
+                <Undo2 size={20} /> Undo
+              </KeyBtn>
+            </div>
+          </>
         )}
       </section>
 
-      {/* ── Flow sheets ───────────────────────────────────────── */}
-      <OpenersSheet state={state} open={state.phase === "AWAITING_OPENERS" || (state.phase === "INNINGS_BREAK" && breakAck)} onConfirm={(e) => commit(e)} />
-      <InningsBreakSheet state={state} open={state.phase === "INNINGS_BREAK" && !breakAck} onContinue={() => setBreakAck(true)} onUndo={undo} />
+      {/* ── Flow sheets ─────────────────────────────────────── */}
+      <OpenersSheet state={state} open={state.phase === "AWAITING_OPENERS" || (state.phase === "INNINGS_BREAK" && (breakAck || inn.isSuperOver === true))} onConfirm={(e) => commit(e)} />
+      <InningsBreakSheet state={state} open={state.phase === "INNINGS_BREAK" && !breakAck && !inn.isSuperOver} onContinue={() => setBreakAck(true)} onUndo={undo} />
       <BowlerSheet state={state} open={state.phase === "AWAITING_BOWLER"} onPick={(id) => commit({ kind: "SET_BOWLER", bowlerId: id })} onUndo={undo} />
       <NewBatterSheet state={state} open={state.phase === "AWAITING_BATTER"} onPick={(id) => commit({ kind: "REPLACE_BATTER", outgoingId: "", incomingId: id })} />
+      <TieSheet state={state} open={state.phase === "TIE_DECISION"} onSuperOver={() => commit({ kind: "SUPER_OVER" })} onAcceptTie={() => commit({ kind: "ACCEPT_TIE" })} onUndo={undo} />
       <WicketSheet
         state={state}
         open={wicketOpen}
@@ -560,8 +483,82 @@ export default function ScoreMatchPage() {
           ))}
         </div>
       </BottomSheet>
+      <BottomSheet open={graphOpen} title="Match graphs" subtitle="Last over, runs per over and worm" onClose={() => setGraphOpen(false)}>
+        <MatchGraphs state={state} />
+      </BottomSheet>
+      <BottomSheet open={menuOpen} title="Match options" onClose={() => setMenuOpen(false)}>
+        <div className="space-y-2">
+          <button onClick={() => { setMenuOpen(false); void share(); }} className="btn-ghost w-full justify-start">
+            <Share2 size={18} /> Share live link
+          </button>
+          <button onClick={toggleContrast} className="btn-ghost w-full justify-start">
+            <Sun size={18} /> Sunlight mode: {highContrast ? "On" : "Off"}
+          </button>
+          <label className="flex items-center justify-between rounded-xl border border-black/10 bg-white px-5 py-3.5">
+            <span>
+              <span className="block text-[15px] font-semibold text-ink">Show odds</span>
+              <span className="block text-[12px] text-steel-500">Back/lay rate and session runs, calculated from the match</span>
+            </span>
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-[#1A6FE0]"
+              checked={showOdds}
+              onChange={(e) => {
+                setShowOdds(e.target.checked);
+                writeShowOdds(e.target.checked);
+              }}
+            />
+          </label>
+          <button disabled={state.phase === "COMPLETED"} onClick={() => setEndConfirm(true)} className="btn-ghost w-full justify-start text-leather disabled:opacity-40">
+            <Flag size={18} /> End innings
+          </button>
+        </div>
+      </BottomSheet>
+      <BottomSheet open={endConfirm} title="End this innings?" subtitle="Use this if the batting side declares or play stops. You can undo afterwards." onClose={() => setEndConfirm(false)}>
+        <div className="grid grid-cols-2 gap-2">
+          <button className="btn-ghost" onClick={() => setEndConfirm(false)}>
+            Keep playing
+          </button>
+          <button
+            className="inline-flex items-center justify-center rounded-xl bg-leather px-5 py-3.5 text-[15px] font-bold text-white"
+            onClick={() => {
+              setEndConfirm(false);
+              setMenuOpen(false);
+              commit({ kind: "END_INNINGS", reason: "DECLARED" });
+            }}
+          >
+            End innings
+          </button>
+        </div>
+      </BottomSheet>
       <ResultSheet state={state} open={state.phase === "COMPLETED"} matchId={matchId} onUndo={undo} />
     </div>
+  );
+}
+
+function TieSheet({ state, open, onSuperOver, onAcceptTie, onUndo }: { state: MatchState; open: boolean; onSuperOver: () => void; onAcceptTie: () => void; onUndo: () => void }) {
+  const n = state.innings.length;
+  const a = state.innings[n - 2];
+  const b = state.innings[n - 1];
+  const supers = (n - 2) / 2;
+  return (
+    <BottomSheet open={open} dismissible={false} title={supers > 0 ? "Super Over tied!" : "Match tied!"} subtitle={`Both sides on ${b?.runs ?? a?.runs ?? 0}. How do you want to finish?`}>
+      <div className="space-y-2">
+        <button onClick={onSuperOver} className="flex w-full items-center gap-3 rounded-xl bg-[#7C3AED] px-5 py-4 text-left text-white active:scale-[0.99]">
+          <Zap size={22} />
+          <span>
+            <span className="block text-[16px] font-bold">Play {supers > 0 ? "another " : "a "}Super Over</span>
+            <span className="block text-[12px] text-white/80">1 over each · 2 wickets · side batting second bats first</span>
+          </span>
+        </button>
+        <button onClick={onAcceptTie} className="btn-ghost w-full justify-start">
+          <Flag size={18} /> End the match as a tie
+        </button>
+        <button onClick={onUndo} className="w-full py-2 text-[13px] font-semibold text-steel-500">
+          Undo last ball
+        </button>
+      </div>
+    </BottomSheet>
   );
 }
 
@@ -588,16 +585,16 @@ function KeyBtn({
   const longFired = useRef(false);
   const toneCls =
     tone === "four"
-      ? "bg-gradient-to-b from-pitch-glow/35 to-pitch/10 text-pitch-glow border-pitch/50"
+      ? "bg-pitch text-white border-pitch"
       : tone === "six"
-        ? "bg-gradient-to-b from-amberx/40 to-amberx/10 text-amberx-soft border-amberx/50"
+        ? "bg-[#7C3AED] text-white border-[#7C3AED]"
         : tone === "extra"
-          ? "bg-gradient-to-b from-tape/20 to-tape/5 text-tape-soft border-tape/30"
+          ? "bg-[#E8F1FF] text-tape border-tape/25"
           : tone === "wicket"
-            ? "bg-gradient-to-b from-leather-soft to-leather text-white border-leather-soft/60"
+            ? "bg-leather text-white border-leather"
             : tone === "undo"
-              ? "bg-white/[0.04] text-steel-300 border-white/10"
-              : "bg-gradient-to-b from-[#26306a] to-[#18204c] text-white border-white/10";
+              ? "bg-white text-steel-300 border-black/15"
+              : "bg-white text-ink border-black/15";
 
   const start = () => {
     if (!onLongPress || disabled) return;
@@ -629,7 +626,7 @@ function KeyBtn({
         }
         onClick();
       }}
-      className={`display flex h-[56px] select-none items-center justify-center gap-2 rounded-2xl border text-[28px] font-bold shadow-key transition active:translate-y-[1px] active:brightness-125 disabled:opacity-30 ${toneCls} ${className}`}
+      className={`display flex h-[54px] select-none items-center justify-center gap-2 rounded-xl border text-[26px] font-bold shadow-key transition active:translate-y-[1px] active:brightness-125 disabled:opacity-30 ${toneCls} ${className}`}
     >
       {children}
     </button>
@@ -690,7 +687,7 @@ function BowlerSheet({ state, open, onPick, onUndo }: { state: MatchState; open:
               key={o.player.id}
               disabled={!o.eligible}
               onClick={() => onPick(o.player.id)}
-              className="flex w-full items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left active:bg-white/[0.07] disabled:opacity-35"
+              className="flex w-full items-center justify-between rounded-2xl border border-black/10 bg-black/[0.03] px-4 py-3 text-left active:bg-black/[0.03] disabled:opacity-35"
             >
               <span>
                 <span className="block text-[15px] font-medium">{o.player.name}</span>
@@ -784,7 +781,7 @@ function WicketSheet({ state, open, onClose, onConfirm }: { state: MatchState; o
           <p className="label mb-2 mt-4">Runs completed before the run out</p>
           <div className="grid grid-cols-4 gap-2">
             {[0, 1, 2, 3].map((n) => (
-              <button key={n} onClick={() => setRuns(n)} className={`rounded-2xl border py-3 text-[15px] font-bold ${runs === n ? "border-pitch bg-pitch/15" : "border-white/10 bg-white/[0.03]"}`}>
+              <button key={n} onClick={() => setRuns(n)} className={`rounded-2xl border py-3 text-[15px] font-bold ${runs === n ? "border-pitch bg-pitch/15" : "border-black/10 bg-black/[0.03]"}`}>
                 {n}
               </button>
             ))}
@@ -805,7 +802,7 @@ function WicketSheet({ state, open, onClose, onConfirm }: { state: MatchState; o
           <ChoiceGrid options={avail.map((p) => ({ value: p.id, label: p.name }))} value={next} onChange={setNext} />
         </>
       )}
-      {inningsEnds && type && <p className="mt-4 rounded-xl bg-white/5 px-3 py-2 text-[13px] text-steel-300">This wicket ends the innings.</p>}
+      {inningsEnds && type && <p className="mt-4 rounded-xl bg-black/[0.04] px-3 py-2 text-[13px] text-steel-300">This wicket ends the innings.</p>}
 
       <button
         className="mt-5 w-full rounded-2xl bg-gradient-to-b from-leather-soft to-leather px-5 py-3.5 text-[15px] font-semibold text-white disabled:opacity-40"
@@ -838,7 +835,7 @@ function InningsBreakSheet({ state, open, onContinue, onUndo }: { state: MatchSt
         <div className="tabular mt-1 text-[13px] text-steel-300">
           {formatOvers(first.legalBalls, bpo)} overs · RR {(first.legalBalls ? first.runs / (first.legalBalls / bpo) : 0).toFixed(2)}
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/[0.06] pt-3 text-[13px]">
+        <div className="mt-3 grid grid-cols-2 gap-3 border-t border-black/[0.08] pt-3 text-[13px]">
           {topBat && <Stat label="Top bat" value={`${topBat.name.split(" ")[0]} ${topBat.runs}(${topBat.balls})`} />}
           {topBowl && <Stat label="Top bowl" value={`${topBowl.name.split(" ")[0]} ${topBowl.wickets}-${topBowl.runs}`} accent />}
         </div>
@@ -902,7 +899,7 @@ function SixOutSheet({ state, open, onClose, onConfirm }: { state: MatchState; o
   return (
     <BottomSheet open={open} title="Six — OUT" subtitle={striker ? `${striker.name} hit it out of the gully` : undefined} onClose={onClose}>
       {endsInnings ? (
-        <p className="rounded-xl bg-white/5 px-3 py-2 text-[13px] text-steel-300">That was the last batter — this ends the innings.</p>
+        <p className="rounded-xl bg-black/[0.04] px-3 py-2 text-[13px] text-steel-300">That was the last batter — this ends the innings.</p>
       ) : (
         <>
           <p className="label mb-2">Next batter</p>

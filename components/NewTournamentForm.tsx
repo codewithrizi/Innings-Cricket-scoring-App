@@ -57,7 +57,7 @@ export default function NewTournamentForm() {
         )}
         <div className="grid grid-cols-4 gap-2">
           {["T10", "T20", "ODI", "CUSTOM"].map((m) => (
-            <button type="button" key={m} onClick={() => setMatchFormat(m)} className={`rounded-xl border py-2.5 text-[13px] font-semibold ${matchFormat === m ? "border-pitch bg-pitch/15 text-pitch" : "border-white/10"}`}>
+            <button type="button" key={m} onClick={() => setMatchFormat(m)} className={`rounded-xl border py-2.5 text-[13px] font-semibold ${matchFormat === m ? "border-pitch bg-pitch/15 text-pitch" : "border-black/10"}`}>
               {m === "CUSTOM" ? "Custom" : m}
             </button>
           ))}
@@ -118,7 +118,7 @@ export default function NewTournamentForm() {
         <p className="text-[11px] text-steel-500">Points: Win 2 · Tie / No result 1 · Loss 0. Ties on points are separated by Net Run Rate.</p>
       </section>
 
-      {state?.error && <p className="rounded-xl bg-leather/20 px-3 py-2 text-[13px] text-red-300">{state.error}</p>}
+      {state?.error && <p className="rounded-xl bg-leather/10 px-3 py-2 text-[13px] text-leather">{state.error}</p>}
       <button disabled={pending} className="btn-primary w-full">
         {pending ? "Creating…" : "Create tournament"}
       </button>

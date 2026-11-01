@@ -12,7 +12,7 @@ import { hideBanner, isNativeApp, showBannerAt } from "@/lib/ads";
  * - On Android the native AdMob banner is positioned exactly over this slot;
  *   on the web an inert placeholder is shown.
  */
-export default function SafeAdSlot({ enabled = true }: { enabled?: boolean }) {
+export default function SafeAdSlot({ enabled = true, className = "my-8" }: { enabled?: boolean; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [native, setNative] = useState(false);
 
@@ -40,11 +40,11 @@ export default function SafeAdSlot({ enabled = true }: { enabled?: boolean }) {
 
   if (!enabled) return null;
   return (
-    <div className="my-8" aria-hidden={native}>
+    <div className={className} aria-hidden={native}>
       <div
         ref={ref}
         data-ad-safe-zone
-        className="pointer-events-none flex h-[60px] w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-white/[0.07] bg-white/[0.015]"
+        className="pointer-events-none flex h-[52px] w-full items-center justify-center overflow-hidden rounded-lg border border-dashed border-black/10 bg-canvas"
       >
         {!native && <span className="text-[10px] uppercase tracking-[0.2em] text-steel-700">Advertisement</span>}
       </div>

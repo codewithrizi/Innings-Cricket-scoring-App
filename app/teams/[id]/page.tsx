@@ -30,7 +30,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
         <section className="px-4">
           <CopyLink label="Squad join link — share on WhatsApp" path={`/join-squad/${team.squadJoinToken}`} shareText={`Join ${team.name} on Innings`} />
           <form action={toggleSquadLink.bind(null, team.id)} className="mt-2">
-            <button className="w-full rounded-xl bg-white/5 py-2 text-[12px] text-steel-300">{team.squadJoinOpen ? "Close squad link" : "Re-open squad link"}</button>
+            <button className="w-full rounded-xl bg-black/[0.04] py-2 text-[12px] text-steel-300">{team.squadJoinOpen ? "Close squad link" : "Re-open squad link"}</button>
           </form>
         </section>
       )}
@@ -39,7 +39,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
           <h2 className="text-[19px] font-semibold">Squad</h2>
           <span className="text-[13px] text-steel-500">{team.squad.length} players</span>
         </div>
-        <ul className="metal-card mt-3 divide-y divide-white/[0.05]">
+        <ul className="metal-card mt-3 divide-y divide-black/[0.06]">
           {team.squad.map((p) => (
             <li key={p.id} className="flex items-center justify-between px-4 py-3">
               <div>

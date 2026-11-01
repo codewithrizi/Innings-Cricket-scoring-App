@@ -3,29 +3,29 @@
 @tailwind utilities;
 
 :root {
-  --bg: #0a0f24;
-  --panel: #141b3d;
-  --text: #eef1ff;
-  --muted: #8c95c4;
-  --line: rgba(160, 172, 255, 0.13);
+  --bg: #eef1f5;
+  --panel: #ffffff;
+  --text: #111827;
+  --muted: #6b7280;
+  --line: #e5e7eb;
   /* Scoring accent — overridden per ball type via [data-ball] */
-  --accent: 43 212 125;
-  --accent-ink: 4 32 18;
-  color-scheme: dark;
+  --accent: 18 161 80;
+  --accent-ink: 255 255 255;
+  color-scheme: light;
 }
 
-[data-ball="TENNIS"] { --accent: 215 245 42; --accent-ink: 30 38 0; }
-[data-ball="HARD"] { --accent: 226 54 79; --accent-ink: 255 255 255; }
-[data-ball="TAPE"] { --accent: 59 163 255; --accent-ink: 2 22 48; }
-[data-ball="PUFF"] { --accent: 255 122 198; --accent-ink: 60 6 38; }
+[data-ball="TENNIS"] { --accent: 150 176 0; --accent-ink: 20 26 0; }
+[data-ball="HARD"] { --accent: 200 30 58; --accent-ink: 255 255 255; }
+[data-ball="TAPE"] { --accent: 26 111 224; --accent-ink: 255 255 255; }
+[data-ball="PUFF"] { --accent: 224 71 158; --accent-ink: 255 255 255; }
 
 /* Sunlight / high-contrast mode — toggled via <html data-contrast="high"> */
 html[data-contrast="high"] {
-  --bg: #000000;
-  --panel: #0b0b0b;
-  --text: #ffffff;
-  --muted: #d1d5db;
-  --line: rgba(255, 255, 255, 0.35);
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --text: #000000;
+  --muted: #1f2937;
+  --line: #111827;
 }
 
 html,
@@ -39,41 +39,30 @@ body {
 
 body {
   min-height: 100dvh;
+  /* status-bar area stays navy like the app bar */
   padding-top: env(safe-area-inset-top);
-  /* Floodlights: two warm towers top-left/right, a turf glow at the bottom */
-  background-image:
-    radial-gradient(60% 38% at 8% -6%, rgba(255, 214, 140, 0.16), transparent 70%),
-    radial-gradient(55% 34% at 98% -4%, rgba(160, 180, 255, 0.16), transparent 70%),
-    radial-gradient(80% 40% at 50% 112%, rgba(43, 212, 125, 0.12), transparent 70%);
-  background-attachment: fixed;
+  background-image: linear-gradient(#0e1e33, #0e1e33);
+  background-size: 100% env(safe-area-inset-top);
+  background-repeat: no-repeat;
 }
 
 html[data-splash-seen] .innings-splash {
   display: none;
 }
 
-html[data-contrast="high"] body {
-  background-image: none;
-}
-
 @layer components {
-  /* Brushed-metal hardware card */
+  /* Content card on the light canvas */
   .metal-card {
-    @apply relative overflow-hidden rounded-[26px] border shadow-metal;
+    @apply relative overflow-hidden rounded-2xl border bg-white shadow-metal;
     border-color: var(--line);
-    background:
-      radial-gradient(120% 60% at 0% 0%, rgba(255, 255, 255, 0.06), transparent 55%),
-      linear-gradient(165deg, #1a2350 0%, var(--panel) 50%, #0f1533 100%);
   }
-  .metal-card::before {
-    content: "";
-    @apply pointer-events-none absolute inset-x-6 top-0 h-px;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  /* Navy app bar / score band */
+  .navy-band {
+    @apply bg-navy text-white;
   }
   .glass {
-    @apply border backdrop-blur-2xl;
+    @apply border bg-white;
     border-color: var(--line);
-    background: rgba(20, 27, 61, 0.7);
   }
   .label {
     @apply text-[12px] font-semibold tracking-tight;
@@ -88,16 +77,15 @@ html[data-contrast="high"] body {
     color: var(--muted);
   }
   .field {
-    @apply w-full rounded-2xl border bg-[#0b1130]/70 px-4 py-3.5 text-[15px] outline-none transition placeholder:text-steel-500 focus:border-pitch/70 focus:ring-2 focus:ring-pitch/20;
-    border-color: var(--line);
+    @apply w-full rounded-xl border bg-white px-4 py-3.5 text-[15px] text-ink outline-none transition placeholder:text-steel-700 focus:border-link focus:ring-2 focus:ring-link/20;
+    border-color: #d1d5db;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-pitch-glow to-pitch px-5 py-3.5 text-[15px] font-bold text-[#04200f] shadow-pill transition active:scale-[0.98] disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-pitch px-5 py-3.5 text-[15px] font-bold text-white shadow-pill transition active:scale-[0.98] disabled:opacity-50;
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-2xl border px-5 py-3.5 text-[15px] font-medium transition active:scale-[0.98];
-    border-color: var(--line);
-    background: rgba(160, 172, 255, 0.05);
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border bg-white px-5 py-3.5 text-[15px] font-semibold text-ink transition active:scale-[0.98];
+    border-color: #d1d5db;
   }
   .tabular {
     font-variant-numeric: tabular-nums;
@@ -105,7 +93,6 @@ html[data-contrast="high"] body {
 }
 
 html[data-contrast="high"] .metal-card {
-  background: #050505;
   border-width: 2px;
 }
 

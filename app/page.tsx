@@ -1,71 +1,97 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, Radio, Trophy, Users } from "lucide-react";
+import { ChevronRight, Search, UserRound } from "lucide-react";
 import RecentMatches from "@/components/RecentMatches";
 import BallIcon, { BALLS } from "@/components/BallIcon";
+import LiveMatchCard from "@/components/LiveMatchCard";
+import AutoRefresh from "@/components/AutoRefresh";
+import { getLiveFeed } from "@/lib/feed";
+import { getSessionUser } from "@/lib/session";
 
-const SHORTCUTS = [
-  { href: "/matches", label: "Matches", hint: "Live & recent", icon: Radio, tone: "text-pitch-glow bg-pitch/15" },
-  { href: "/leagues", label: "Leagues", hint: "Tables & brackets", icon: Trophy, tone: "text-amberx bg-amberx/15" },
-  { href: "/teams", label: "Teams", hint: "Your squads", icon: Users, tone: "text-tape-soft bg-tape/15" },
-];
+export const dynamic = "force-dynamic";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const [feed, user] = await Promise.all([getLiveFeed(), getSessionUser()]);
+  const liveCount = feed.reduce((n, g) => n + g.matches.filter((m) => m.status !== "COMPLETED").length, 0);
+
   return (
-    <div className="px-4 pt-6">
-      <header className="flex items-center gap-3">
-        <Image src="/logo.png" alt="Innings" width={46} height={46} priority className="rounded-[13px] shadow-metal" />
-        <div>
-          <h1 className="display text-[34px] font-extrabold leading-none">Innings</h1>
-          <p className="mt-0.5 text-[13px] text-steel-500">Score every ball, live</p>
+    <div>
+      <AutoRefresh every={15000} />
+      <header className="navy-band px-4 pb-4 pt-4">
+        <div className="flex items-center gap-3">
+          <Image src="/logo.png" alt="Innings" width={38} height={38} priority className="rounded-[10px]" />
+          <span className="display flex-1 text-[28px] font-extrabold leading-none">Innings</span>
+          <Link href={user ? "/account" : "/login"} aria-label={user ? "Account" : "Sign in"} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[13px] font-semibold">
+            <UserRound size={16} /> {user ? (user.name?.split(" ")[0] ?? "Account") : "Sign in"}
+          </Link>
         </div>
+        <form action="/search" className="mt-3.5 flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2.5">
+          <Search size={18} className="text-white/60" />
+          <input name="q" placeholder="Search teams, tournaments, clubs" className="w-full bg-transparent text-[15px] text-white outline-none placeholder:text-white/50" aria-label="Search" />
+        </form>
       </header>
 
-      <section className="metal-card mt-6 p-5">
-        <div className="pointer-events-none absolute -left-10 -top-16 h-48 w-48 rounded-full bg-amberx/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 -right-10 h-48 w-48 rounded-full bg-pitch/20 blur-3xl" />
-        <h2 className="display relative text-[34px] font-extrabold leading-[0.95]">
-          Pick a ball.
-          <br />
-          Start scoring.
-        </h2>
-        <p className="relative mt-2 text-[13px] text-steel-300">Tennis, hard and tape ball play by international rules. Puff ball switches to gully rules.</p>
-        <div className="relative mt-5 grid grid-cols-4 gap-2">
-          {BALLS.map((b) => (
-            <Link
-              key={b.kind}
-              href={`/score?ball=${b.kind}`}
-              data-ball={b.kind}
-              className="group flex flex-col items-center gap-1.5 rounded-2xl border border-white/[0.06] bg-[#0b1130]/50 py-3 transition active:scale-95 active:border-accent/60"
-            >
-              <BallIcon kind={b.kind} size={44} className="transition-transform group-active:rotate-45" />
-              <span className="text-[11px] font-semibold text-steel-300">{b.name.replace(" ball", "")}</span>
-            </Link>
-          ))}
+      <section className="px-4 pt-4">
+        <div className="mb-2.5 flex items-center justify-between">
+          <h2 className="flex items-center gap-2 text-[18px] font-bold text-ink">
+            Live matches
+            {liveCount > 0 && <span className="rounded-full bg-leather px-2 py-0.5 text-[11px] font-bold text-white">{liveCount}</span>}
+          </h2>
+          <Link href="/matches" className="text-[13px] font-semibold text-link">
+            All matches
+          </Link>
         </div>
-        <Link href="/score" className="btn-primary relative mt-4 w-full">
-          New match <ChevronRight size={18} />
-        </Link>
+        {feed.length === 0 ? (
+          <div className="metal-card p-5 text-center">
+            <p className="text-[15px] font-semibold text-ink">No live matches right now</p>
+            <p className="mt-1 text-[13px] text-steel-500">Matches scored on Innings show up here live for everyone.</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {feed.map((g) => (
+              <div key={g.key}>
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-[13px] font-bold text-steel-500">{g.title}</span>
+                  {g.href && (
+                    <Link href={g.href} className="flex items-center text-[12px] font-semibold text-link">
+                      Table <ChevronRight size={14} />
+                    </Link>
+                  )}
+                </div>
+                <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
+                  {g.matches.map((m) => (
+                    <div key={m.id} className="w-[86%] shrink-0 snap-start">
+                      <LiveMatchCard m={m} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
-      <div className="mt-4 grid grid-cols-3 gap-3">
-        {SHORTCUTS.map(({ href, label, hint, icon: Icon, tone }) => (
-          <Link key={href} href={href} className="metal-card flex flex-col gap-3 p-3.5 active:scale-[0.98]">
-            <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}>
-              <Icon size={20} />
-            </span>
-            <span>
-              <span className="block text-[14px] font-bold">{label}</span>
-              <span className="block text-[11px] text-steel-500">{hint}</span>
-            </span>
-          </Link>
-        ))}
-      </div>
+      <section className="px-4 pt-6">
+        <div className="metal-card p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[17px] font-bold text-ink">Start a match</h2>
+            <span className="text-[12px] text-steel-500">Pick your ball</span>
+          </div>
+          <div className="mt-3 grid grid-cols-4 gap-2">
+            {BALLS.map((b) => (
+              <Link key={b.kind} href={`/score?ball=${b.kind}`} className="flex flex-col items-center gap-1 rounded-xl border border-black/[0.08] bg-canvas py-2.5 active:scale-95">
+                <BallIcon kind={b.kind} size={38} />
+                <span className="text-[11px] font-semibold text-ink-2">{b.name.replace(" ball", "")}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
 
-      <section className="mt-7">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="display text-[24px] font-bold">Recent matches</h2>
-          <Link href="/matches" className="text-[13px] font-semibold text-pitch-glow">
+      <section className="px-4 pt-6">
+        <div className="mb-2.5 flex items-center justify-between">
+          <h2 className="text-[18px] font-bold text-ink">On this phone</h2>
+          <Link href="/matches" className="text-[13px] font-semibold text-link">
             See all
           </Link>
         </div>

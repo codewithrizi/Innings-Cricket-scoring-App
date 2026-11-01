@@ -6,6 +6,10 @@ import type { MatchSetup, ScoringEvent } from "./scoring-engine";
 export interface StoredMatch {
   setup: MatchSetup;
   events: ScoringEvent[];
+  /** Secret proving this device is the scorer (sent with live sync). */
+  scorerKey?: string;
+  tournamentId?: string | null;
+  fixtureId?: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -66,4 +70,37 @@ export function deleteMatch(id: string): void {
 export function newId(prefix = "m"): string {
   const rnd = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().replace(/-/g, "").slice(0, 12) : Math.random().toString(36).slice(2, 14);
   return `${prefix}${rnd}`;
+}
+
+export function newScorerKey(): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
+let pending: StoredMatch | null = null;
+
+/**
+ * Push the match to the public live feed (debounced). Fire-and-forget: scoring
+ * never waits on the network, and the next change retries automatically.
+ */
+export function syncLive(m: StoredMatch, immediate = false): void {
+  if (!m.scorerKey) return;
+  pending = m;
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(
+    () => {
+      const p = pending;
+      pending = null;
+      if (!p) return;
+      void fetch(`/api/live/${encodeURIComponent(p.setup.matchId)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ setup: p.setup, events: p.events, scorerKey: p.scorerKey, tournamentId: p.tournamentId ?? null, fixtureId: p.fixtureId ?? null }),
+        keepalive: true,
+      }).catch(() => undefined);
+    },
+    immediate ? 0 : 1200,
+  );
 }

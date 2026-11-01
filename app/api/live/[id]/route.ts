@@ -1,0 +1,154 @@
+import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
+import { prisma, hasDatabase } from "@/lib/prisma";
+import { replay, type MatchSetup, type ScoringEvent } from "@/lib/scoring-engine";
+import { summarize } from "@/lib/live-summary";
+import { getSessionUser } from "@/lib/session";
+import { applyResult, getPriors, teamKey } from "@/lib/team-ratings";
+
+export const dynamic = "force-dynamic";
+
+const sha = (v: string) => createHash("sha256").update(v).digest("hex");
+
+/** Public snapshot — anyone can follow a match without signing in. */
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!hasDatabase) return NextResponse.json({ error: "Database not connected" }, { status: 503 });
+  const m = await prisma.liveMatch.findUnique({
+    where: { id },
+    select: { id: true, setup: true, events: true, updatedAt: true, tournament: { select: { id: true, title: true } } },
+  });
+  if (!m) return NextResponse.json({ error: "Match not found" }, { status: 404 });
+  return NextResponse.json({ setup: m.setup, events: m.events, sentAt: m.updatedAt.getTime(), tournament: m.tournament }, { headers: { "Cache-Control": "no-store" } });
+}
+
+interface PutBody {
+  setup: MatchSetup;
+  events: ScoringEvent[];
+  scorerKey: string;
+  tournamentId?: string | null;
+  fixtureId?: string | null;
+}
+
+/** Scorer device pushes the full log; the server re-validates it by replaying. */
+export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!hasDatabase) return NextResponse.json({ error: "Database not connected" }, { status: 503 });
+  let body: PutBody;
+  try {
+    body = (await req.json()) as PutBody;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  if (!body?.setup || !Array.isArray(body.events) || typeof body.scorerKey !== "string" || body.scorerKey.length < 16) {
+    return NextResponse.json({ error: "Missing setup, events or scorer key" }, { status: 400 });
+  }
+  if (body.setup.matchId !== id) return NextResponse.json({ error: "Match id mismatch" }, { status: 400 });
+  if (body.events.length > 3000) return NextResponse.json({ error: "Too many events" }, { status: 413 });
+
+  let state;
+  try {
+    state = replay(body.setup, body.events);
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Invalid scoring log" }, { status: 422 });
+  }
+
+  const existing = await prisma.liveMatch.findUnique({ where: { id }, select: { scorerKeyHash: true, fixtureId: true, tournamentId: true, ratedAt: true } });
+  const keyHash = sha(body.scorerKey);
+  if (existing && existing.scorerKeyHash !== keyHash) return NextResponse.json({ error: "Only the scoring device can update this match" }, { status: 403 });
+
+  // Tournament fixture: only accept ids that really exist and belong together.
+  let tournamentId = existing?.tournamentId ?? null;
+  let fixtureId = existing?.fixtureId ?? null;
+  if (!existing && body.fixtureId) {
+    const fx = await prisma.match.findUnique({ where: { id: body.fixtureId }, select: { id: true, tournamentId: true, homeTeamId: true, awayTeamId: true } });
+    const teamIds = [body.setup.teamA.id, body.setup.teamB.id];
+    if (fx && fx.homeTeamId && fx.awayTeamId && teamIds.includes(fx.homeTeamId) && teamIds.includes(fx.awayTeamId)) {
+      fixtureId = fx.id;
+      tournamentId = fx.tournamentId;
+    }
+  }
+
+  const priorsByKey = await getPriors([body.setup.teamA.name, body.setup.teamB.name]);
+  const summary = summarize(state, {
+    [body.setup.teamA.id]: priorsByKey[teamKey(body.setup.teamA.name)],
+    [body.setup.teamB.id]: priorsByKey[teamKey(body.setup.teamB.name)],
+  });
+  const user = await getSessionUser();
+  const data = {
+    title: body.setup.title,
+    ballType: body.setup.ballType ?? (body.setup.rules.singleBatter ? "PUFF" : "TENNIS"),
+    status: summary.status === "UPCOMING" ? "LIVE" : summary.status,
+    teamAName: body.setup.teamA.name,
+    teamAShort: body.setup.teamA.shortName,
+    teamBName: body.setup.teamB.name,
+    teamBShort: body.setup.teamB.shortName,
+    summary: summary as unknown as object,
+    setup: body.setup as unknown as object,
+    events: body.events as unknown as object,
+    resultSummary: summary.result,
+  };
+  await prisma.liveMatch.upsert({
+    where: { id },
+    create: { id, ...data, scorerKeyHash: keyHash, scorerId: user?.id ?? null, tournamentId, fixtureId },
+    update: data,
+  });
+
+  if (fixtureId) await syncFixture(fixtureId, state, body.setup);
+  if (data.status === "COMPLETED" && !existing?.ratedAt) {
+    await applyResult(state);
+    await prisma.liveMatch.update({ where: { id }, data: { ratedAt: new Date() } });
+  }
+  return NextResponse.json({ ok: true, status: data.status });
+}
+
+/** Mirror the scored match into the tournament fixture so the points table updates. */
+async function syncFixture(fixtureId: string, state: ReturnType<typeof replay>, setup: MatchSetup) {
+  const completed = state.phase === "COMPLETED" && state.result;
+  await prisma.match.update({
+    where: { id: fixtureId },
+    data: {
+      status: completed ? "COMPLETED" : state.phase === "INNINGS_BREAK" ? "INNINGS_BREAK" : "LIVE",
+      tossWinnerId: setup.toss.winnerTeamId,
+      tossDecision: setup.toss.decision,
+      currentInnings: state.currentInningsIndex + 1,
+      resultType: completed ? (state.result!.type === "WIN" ? "WIN" : state.result!.type === "TIE" ? "TIE" : "NO_RESULT") : null,
+      winnerTeamId: completed ? state.result!.winnerTeamId : null,
+      resultSummary: completed ? state.result!.summary : null,
+    },
+  });
+  // Super overs don't count toward NRR (ICC), so only the two main innings are mirrored.
+  for (const inn of state.innings.slice(0, 2)) {
+    if (inn.balls.length === 0 && Object.keys(inn.batters).length === 0) continue;
+    const row = {
+      battingTeamId: inn.battingTeamId,
+      bowlingTeamId: inn.bowlingTeamId,
+      runs: inn.runs,
+      wickets: inn.wickets,
+      legalBalls: inn.legalBalls,
+      wides: inn.extras.wides,
+      noBalls: inn.extras.noBalls,
+      byes: inn.extras.byes,
+      legByes: inn.extras.legByes,
+      penaltyRuns: inn.extras.penalty,
+      target: inn.target,
+      allOut: inn.completionReason === "ALL_OUT",
+      isComplete: inn.isComplete,
+    };
+    await prisma.matchInnings.upsert({
+      where: { matchId_number: { matchId: fixtureId, number: inn.number } },
+      create: { matchId: fixtureId, number: inn.number, ...row },
+      update: row,
+    });
+  }
+  // Knockout progression: winner moves into the next bracket slot.
+  if (completed && state.result!.winnerTeamId) {
+    const fx = await prisma.match.findUnique({ where: { id: fixtureId }, select: { nextMatchId: true, nextMatchSlot: true } });
+    if (fx?.nextMatchId) {
+      await prisma.match.update({
+        where: { id: fx.nextMatchId },
+        data: fx.nextMatchSlot === "AWAY" ? { awayTeamId: state.result!.winnerTeamId } : { homeTeamId: state.result!.winnerTeamId },
+      });
+    }
+  }
+}

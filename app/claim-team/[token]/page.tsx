@@ -27,7 +27,7 @@ export default async function ClaimTeamPage({ params }: { params: Promise<{ toke
         {team.tournament.title} · {team.tournament.city}
       </p>
       {taken ? (
-        <p className="mt-8 rounded-2xl bg-white/5 p-4 text-[14px] text-steel-300">This team has already been claimed by its captain.</p>
+        <p className="mt-8 rounded-2xl bg-black/[0.04] p-4 text-[14px] text-steel-300">This team has already been claimed by its captain.</p>
       ) : user ? (
         <form action={claimTeam.bind(null, token)} className="mt-8">
           <button className="btn-primary w-full">

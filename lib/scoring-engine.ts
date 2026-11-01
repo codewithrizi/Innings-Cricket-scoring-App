@@ -224,6 +224,11 @@ export interface EndInningsEvent {
   reason: "DECLARED" | "ABANDONED";
 }
 
+/** After a tied match: play a super over (repeatable) or accept the tie. */
+export interface TieDecisionEvent {
+  kind: "SUPER_OVER" | "ACCEPT_TIE";
+}
+
 export type ScoringEvent =
   | StartInningsEvent
   | DeliveryEvent
@@ -231,7 +236,8 @@ export type ScoringEvent =
   | SwapStrikeEvent
   | ReplaceBatterEvent
   | PenaltyRunsEvent
-  | EndInningsEvent;
+  | EndInningsEvent
+  | TieDecisionEvent;
 
 // ── State ────────────────────────────────────────────────────────────────────
 
@@ -312,11 +318,15 @@ export interface InningsState {
   target: number | null;
   isComplete: boolean;
   completionReason: "ALL_OUT" | "OVERS" | "TARGET" | "DECLARED" | "ABANDONED" | null;
+  /** Super over innings: 1 over, 2 wickets. Undefined for normal innings. */
+  maxBalls?: number;
+  wicketLimit?: number;
+  isSuperOver?: boolean;
   /** Runs conceded by the current bowler in the current over (for maiden detection). */
   currentOverBowlerRuns: number;
 }
 
-export type MatchPhase = "AWAITING_OPENERS" | "IN_PLAY" | "AWAITING_BOWLER" | "AWAITING_BATTER" | "INNINGS_BREAK" | "COMPLETED";
+export type MatchPhase = "AWAITING_OPENERS" | "IN_PLAY" | "AWAITING_BOWLER" | "AWAITING_BATTER" | "INNINGS_BREAK" | "TIE_DECISION" | "COMPLETED";
 
 export interface MatchResult {
   type: "WIN" | "TIE" | "NO_RESULT";
@@ -451,6 +461,7 @@ export function validateSetup(setup: MatchSetup): void {
 
 /** Wickets that end the innings: one fewer than batters available (or all, with last-man-stands). */
 export function maxWickets(state: MatchState, inn: InningsState): number {
+  if (inn.wicketLimit !== undefined) return inn.wicketLimit;
   const team = teamById(state.setup, inn.battingTeamId);
   const available = Math.min(state.setup.rules.playersPerSide, team.players.length);
   // Single-batter (gully) mode: every player bats until out.
@@ -483,7 +494,7 @@ export interface BowlerEligibility {
 export function bowlerOptions(state: MatchState): BowlerEligibility[] {
   const inn = currentInnings(state);
   const team = teamById(state.setup, inn.bowlingTeamId);
-  const quota = bowlerQuota(state.setup.rules);
+  const quota = inn.isSuperOver ? 1 : bowlerQuota(state.setup.rules);
   const bpo = state.setup.rules.ballsPerOver;
   return team.players.map((p) => {
     const fig = inn.bowlers[p.id];
@@ -528,7 +539,7 @@ export function scoreboard(state: MatchState): ScoreboardView {
   const inn = currentInnings(state);
   const { ballsPerOver: bpo, oversPerInnings } = state.setup.rules;
   const crr = runRate(inn.runs, inn.legalBalls, bpo);
-  const totalBalls = oversPerInnings * bpo;
+  const totalBalls = inn.maxBalls ?? oversPerInnings * bpo;
   const remaining = Math.max(0, totalBalls - inn.legalBalls);
   const projected = inn.legalBalls === 0 ? 0 : Math.round(inn.runs + crr * (remaining / bpo));
   let required: ScoreboardView["required"] = null;
@@ -547,7 +558,7 @@ export function scoreboard(state: MatchState): ScoreboardView {
     runs: inn.runs,
     wickets: inn.wickets,
     overs: formatOvers(inn.legalBalls, bpo),
-    maxOvers: oversPerInnings,
+    maxOvers: totalBalls / bpo,
     crr,
     projected,
     target: inn.target,
@@ -660,10 +671,35 @@ function checkInningsEnd(state: MatchState, inn: InningsState): void {
   } else if (inn.wickets >= maxWickets(state, inn)) {
     inn.isComplete = true;
     inn.completionReason = "ALL_OUT";
-  } else if (inn.legalBalls >= oversPerInnings * ballsPerOver) {
+  } else if (inn.legalBalls >= (inn.maxBalls ?? oversPerInnings * ballsPerOver)) {
     inn.isComplete = true;
     inn.completionReason = "OVERS";
   }
+}
+
+/** New super-over innings. The side that batted second in the previous pair bats first. */
+function superOverInnings(state: MatchState, number: number, target: number | null): InningsState {
+  const prev = state.innings[state.innings.length - 1];
+  const base = newInnings(state.setup, number, target);
+  const firstOfPair = number % 2 === 1;
+  const battingTeamId = firstOfPair ? prev.battingTeamId : prev.bowlingTeamId;
+  const bowlingTeamId = battingTeamId === state.setup.teamA.id ? state.setup.teamB.id : state.setup.teamA.id;
+  return { ...base, battingTeamId, bowlingTeamId, maxBalls: state.setup.rules.ballsPerOver, wicketLimit: 2, isSuperOver: true };
+}
+
+function superOverResult(state: MatchState): MatchResult | null {
+  const n = state.innings.length;
+  const a = state.innings[n - 2];
+  const b = state.innings[n - 1];
+  if (b.runs === a.runs) return null;
+  const winner = b.runs > a.runs ? b.battingTeamId : a.battingTeamId;
+  const t = teamById(state.setup, winner);
+  const count = (n - 2) / 2;
+  return { type: "WIN", winnerTeamId: winner, margin: null, summary: `${t.name} won the ${count > 1 ? `${ordinal(count)} ` : ""}Super Over` };
+}
+
+function ordinal(n: number): string {
+  return n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`;
 }
 
 function computeResult(state: MatchState): MatchResult {
@@ -694,19 +730,37 @@ function computeResult(state: MatchState): MatchResult {
 function advanceAfterInnings(state: MatchState): void {
   const inn = currentInnings(state);
   if (!inn.isComplete) return;
-  if (state.currentInningsIndex === 0) {
+  const idx = state.currentInningsIndex;
+  if (idx === 0) {
     state.phase = "INNINGS_BREAK";
-    const second = newInnings(state.setup, 2, inn.runs + 1);
-    state.innings.push(second);
+    state.innings.push(newInnings(state.setup, 2, inn.runs + 1));
     state.currentInningsIndex = 1;
+  } else if (idx === 1) {
+    const result = computeResult(state);
+    if (result.type === "TIE") {
+      state.phase = "TIE_DECISION";
+    } else {
+      state.phase = "COMPLETED";
+      state.result = result;
+    }
+  } else if (idx % 2 === 0) {
+    // First half of a super over done → second half chases.
+    state.phase = "INNINGS_BREAK";
+    state.innings.push(superOverInnings(state, idx + 2, inn.runs + 1));
+    state.currentInningsIndex = idx + 1;
   } else {
-    state.phase = "COMPLETED";
-    state.result = computeResult(state);
+    const result = superOverResult(state);
+    if (result) {
+      state.phase = "COMPLETED";
+      state.result = result;
+    } else {
+      state.phase = "TIE_DECISION";
+    }
   }
 }
 
 function derivePhase(state: MatchState): void {
-  if (state.phase === "COMPLETED") return;
+  if (state.phase === "COMPLETED" || state.phase === "TIE_DECISION") return;
   const inn = currentInnings(state);
   if (inn.isComplete) return;
   const single = !!state.setup.rules.singleBatter;
@@ -929,6 +983,9 @@ function applyDelivery(state: MatchState, inn: InningsState, ev: DeliveryEvent):
  */
 export function applyEvent(prev: MatchState, ev: ScoringEvent): MatchState {
   if (prev.phase === "COMPLETED") throw new ScoringError("Match is complete");
+  if (prev.phase === "TIE_DECISION" && ev.kind !== "SUPER_OVER" && ev.kind !== "ACCEPT_TIE") {
+    throw new ScoringError("The match is tied — choose a super over or end the match");
+  }
   const state = clone(prev);
   state.lastError = null;
   let inn = currentInnings(state);
@@ -997,6 +1054,21 @@ export function applyEvent(prev: MatchState, ev: ScoringEvent): MatchState {
       }
       break;
     }
+    case "SUPER_OVER": {
+      if (state.phase !== "TIE_DECISION") throw new ScoringError("A super over is only possible after a tie");
+      const number = state.innings.length + 1;
+      state.innings.push(superOverInnings(state, number, null));
+      state.currentInningsIndex = state.innings.length - 1;
+      state.phase = "INNINGS_BREAK";
+      break;
+    }
+    case "ACCEPT_TIE": {
+      if (state.phase !== "TIE_DECISION") throw new ScoringError("The match is not tied");
+      state.phase = "COMPLETED";
+      const supers = (state.innings.length - 2) / 2;
+      state.result = { type: "TIE", winnerTeamId: null, margin: null, summary: supers > 0 ? "Match tied (Super Over tied)" : "Match tied" };
+      break;
+    }
     case "END_INNINGS": {
       inn.isComplete = true;
       inn.completionReason = ev.reason;
@@ -1010,7 +1082,7 @@ export function applyEvent(prev: MatchState, ev: ScoringEvent): MatchState {
   }
 
   inn = currentInnings(state);
-  if (inn.isComplete) advanceAfterInnings(state);
+  if (inn.isComplete && state.phase !== "COMPLETED" && state.phase !== "TIE_DECISION") advanceAfterInnings(state);
   derivePhase(state);
   state.version += 1;
   return state;

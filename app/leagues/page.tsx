@@ -57,12 +57,12 @@ export default async function LeaguesPage() {
                   <MapPin size={11} /> {t.city} · {FORMAT_LABEL[t.format]} · {t.oversPerInnings} ov · {t._count.teams} teams
                 </p>
               </div>
-              <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-bold uppercase text-steel-300">{t.status}</span>
+              <span className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[10px] font-bold uppercase text-steel-300">{t.status}</span>
             </Link>
           </li>
         ))}
         {!failed && tournaments.length === 0 && (
-          <li className="rounded-3xl border border-dashed border-white/10 p-8 text-center">
+          <li className="rounded-3xl border border-dashed border-black/10 p-8 text-center">
             <p className="font-medium">No tournaments yet</p>
             <p className="muted mt-1 text-[13px]">Create one and invite captains with a secure link.</p>
           </li>

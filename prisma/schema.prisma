@@ -43,6 +43,7 @@ enum BallType {
   HARD_TENNIS
   LEATHER
   RUBBER
+  PUFF
 }
 
 enum TournamentStatus {
@@ -64,6 +65,34 @@ enum PlayerSpeciality {
   BOWLER
   ALL_ROUNDER
   WICKET_KEEPER
+}
+
+enum BattingStyle {
+  RIGHT_HAND
+  LEFT_HAND
+}
+
+enum BowlingStyle {
+  NONE
+  FAST
+  MEDIUM
+  LEG_SPIN
+  OFF_SPIN
+}
+
+/// Captain submits the team, the tournament head approves or sends it back with a note.
+enum TeamRegistrationStatus {
+  INVITED
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum ClubRole {
+  OWNER
+  ADMIN
+  PLAYER
 }
 
 enum MatchStage {
@@ -156,6 +185,9 @@ model User {
   captainedTeams       TournamentTeam[]  @relation("TeamCaptain")
   squadMemberships     TeamSquadMember[]
   scoredMatches        Match[]           @relation("MatchScorer")
+  ownedClubs           Club[]            @relation("ClubOwner")
+  clubMemberships      ClubMember[]
+  liveMatches          LiveMatch[]       @relation("LiveScorer")
 
   @@map("users")
 }
@@ -245,9 +277,10 @@ model Tournament {
   organizerId String
   organizer   User   @relation("TournamentOrganizer", fields: [organizerId], references: [id], onDelete: Cascade)
 
-  groups  TournamentGroup[]
-  teams   TournamentTeam[]
-  matches Match[]
+  groups      TournamentGroup[]
+  teams       TournamentTeam[]
+  matches     Match[]
+  liveMatches LiveMatch[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -288,6 +321,13 @@ model TournamentTeam {
   squadJoinToken     String    @unique
   squadJoinOpen      Boolean   @default(true)
 
+  // ── Registration review ──
+  registrationStatus TeamRegistrationStatus @default(INVITED)
+  /// What the tournament head wants changed before approving
+  reviewNote         String?
+  submittedAt        DateTime?
+  reviewedAt         DateTime?
+
   captainId String?
   captain   User?   @relation("TeamCaptain", fields: [captainId], references: [id], onDelete: SetNull)
 
@@ -320,6 +360,9 @@ model TeamSquadMember {
   phone        String?
   role         SquadRole         @default(PLAYER)
   speciality   PlayerSpeciality  @default(ALL_ROUNDER)
+  battingStyle BattingStyle      @default(RIGHT_HAND)
+  bowlingStyle BowlingStyle      @default(NONE)
+  photoUrl     String?
   jerseyNumber Int?
   isGuest      Boolean           @default(false)
   isActive     Boolean           @default(true)
@@ -488,4 +531,102 @@ model MatchBall {
   @@unique([matchId, inningsNumber, sequence])
   @@index([matchId, inningsNumber])
   @@map("match_balls")
+}
+
+// ── Clubs ────────────────────────────────────────────────────────────────────
+
+model Club {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  city      String
+  about     String?
+  logoUrl   String?
+  primaryColor String @default("#2BD47D")
+  ownerId   String
+  owner     User     @relation("ClubOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members   ClubMember[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([city])
+  @@map("clubs")
+}
+
+model ClubMember {
+  id           String           @id @default(cuid())
+  clubId       String
+  userId       String?
+  displayName  String
+  photoUrl     String?
+  role         ClubRole         @default(PLAYER)
+  speciality   PlayerSpeciality @default(ALL_ROUNDER)
+  battingStyle BattingStyle     @default(RIGHT_HAND)
+  bowlingStyle BowlingStyle     @default(NONE)
+  club         Club             @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  user         User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  joinedAt     DateTime         @default(now())
+
+  @@index([clubId])
+  @@map("club_members")
+}
+
+// ── Public live feed ─────────────────────────────────────────────────────────
+
+/// Every scored match (quick or tournament) is mirrored here so anyone can follow it
+/// without signing in. `events` is the scoring-engine log — the source of truth.
+model LiveMatch {
+  /// Same id as the scorer's local match
+  id            String      @id
+  tournamentId  String?
+  /// Tournament fixture this match was scored for (drives the points table)
+  fixtureId     String?     @unique
+  title         String
+  ballType      String      @default("TENNIS")
+  /// LIVE | INNINGS_BREAK | COMPLETED
+  status        String      @default("LIVE")
+  teamAName     String
+  teamAShort    String
+  teamBName     String
+  teamBShort    String
+  /// Compact scoreboard for list views (scores, overs, batting side, win probability)
+  summary       Json
+  setup         Json
+  events        Json
+  resultSummary String?
+  /// Set once the result has been folded into team ratings
+  ratedAt       DateTime?
+  /// sha256 of the scorer's secret key — only that device can update the match
+  scorerKeyHash String
+  scorerId      String?
+  tournament    Tournament? @relation(fields: [tournamentId], references: [id], onDelete: SetNull)
+  scorer        User?       @relation("LiveScorer", fields: [scorerId], references: [id], onDelete: SetNull)
+  startedAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([status, updatedAt])
+  @@index([tournamentId])
+  @@map("live_matches")
+}
+
+// ── Team performance (feeds the win predictor) ───────────────────────────────
+
+/// One row per team identity (normalised team name). Updated when a match completes.
+model TeamRating {
+  /// Normalised team name, e.g. "lahore tigers"
+  key         String   @id
+  displayName String
+  /// Elo rating, starts at 1500
+  rating      Float    @default(1500)
+  played      Int      @default(0)
+  won         Int      @default(0)
+  lost        Int      @default(0)
+  tied        Int      @default(0)
+  runsFor     Int      @default(0)
+  ballsFaced  Int      @default(0)
+  runsAgainst Int      @default(0)
+  ballsBowled Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  @@map("team_ratings")
 }

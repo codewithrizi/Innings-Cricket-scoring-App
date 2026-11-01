@@ -12,7 +12,7 @@ export default function CopyLink({ label, path, base, shareText }: { label: stri
   }, [base]);
   const url = `${origin}${path}`;
   return (
-    <div className="mt-3 rounded-2xl border border-white/[0.07] bg-black/30 p-3">
+    <div className="mt-3 rounded-2xl border border-black/[0.08] bg-black/[0.03] p-3">
       <span className="label !text-[10px]">{label}</span>
       <p className="mt-1 truncate font-mono text-[12px] text-steel-300">{url}</p>
       <div className="mt-2 grid grid-cols-2 gap-2">
@@ -23,7 +23,7 @@ export default function CopyLink({ label, path, base, shareText }: { label: stri
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
           }}
-          className="flex items-center justify-center gap-1.5 rounded-xl bg-white/5 py-2 text-[12px] font-semibold"
+          className="flex items-center justify-center gap-1.5 rounded-xl bg-black/[0.04] py-2 text-[12px] font-semibold"
         >
           {copied ? <Check size={14} className="text-pitch" /> : <Copy size={14} />} {copied ? "Copied" : "Copy"}
         </button>

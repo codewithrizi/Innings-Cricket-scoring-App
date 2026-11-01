@@ -10,15 +10,21 @@ export default {
   theme: {
     extend: {
       colors: {
-        oled: "#0A0F24", // stadium night
-        panel: "#141B3D", // stand shadow
-        steel: { 100: "#EEF1FF", 300: "#C2C8EA", 500: "#8C95C4", 700: "#3E4677" },
-        pitch: { DEFAULT: "#2BD47D", glow: "#6CF0A8", deep: "#0E6B43" }, // fresh turf
-        amberx: { DEFAULT: "#FFC23D", soft: "#FFDB85" }, // floodlight gold
-        leather: { DEFAULT: "#C81E3A", soft: "#E2364F" }, // cherry leather
-        optic: { DEFAULT: "#D7F52A", soft: "#ECFF8A" }, // tennis ball
-        tape: { DEFAULT: "#3BA3FF", soft: "#8CCBFF" }, // electrical tape
-        puff: { DEFAULT: "#FF7AC6", soft: "#FFB3DE" }, // foam puff ball
+        // App chrome (headers, score band) — deep navy; content sits on a light canvas
+        navy: { DEFAULT: "#0E1E33", 2: "#152A47", 3: "#1F3A61", line: "#25406A" },
+        mint: { DEFAULT: "#5EE6C3", soft: "#A8F3DF" }, // live score numerals on navy
+        canvas: "#EEF1F5",
+        ink: { DEFAULT: "#111827", 2: "#374151" },
+        link: "#1A6FE0",
+        oled: "#0E1E33",
+        panel: "#FFFFFF",
+        steel: { 100: "#111827", 300: "#374151", 500: "#6B7280", 700: "#9CA3AF" },
+        pitch: { DEFAULT: "#12A150", glow: "#2BD47D", deep: "#0B6B36" }, // turf
+        amberx: { DEFAULT: "#F5B700", soft: "#A86B00" }, // gold / banner text
+        leather: { DEFAULT: "#C81E3A", soft: "#E2364F" }, // cherry
+        optic: { DEFAULT: "#C4E01C", soft: "#6E8000" },
+        tape: { DEFAULT: "#1A6FE0", soft: "#1A6FE0" },
+        puff: { DEFAULT: "#E0479E", soft: "#B4307C" },
         accent: { DEFAULT: "rgb(var(--accent) / <alpha-value>)", ink: "rgb(var(--accent-ink) / <alpha-value>)" },
       },
       fontFamily: {
@@ -26,9 +32,9 @@ export default {
         display: ["Barlow Condensed", "Arial Narrow", "sans-serif"],
       },
       boxShadow: {
-        metal: "inset 0 1px 0 rgba(255,255,255,0.07), 0 18px 40px -22px rgba(3,6,24,0.95)",
-        key: "inset 0 1px 0 rgba(255,255,255,0.12), 0 3px 0 rgba(3,6,24,0.7)",
-        pill: "0 10px 28px -8px rgba(43,212,125,0.6), inset 0 1px 0 rgba(255,255,255,0.4)",
+        metal: "0 1px 2px rgba(16,24,40,0.06), 0 1px 3px rgba(16,24,40,0.05)",
+        key: "0 1px 0 rgba(16,24,40,0.08), 0 2px 6px -2px rgba(16,24,40,0.12)",
+        pill: "0 8px 20px -6px rgba(18,161,80,0.55), inset 0 1px 0 rgba(255,255,255,0.35)",
         glow: "0 0 0 1px rgb(var(--accent) / 0.35), 0 12px 36px -12px rgb(var(--accent) / 0.55)",
       },
       keyframes: {

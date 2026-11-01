@@ -42,11 +42,11 @@ function Stepper({ label, value, set, min, max, hint }: { label: string; value: 
         {hint && <div className="text-[11px] text-steel-500">{hint}</div>}
       </div>
       <div className="flex items-center gap-3">
-        <button type="button" aria-label={`Decrease ${label}`} onClick={() => set(Math.max(min, value - 1))} className="rounded-full bg-white/5 p-2 active:bg-white/10">
+        <button type="button" aria-label={`Decrease ${label}`} onClick={() => set(Math.max(min, value - 1))} className="rounded-full bg-black/[0.04] p-2 active:bg-black/[0.06]">
           <Minus size={16} />
         </button>
         <span className="tabular w-8 text-center text-[17px] font-semibold">{value}</span>
-        <button type="button" aria-label={`Increase ${label}`} onClick={() => set(Math.min(max, value + 1))} className="rounded-full bg-white/5 p-2 active:bg-white/10">
+        <button type="button" aria-label={`Increase ${label}`} onClick={() => set(Math.min(max, value + 1))} className="rounded-full bg-black/[0.04] p-2 active:bg-black/[0.06]">
           <Plus size={16} />
         </button>
       </div>
@@ -66,7 +66,7 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint?: stri
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className={`relative h-[31px] w-[51px] rounded-full transition ${checked ? "bg-pitch" : "bg-white/15"}`}
+        className={`relative h-[31px] w-[51px] rounded-full transition ${checked ? "bg-pitch" : "bg-black/[0.08]"}`}
       >
         <span className={`absolute top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-[2px]"}`} />
       </button>
@@ -224,7 +224,7 @@ export default function NewMatchPage() {
           <button
             key={s}
             onClick={() => steps.indexOf(step) > i && setStep(s)}
-            className={`h-1.5 flex-1 rounded-full transition-colors ${steps.indexOf(step) >= i ? "bg-accent" : "bg-white/10"}`}
+            className={`h-1.5 flex-1 rounded-full transition-colors ${steps.indexOf(step) >= i ? "bg-accent" : "bg-black/[0.06]"}`}
             aria-label={`Step ${i + 1}`}
           />
         ))}
@@ -296,7 +296,7 @@ export default function NewMatchPage() {
             <span className="label">Puff ball match</span>
             <div className="mt-3 flex gap-2">
               {[3, 4, 5, 6, 8].map((o) => (
-                <button key={o} onClick={() => setCustomOvers(o)} className={`flex-1 rounded-xl border py-2 text-[13px] ${customOvers === o ? "border-pitch text-pitch" : "border-white/10"}`}>
+                <button key={o} onClick={() => setCustomOvers(o)} className={`flex-1 rounded-xl border py-2 text-[13px] ${customOvers === o ? "border-pitch text-pitch" : "border-black/10"}`}>
                   {o}
                 </button>
               ))}
@@ -312,7 +312,7 @@ export default function NewMatchPage() {
               <li>• One batter at a time — no non-striker</li>
               <li>• Ball touches the bat = 1 run (no running, no 2s)</li>
               <li>• Four is allowed</li>
-              <li>• Six is <span className="font-semibold text-red-400">OUT</span></li>
+              <li>• Six is <span className="font-semibold text-leather">OUT</span></li>
               <li>• One-hand catch off the wall is out</li>
               <li>• Stumped and body hit are out</li>
               <li>• Wides score runs</li>
@@ -328,7 +328,7 @@ export default function NewMatchPage() {
             <span className="label">Format</span>
             <div className="mt-3 grid grid-cols-4 gap-2">
               {(["T10", "T20", "ODI", "CUSTOM"] as MatchPreset[]).map((p) => (
-                <button key={p} onClick={() => selectPreset(p)} className={`rounded-xl border py-2.5 text-[13px] font-semibold ${preset === p ? "border-pitch bg-pitch/15 text-pitch" : "border-white/10 bg-white/[0.03]"}`}>
+                <button key={p} onClick={() => selectPreset(p)} className={`rounded-xl border py-2.5 text-[13px] font-semibold ${preset === p ? "border-pitch bg-pitch/15 text-pitch" : "border-black/10 bg-black/[0.03]"}`}>
                   {p === "CUSTOM" ? "Custom" : p}
                 </button>
               ))}
@@ -337,7 +337,7 @@ export default function NewMatchPage() {
               <>
                 <div className="mt-3 flex gap-2">
                   {[4, 6, 8, 12, 15].map((o) => (
-                    <button key={o} onClick={() => { setCustomOvers(o); setBowlerCap(Math.max(1, Math.ceil(o / 5))); }} className={`flex-1 rounded-xl border py-2 text-[13px] ${customOvers === o ? "border-pitch text-pitch" : "border-white/10"}`}>
+                    <button key={o} onClick={() => { setCustomOvers(o); setBowlerCap(Math.max(1, Math.ceil(o / 5))); }} className={`flex-1 rounded-xl border py-2 text-[13px] ${customOvers === o ? "border-pitch text-pitch" : "border-black/10"}`}>
                       {o}
                     </button>
                   ))}
@@ -388,20 +388,20 @@ export default function NewMatchPage() {
                   {list.map((name, i) => {
                     const benched = d.bench.includes(i);
                     return (
-                      <div key={i} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 ${benched ? "opacity-45" : "bg-white/[0.03]"}`}>
+                      <div key={i} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 ${benched ? "opacity-45" : "bg-black/[0.03]"}`}>
                         <span className="tabular w-5 text-[12px] text-steel-500">{i + 1}</span>
                         <span className="flex-1 truncate text-[14px]">{name}</span>
-                        <button onClick={() => set({ ...d, captain: i })} className={`rounded-md px-2 py-1 text-[11px] font-bold ${d.captain === i ? "bg-amberx text-black" : "bg-white/5 text-steel-500"}`}>
+                        <button onClick={() => set({ ...d, captain: i })} className={`rounded-md px-2 py-1 text-[11px] font-bold ${d.captain === i ? "bg-amberx text-black" : "bg-black/[0.04] text-steel-500"}`}>
                           C
                         </button>
                         {!gully && (
-                          <button onClick={() => set({ ...d, keeper: i })} className={`rounded-md px-2 py-1 text-[11px] font-bold ${d.keeper === i ? "bg-pitch text-black" : "bg-white/5 text-steel-500"}`}>
+                          <button onClick={() => set({ ...d, keeper: i })} className={`rounded-md px-2 py-1 text-[11px] font-bold ${d.keeper === i ? "bg-pitch text-black" : "bg-black/[0.04] text-steel-500"}`}>
                             WK
                           </button>
                         )}
                         <button
                           onClick={() => set({ ...d, bench: benched ? d.bench.filter((x) => x !== i) : [...d.bench, i] })}
-                          className={`rounded-md px-2 py-1 text-[11px] font-semibold ${benched ? "bg-white/15 text-white" : "bg-white/5 text-steel-500"}`}
+                          className={`rounded-md px-2 py-1 text-[11px] font-semibold ${benched ? "bg-navy text-white" : "bg-black/[0.04] text-steel-500"}`}
                         >
                           {benched ? "Bench" : "XI"}
                         </button>
@@ -423,7 +423,7 @@ export default function NewMatchPage() {
             </span>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {(["A", "B"] as const).map((k) => (
-                <button key={k} onClick={() => setTossWinner(k)} className={`rounded-2xl border px-3 py-4 text-[15px] font-semibold ${tossWinner === k ? "border-accent bg-accent/15" : "border-white/10 bg-white/[0.03]"}`}>
+                <button key={k} onClick={() => setTossWinner(k)} className={`rounded-2xl border px-3 py-4 text-[15px] font-semibold ${tossWinner === k ? "border-accent bg-accent/15" : "border-black/10 bg-black/[0.03]"}`}>
                   {(k === "A" ? a : b).name}
                 </button>
               ))}
@@ -431,7 +431,7 @@ export default function NewMatchPage() {
             <span className="label mt-5 block">Elected to</span>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {(["BAT", "BOWL"] as const).map((dcs) => (
-                <button key={dcs} onClick={() => setDecision(dcs)} className={`rounded-2xl border px-3 py-4 text-[15px] font-semibold ${decision === dcs ? "border-accent bg-accent/15 text-accent" : "border-white/10 bg-white/[0.03]"}`}>
+                <button key={dcs} onClick={() => setDecision(dcs)} className={`rounded-2xl border px-3 py-4 text-[15px] font-semibold ${decision === dcs ? "border-accent bg-accent/15 text-accent" : "border-black/10 bg-black/[0.03]"}`}>
                   {dcs === "BAT" ? "Bat first" : "Bowl first"}
                 </button>
               ))}
@@ -444,7 +444,7 @@ export default function NewMatchPage() {
         </div>
       )}
 
-      {error && <p className="mt-4 rounded-xl bg-leather/20 px-3 py-2 text-[13px] text-red-300">{error}</p>}
+      {error && <p className="mt-4 rounded-xl bg-leather/10 px-3 py-2 text-[13px] text-leather">{error}</p>}
 
       <div className="mt-6 pb-6">
         {step !== "TOSS" ? (

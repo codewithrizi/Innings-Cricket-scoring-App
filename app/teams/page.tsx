@@ -63,7 +63,7 @@ export default async function TeamsPage() {
           </li>
         ))}
         {memberships.length === 0 && (
-          <li className="rounded-3xl border border-dashed border-white/10 p-8 text-center">
+          <li className="rounded-3xl border border-dashed border-black/10 p-8 text-center">
             <p className="font-medium">No teams yet</p>
             <p className="muted mt-1 text-[13px]">Open a captain invite or squad link shared by your organizer.</p>
           </li>
