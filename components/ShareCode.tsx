@@ -10,7 +10,7 @@ export default function ShareCode({ label, code, shareText, dark = false }: { la
     <div className={`rounded-2xl p-4 ${dark ? "bg-white/10" : "border border-black/10 bg-white"}`}>
       <p className={`text-[12px] font-semibold ${dark ? "text-white/60" : "text-steel-500"}`}>{label}</p>
       <div className="mt-1 flex items-center gap-2">
-        <span className={`display flex-1 text-[30px] font-extrabold tracking-wider ${dark ? "text-mint" : "text-ink"}`}>{code}</span>
+        <span className={`display min-w-0 flex-1 break-all font-extrabold ${code.length > 12 ? "text-[22px]" : "text-[30px] tracking-wide"} ${dark ? "text-mint" : "text-ink"}`}>{code}</span>
         <button
           type="button"
           onClick={async () => {

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ChevronRight, LogOut, Pencil, Plus, Shield, Trophy, Users } from "lucide-react";
 import { logout } from "@/app/actions";
 import ShareCode from "@/components/ShareCode";
+import { displayPlayerId, isLegacyCode } from "@/lib/username";
 import PlayerStats from "@/components/PlayerStats";
 import DbNotice from "@/components/DbNotice";
 import { BATTING_LABEL, BOWLING_LABEL, SPECIALITY_LABEL } from "@/components/RosterEditor";
@@ -43,9 +44,15 @@ export default async function AccountPage() {
           </Link>
         </div>
         <div className="mt-4">
-          <ShareCode dark label="Your Player ID — give it to your captain" code={code} shareText="Add me to your team on Innings. My Player ID" />
+          <ShareCode dark label="Your username is your Player ID. Give it to your captain" code={displayPlayerId(code)} shareText="Add me to your team on Innings. My username" />
         </div>
       </header>
+
+      {isLegacyCode(code) && (
+        <Link href="/account/profile" className="mx-4 mt-4 flex items-center justify-between rounded-xl bg-[#E8F1FF] px-4 py-3 text-[14px] font-semibold text-link">
+          Choose your username. It becomes your Player ID <ChevronRight size={18} />
+        </Link>
+      )}
 
       {!u.playingRole && (
         <Link href="/account/profile?welcome=1" className="mx-4 mt-4 flex items-center justify-between rounded-xl bg-[#FFF4DC] px-4 py-3 text-[14px] font-semibold text-amberx-soft">

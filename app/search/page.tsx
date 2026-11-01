@@ -1,3 +1,4 @@
+import { displayPlayerId } from "@/lib/username";
 import Link from "next/link";
 import { MapPin, Search, Shield, Trophy, Users } from "lucide-react";
 import LiveMatchCard from "@/components/LiveMatchCard";
@@ -30,7 +31,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     const codeTerm = term.toUpperCase().replace(/\s/g, "");
     [squads, players] = await Promise.all([
       prisma.team.findMany({ where: { OR: [{ name: contains }, { code: { contains: codeTerm } }, { city: contains }] }, take: 10, select: { id: true, code: true, name: true, shortName: true, logoUrl: true, primaryColor: true, _count: { select: { players: true } } } }),
-      prisma.user.findMany({ where: { playerCode: { not: null }, OR: [{ name: contains }, { playerCode: { contains: codeTerm } }] }, take: 10, select: { playerCode: true, name: true, photoUrl: true, image: true, city: true } }),
+      prisma.user.findMany({ where: { playerCode: { not: null }, OR: [{ name: contains }, { playerCode: { contains: term.replace(/^@/, "").replace(/\s/g, ""), mode: "insensitive" } }] }, take: 10, select: { playerCode: true, name: true, photoUrl: true, image: true, city: true } }),
     ]);
   }
   const empty = term.length >= 2 && !tournaments.length && !teams.length && !clubs.length && !matches.length && !squads.length && !players.length;
@@ -79,7 +80,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         {players.length > 0 && (
           <Section title="Players">
             {players.map((p) => (
-              <Row key={p.playerCode!} href={`/players/${p.playerCode}`} icon={p.photoUrl || p.image ? <img src={(p.photoUrl ?? p.image)!} alt="" className="h-8 w-8 rounded-full object-cover" /> : <Users size={18} className="text-link" />} title={p.name ?? "Player"} sub={<>{p.playerCode}{p.city ? ` · ${p.city}` : ""}</>} />
+              <Row key={p.playerCode!} href={`/players/${p.playerCode}`} icon={p.photoUrl || p.image ? <img src={(p.photoUrl ?? p.image)!} alt="" className="h-8 w-8 rounded-full object-cover" /> : <Users size={18} className="text-link" />} title={p.name ?? "Player"} sub={<>{displayPlayerId(p.playerCode)}{p.city ? ` · ${p.city}` : ""}</>} />
             ))}
           </Section>
         )}

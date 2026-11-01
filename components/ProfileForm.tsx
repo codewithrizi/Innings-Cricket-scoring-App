@@ -6,8 +6,10 @@ import { Save } from "lucide-react";
 import ImagePick from "@/components/ImagePick";
 import { BATTING_LABEL, BOWLING_LABEL, SPECIALITY_LABEL, type BattingStyle, type BowlingStyle, type Speciality } from "@/components/RosterEditor";
 import { saveProfile } from "@/app/player-actions";
+import UsernameField from "@/components/UsernameField";
 
 export interface ProfileInitial {
+  username: string;
   name: string;
   city: string;
   photo: string | null;
@@ -39,6 +41,11 @@ export default function ProfileForm({ initial, welcome }: { initial: ProfileInit
   return (
     <div className="space-y-4 p-4 pb-10">
       {welcome && <p className="rounded-xl bg-[#E8F1FF] px-4 py-3 text-[14px] text-link">Welcome! Tell us how you play — captains use this when they add you to a team.</p>}
+      <section className="metal-card space-y-2 p-4">
+        <p className="text-[13px] font-semibold text-steel-500">Username (your Player ID)</p>
+        <UsernameField value={f.username} onChange={(username) => setF({ ...f, username })} />
+        {!initial.username && <p className="text-[12px] text-steel-500">Pick a username so captains can add you to their team by typing it.</p>}
+      </section>
       <section className="metal-card space-y-3 p-4">
         <div className="flex items-center gap-3">
           <ImagePick value={f.photo} onChange={(photo) => setF({ ...f, photo })} label="Your photo" size={76} />

@@ -1,3 +1,4 @@
+import { isLegacyCode } from "@/lib/username";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronRight, Search, UserRound } from "lucide-react";
@@ -15,7 +16,7 @@ export default async function HomePage() {
   const user = await getSessionUser();
   const [feed, profile] = await Promise.all([
     getLiveFeed({ myTournamentIds: user ? await myTournamentIds(user.id) : [] }),
-    user && hasDatabase ? prisma.user.findUnique({ where: { id: user.id }, select: { playingRole: true } }).catch(() => null) : null,
+    user && hasDatabase ? prisma.user.findUnique({ where: { id: user.id }, select: { playingRole: true, playerCode: true } }).catch(() => null) : null,
   ]);
   const liveCount = feed.reduce((n, g) => n + g.matches.filter((m) => m.status !== "COMPLETED").length, 0);
 
@@ -36,9 +37,9 @@ export default async function HomePage() {
         </form>
       </header>
 
-      {user && profile && !profile.playingRole && (
+      {user && profile && (!profile.playingRole || isLegacyCode(profile.playerCode) || !profile.playerCode) && (
         <Link href="/account/profile?welcome=1" className="mx-4 mt-4 flex items-center justify-between rounded-xl bg-[#FFF4DC] px-4 py-3 text-[14px] font-semibold text-amberx-soft">
-          Set up your player profile to save your stats <ChevronRight size={18} />
+          {!profile.playingRole ? "Set up your player profile to save your stats" : "Choose your username. It becomes your Player ID"} <ChevronRight size={18} />
         </Link>
       )}
 

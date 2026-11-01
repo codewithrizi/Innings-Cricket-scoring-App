@@ -7,7 +7,7 @@ import { z } from "zod";
 import { auth, hashPassword, signIn, signOut } from "@/auth";
 import { prisma, hasDatabase } from "@/lib/prisma";
 import { normalizePhone, secureToken, slugify } from "@/lib/tokens";
-import { ensurePlayerCode } from "@/lib/profile";
+import { cleanUsername, usernameError } from "@/lib/username";
 import { assignGroups, computePointsTable, knockoutBracket, playoffSeeds, roundRobin } from "@/lib/points-table";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
@@ -26,6 +26,7 @@ async function requireUser() {
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, "Enter your name").max(60),
+  username: z.string().trim().min(1, "Choose a username"),
   phone: z.string().trim().min(7, "Enter a valid phone number"),
   password: z.string().min(6, "Password must be at least 6 characters").max(128),
   next: z.string().optional(),
@@ -37,10 +38,18 @@ export async function registerWithPhone(_: ActionState, form: FormData): Promise
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   const phone = normalizePhone(parsed.data.phone);
   if (!phone) return { error: "Enter a valid phone number, e.g. 03001234567" };
+  const username = cleanUsername(parsed.data.username);
+  const bad = usernameError(username);
+  if (bad) return { error: bad };
   const exists = await prisma.user.findUnique({ where: { phone } });
   if (exists) return { error: "This phone number is already registered. Please sign in." };
-  const created = await prisma.user.create({ data: { name: parsed.data.name, phone, passwordHash: await hashPassword(parsed.data.password) } });
-  await ensurePlayerCode(created.id).catch(() => undefined);
+  const taken = await prisma.user.findUnique({ where: { playerCode: username }, select: { id: true } });
+  if (taken) return { error: `@${username} is already taken. Try another username.` };
+  try {
+    await prisma.user.create({ data: { name: parsed.data.name, playerCode: username, phone, passwordHash: await hashPassword(parsed.data.password) } });
+  } catch {
+    return { error: `@${username} was just taken. Try another username.` };
+  }
   const next = safeNext(parsed.data.next);
   try {
     await signIn("phone", { phone, password: parsed.data.password, redirectTo: next === "/" ? "/account/profile?welcome=1" : next });

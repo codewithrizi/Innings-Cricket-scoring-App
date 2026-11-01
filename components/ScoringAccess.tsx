@@ -58,7 +58,7 @@ export default function ScoringAccess({ teamId, squadCanScore, players }: { team
               )}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14px] font-semibold text-ink">{p.name}</p>
-                {!p.hasAccount && <p className="text-[12px] text-steel-500">Needs to join with their Player ID or invite link first</p>}
+                {!p.hasAccount && <p className="text-[12px] text-steel-500">Needs to join with their username or invite link first</p>}
               </div>
               <input
                 type="checkbox"

@@ -2,9 +2,11 @@
 
 import { useActionState, useState } from "react";
 import { loginWithPhone, registerWithPhone, type ActionState } from "@/app/actions";
+import UsernameField from "@/components/UsernameField";
 
 export default function PhoneAuthForm({ next }: { next: string }) {
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [username, setUsername] = useState("");
   const [loginState, loginAction, loginPending] = useActionState<ActionState, FormData>(loginWithPhone, undefined);
   const [regState, regAction, regPending] = useActionState<ActionState, FormData>(registerWithPhone, undefined);
   const state = mode === "login" ? loginState : regState;
@@ -21,7 +23,12 @@ export default function PhoneAuthForm({ next }: { next: string }) {
       </div>
       <form action={mode === "login" ? loginAction : regAction} className="space-y-3">
         <input type="hidden" name="next" value={next} />
-        {mode === "register" && <input name="name" required minLength={2} autoComplete="name" placeholder="Full name" className="field" />}
+        {mode === "register" && (
+          <>
+            <input name="name" required minLength={2} autoComplete="name" placeholder="Full name" className="field" />
+            <UsernameField value={username} onChange={setUsername} required />
+          </>
+        )}
         <input name="phone" type="tel" inputMode="tel" required autoComplete="tel" placeholder="Phone number (03XX XXXXXXX)" className="field" />
         <input name="password" type="password" required minLength={6} autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="Password" className="field" />
         {state?.error && <p className="rounded-xl bg-leather/10 px-3 py-2 text-[13px] text-leather">{state.error}</p>}

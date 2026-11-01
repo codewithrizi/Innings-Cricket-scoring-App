@@ -7,6 +7,7 @@ import { auth } from "@/auth";
 import { prisma, hasDatabase } from "@/lib/prisma";
 import { storeImage } from "@/lib/storage";
 import { normaliseCode, publicCode } from "@/lib/codes";
+import { cleanUsername, playerIdKeys, usernameError } from "@/lib/username";
 import { ensurePlayerCode } from "@/lib/profile";
 import { secureToken } from "@/lib/tokens";
 
@@ -28,12 +29,23 @@ export async function saveProfile(payload: string): Promise<ActionResult> {
   if (!hasDatabase) return { error: "Database is not connected yet." };
   const id = await userId();
   const parsed = z
-    .object({ name: z.string().trim().min(2, "Enter your name").max(60), city: z.string().trim().max(60).optional().default(""), photo: z.string().nullable(), playingRole: roles, battingStyle: bat, bowlingStyle: bowl })
+    .object({ username: z.string().optional().default(""), name: z.string().trim().min(2, "Enter your name").max(60), city: z.string().trim().max(60).optional().default(""), photo: z.string().nullable(), playingRole: roles, battingStyle: bat, bowlingStyle: bowl })
     .safeParse(JSON.parse(payload));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form" };
   const d = parsed.data;
+  const username = cleanUsername(d.username);
+  if (!username) {
+    const cur = await prisma.user.findUnique({ where: { id }, select: { playerCode: true } });
+    if (!cur?.playerCode || /^P-/.test(cur.playerCode)) return { error: "Choose a username. It becomes your Player ID." };
+  }
+  if (username) {
+    const bad = usernameError(username);
+    if (bad) return { error: bad };
+    const taken = await prisma.user.findFirst({ where: { playerCode: username, NOT: { id } }, select: { id: true } });
+    if (taken) return { error: `@${username} is already taken. Try another.` };
+  }
   const photoUrl = await storeImage(d.photo, "players");
-  await prisma.user.update({ where: { id }, data: { name: d.name, city: d.city || null, photoUrl, playingRole: d.playingRole, battingStyle: d.battingStyle, bowlingStyle: d.bowlingStyle } });
+  await prisma.user.update({ where: { id }, data: { ...(username ? { playerCode: username } : {}), name: d.name, city: d.city || null, photoUrl, playingRole: d.playingRole, battingStyle: d.battingStyle, bowlingStyle: d.bowlingStyle } });
   await ensurePlayerCode(id);
   // Keep linked team rows in sync with the player's own profile
   await prisma.teamPlayer.updateMany({ where: { userId: id }, data: { displayName: d.name, speciality: d.playingRole, battingStyle: d.battingStyle, bowlingStyle: d.bowlingStyle, ...(photoUrl ? { photoUrl } : {}) } });
@@ -45,13 +57,25 @@ export async function saveProfile(payload: string): Promise<ActionResult> {
 export async function lookupPlayer(rawCode: string): Promise<{ error?: string; player?: { userId: string; code: string; name: string; photo: string | null; speciality: z.infer<typeof roles>; battingStyle: z.infer<typeof bat>; bowlingStyle: z.infer<typeof bowl> } }> {
   if (!hasDatabase) return { error: "Database is not connected yet." };
   await userId();
-  const code = normaliseCode(rawCode, "P");
-  if (!code) return { error: "Player IDs look like P-7K3Q9X." };
-  const u = await prisma.user.findUnique({ where: { playerCode: code }, select: { id: true, name: true, image: true, photoUrl: true, playingRole: true, battingStyle: true, bowlingStyle: true } });
-  if (!u) return { error: `No player found with ID ${code}.` };
+  const keys = playerIdKeys(rawCode);
+  if (keys.length === 0) return { error: "Type the player's username, e.g. @rizi_10" };
+  const u = await prisma.user.findFirst({ where: { playerCode: { in: keys } }, select: { playerCode: true, id: true, name: true, image: true, photoUrl: true, playingRole: true, battingStyle: true, bowlingStyle: true } });
+  if (!u) return { error: `No player found with username ${rawCode.trim()}.` };
+  const code = u.playerCode!;
   return {
     player: { userId: u.id, code, name: u.name ?? "Player", photo: u.photoUrl ?? u.image ?? null, speciality: u.playingRole ?? "ALL_ROUNDER", battingStyle: u.battingStyle ?? "RIGHT_HAND", bowlingStyle: u.bowlingStyle ?? "NONE" },
   };
+}
+
+/** Live "is this username free?" check for the sign-up and profile forms. */
+export async function checkUsername(raw: string): Promise<{ ok: boolean; message: string }> {
+  const u = cleanUsername(raw);
+  const bad = usernameError(u);
+  if (bad) return { ok: false, message: bad };
+  if (!hasDatabase) return { ok: true, message: "" };
+  const s = await auth();
+  const taken = await prisma.user.findFirst({ where: { playerCode: u, ...(s?.user?.id ? { NOT: { id: s.user.id } } : {}) }, select: { id: true } });
+  return taken ? { ok: false, message: `@${u} is already taken` } : { ok: true, message: `@${u} is available` };
 }
 
 // ── Standalone teams ────────────────────────────────────────────────────────

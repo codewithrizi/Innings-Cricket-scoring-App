@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { BadgeCheck, MessageCircle, Plus, Trash2 } from "lucide-react";
 import ImagePick from "@/components/ImagePick";
 import { lookupPlayer } from "@/app/player-actions";
+import { displayPlayerId } from "@/lib/username";
 
 export type Speciality = "BATTER" | "BOWLER" | "ALL_ROUNDER" | "WICKET_KEEPER";
 export type BattingStyle = "RIGHT_HAND" | "LEFT_HAND";
@@ -76,7 +77,7 @@ export default function RosterEditor({
         <div className="grid grid-cols-2 rounded-xl bg-canvas p-1 text-[13px] font-semibold">
           {(["name", "id"] as const).map((m) => (
             <button key={m} type="button" onClick={() => { setMode(m); setLookupError(null); }} className={`rounded-lg py-2 ${mode === m ? "bg-white text-ink shadow-metal" : "text-steel-500"}`}>
-              {m === "name" ? "Add by name" : "Add by Player ID"}
+              {m === "name" ? "Add by name" : "Add by username"}
             </button>
           ))}
         </div>
@@ -84,13 +85,13 @@ export default function RosterEditor({
       {mode === "id" ? (
         <>
           <div className="flex gap-2">
-            <input className="field !py-3 uppercase" placeholder="P-7K3Q9X" value={quick} onChange={(e) => setQuick(e.target.value)} aria-label="Player ID" />
+            <input className="field !py-3" placeholder="@username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={quick} onChange={(e) => setQuick(e.target.value.trim())} aria-label="Player username" />
             <button type="button" disabled={looking} onClick={addById} className="flex shrink-0 items-center gap-1 rounded-xl bg-navy px-4 text-[14px] font-bold text-white active:scale-95">
               <Plus size={16} /> {looking ? "…" : "Add"}
             </button>
           </div>
           {lookupError && <p className="text-[13px] text-leather">{lookupError}</p>}
-          <p className="text-[12px] text-steel-500">Players find their ID on their profile (Account → Player ID).</p>
+          <p className="text-[12px] text-steel-500">Ask the player for their Innings username (Account page). Old IDs like P-7K3Q9X also work.</p>
         </>
       ) : (
       <div className="flex gap-2">
@@ -124,7 +125,7 @@ export default function RosterEditor({
                 <input className="field !py-2.5" value={p.name} placeholder={`Player ${i + 1}`} onChange={(e) => update(p.key, { name: e.target.value })} aria-label={`Player ${i + 1} name`} />
                 {p.userId ? (
                   <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-pitch-deep">
-                    <BadgeCheck size={13} /> Linked{p.code ? ` · ${p.code}` : ""} · stats saved
+                    <BadgeCheck size={13} /> Linked{p.code ? ` · ${displayPlayerId(p.code)}` : ""} · stats saved
                   </span>
                 ) : p.id && invites?.[p.id] ? (
                   <a

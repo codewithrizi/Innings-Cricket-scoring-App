@@ -5,24 +5,24 @@ import PlayerStats from "@/components/PlayerStats";
 import DbNotice from "@/components/DbNotice";
 import { BATTING_LABEL, BOWLING_LABEL, SPECIALITY_LABEL } from "@/components/RosterEditor";
 import { prisma, hasDatabase } from "@/lib/prisma";
-import { normaliseCode } from "@/lib/codes";
+import { displayPlayerId, playerIdKeys } from "@/lib/username";
 
 export const dynamic = "force-dynamic";
 
 export default async function PlayerPage({ params }: { params: Promise<{ code: string }> }) {
   const { code: raw } = await params;
   if (!hasDatabase) return <DbNotice />;
-  const code = normaliseCode(decodeURIComponent(raw), "P");
-  if (!code) notFound();
-  const u = await prisma.user.findUnique({
-    where: { playerCode: code },
-    select: { name: true, city: true, photoUrl: true, image: true, playingRole: true, battingStyle: true, bowlingStyle: true, stats: true, teamPlayers: { select: { team: { select: { id: true, name: true, shortName: true, primaryColor: true, logoUrl: true } } } } },
+  const keys = playerIdKeys(decodeURIComponent(raw));
+  if (keys.length === 0) notFound();
+  const u = await prisma.user.findFirst({
+    where: { playerCode: { in: keys } },
+    select: { playerCode: true, name: true, city: true, photoUrl: true, image: true, playingRole: true, battingStyle: true, bowlingStyle: true, stats: true, teamPlayers: { select: { team: { select: { id: true, name: true, shortName: true, primaryColor: true, logoUrl: true } } } } },
   });
   if (!u) notFound();
   const photo = u.photoUrl ?? u.image;
   return (
     <div className="pb-8">
-      <PageHeader title={u.name ?? "Player"} subtitle={code} back="/">
+      <PageHeader title={u.name ?? "Player"} subtitle={displayPlayerId(u.playerCode)} back="/">
         <div className="mt-4 flex items-center gap-4">
           {photo ? <img src={photo} alt="" className="h-20 w-20 rounded-full object-cover ring-2 ring-white/30" /> : <span className="flex h-20 w-20 items-center justify-center rounded-full bg-white/10 text-[28px] font-bold">{(u.name ?? "P").slice(0, 1)}</span>}
           <div className="text-[14px] text-white/80">
