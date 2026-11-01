@@ -33,7 +33,7 @@ export default async function FixtureStartPage({ params }: { params: Promise<{ i
     id: tm.id,
     name: tm.name,
     shortName: tm.shortName,
-    players: tm.squad.map((p) => ({ id: p.id, name: p.displayName, isWicketKeeper: p.speciality === "WICKET_KEEPER" })),
+    players: tm.squad.map((p) => ({ id: p.id, name: p.displayName, isWicketKeeper: p.speciality === "WICKET_KEEPER", userId: p.userId ?? undefined })),
   });
   const extras = { ...DEFAULT_EXTRAS, ...((t.extrasConfig as Partial<ExtrasConfig>) ?? {}) };
   const local = { ...DEFAULT_LOCAL_RULES, ...((t.localRules as Partial<LocalRules>) ?? {}) };

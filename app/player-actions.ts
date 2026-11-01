@@ -1,0 +1,225 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { auth } from "@/auth";
+import { prisma, hasDatabase } from "@/lib/prisma";
+import { storeImage } from "@/lib/storage";
+import { normaliseCode, publicCode } from "@/lib/codes";
+import { ensurePlayerCode } from "@/lib/profile";
+import { secureToken } from "@/lib/tokens";
+
+export type ActionResult = { error?: string; ok?: string } | undefined;
+
+async function userId(): Promise<string> {
+  const s = await auth();
+  if (!s?.user?.id) redirect("/login");
+  return s.user.id;
+}
+
+const roles = z.enum(["BATTER", "BOWLER", "ALL_ROUNDER", "WICKET_KEEPER"]);
+const bat = z.enum(["RIGHT_HAND", "LEFT_HAND"]);
+const bowl = z.enum(["NONE", "FAST", "MEDIUM", "LEG_SPIN", "OFF_SPIN"]);
+
+// ── Player profile ──────────────────────────────────────────────────────────
+
+export async function saveProfile(payload: string): Promise<ActionResult> {
+  if (!hasDatabase) return { error: "Database is not connected yet." };
+  const id = await userId();
+  const parsed = z
+    .object({ name: z.string().trim().min(2, "Enter your name").max(60), city: z.string().trim().max(60).optional().default(""), photo: z.string().nullable(), playingRole: roles, battingStyle: bat, bowlingStyle: bowl })
+    .safeParse(JSON.parse(payload));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form" };
+  const d = parsed.data;
+  const photoUrl = await storeImage(d.photo, "players");
+  await prisma.user.update({ where: { id }, data: { name: d.name, city: d.city || null, photoUrl, playingRole: d.playingRole, battingStyle: d.battingStyle, bowlingStyle: d.bowlingStyle } });
+  await ensurePlayerCode(id);
+  // Keep linked team rows in sync with the player's own profile
+  await prisma.teamPlayer.updateMany({ where: { userId: id }, data: { displayName: d.name, speciality: d.playingRole, battingStyle: d.battingStyle, bowlingStyle: d.bowlingStyle, ...(photoUrl ? { photoUrl } : {}) } });
+  revalidatePath("/account");
+  return { ok: "Profile saved." };
+}
+
+/** Captain types a Player ID → we return the public profile to add to the team. */
+export async function lookupPlayer(rawCode: string): Promise<{ error?: string; player?: { userId: string; code: string; name: string; photo: string | null; speciality: z.infer<typeof roles>; battingStyle: z.infer<typeof bat>; bowlingStyle: z.infer<typeof bowl> } }> {
+  if (!hasDatabase) return { error: "Database is not connected yet." };
+  await userId();
+  const code = normaliseCode(rawCode, "P");
+  if (!code) return { error: "Player IDs look like P-7K3Q9X." };
+  const u = await prisma.user.findUnique({ where: { playerCode: code }, select: { id: true, name: true, image: true, photoUrl: true, playingRole: true, battingStyle: true, bowlingStyle: true } });
+  if (!u) return { error: `No player found with ID ${code}.` };
+  return {
+    player: { userId: u.id, code, name: u.name ?? "Player", photo: u.photoUrl ?? u.image ?? null, speciality: u.playingRole ?? "ALL_ROUNDER", battingStyle: u.battingStyle ?? "RIGHT_HAND", bowlingStyle: u.bowlingStyle ?? "NONE" },
+  };
+}
+
+// ── Standalone teams ────────────────────────────────────────────────────────
+
+const teamPlayer = z.object({
+  id: z.string().optional(),
+  userId: z.string().optional().nullable(),
+  name: z.string().trim().min(1).max(60),
+  photo: z.string().nullable(),
+  speciality: roles,
+  battingStyle: bat,
+  bowlingStyle: bowl,
+});
+
+const squadSchema = z.object({
+  name: z.string().trim().min(2, "Enter the team name").max(60),
+  shortName: z.string().trim().min(2, "Short name needs 2–4 letters").max(4),
+  city: z.string().trim().max(60).optional().default(""),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  logo: z.string().nullable(),
+  clubId: z.string().optional().nullable(),
+  players: z.array(teamPlayer).max(40),
+});
+
+export async function saveSquad(teamId: string | null, payload: string): Promise<ActionResult & { id?: string }> {
+  if (!hasDatabase) return { error: "Database is not connected yet." };
+  const me = await userId();
+  let d: z.infer<typeof squadSchema>;
+  try {
+    d = squadSchema.parse(JSON.parse(payload));
+  } catch (e) {
+    return { error: e instanceof z.ZodError ? e.issues[0]?.message ?? "Check the form" : "Check the form" };
+  }
+  if (teamId) {
+    const t = await prisma.team.findUnique({ where: { id: teamId }, select: { ownerId: true } });
+    if (!t || t.ownerId !== me) return { error: "Only the team captain can edit this team." };
+  }
+  let clubId: string | null = null;
+  if (d.clubId) {
+    const c = await prisma.club.findUnique({ where: { id: d.clubId }, select: { ownerId: true } });
+    if (c?.ownerId === me) clubId = d.clubId;
+  }
+  // A linked account may only appear once per team
+  const seen = new Set<string>();
+  for (const p of d.players) {
+    if (p.userId) {
+      if (seen.has(p.userId)) return { error: `${p.name} is added twice.` };
+      seen.add(p.userId);
+    }
+  }
+  const logoUrl = await storeImage(d.logo, "teams");
+  const players = await Promise.all(d.players.map(async (p) => ({ ...p, photoUrl: await storeImage(p.photo, "players") })));
+
+  let id = teamId;
+  if (!id) {
+    for (let i = 0; i < 5 && !id; i++) {
+      try {
+        id = (await prisma.team.create({ data: { code: publicCode("T"), name: d.name, shortName: d.shortName.toUpperCase(), city: d.city || null, primaryColor: d.color, logoUrl, ownerId: me, clubId } })).id;
+      } catch {
+        /* code collision */
+      }
+    }
+    if (!id) return { error: "Could not create the team, try again." };
+  }
+
+  const existing = await prisma.teamPlayer.findMany({ where: { teamId: id }, select: { id: true } });
+  const keep = new Set(players.filter((p) => p.id).map((p) => p.id!));
+  await prisma.$transaction([
+    prisma.team.update({ where: { id }, data: { name: d.name, shortName: d.shortName.toUpperCase(), city: d.city || null, primaryColor: d.color, logoUrl, ...(clubId ? { clubId } : {}) } }),
+    prisma.teamPlayer.deleteMany({ where: { id: { in: existing.map((e) => e.id).filter((x) => !keep.has(x)) } } }),
+    ...players.map((p) =>
+      p.id && keep.has(p.id)
+        ? prisma.teamPlayer.update({ where: { id: p.id }, data: { displayName: p.name, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, ...(p.userId ? { userId: p.userId } : {}) } })
+        : prisma.teamPlayer.create({ data: { teamId: id!, userId: p.userId ?? null, displayName: p.name, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, inviteToken: secureToken(12) } }),
+    ),
+  ]);
+  revalidatePath(`/squads/${id}`);
+  return { ok: "Team saved.", id };
+}
+
+/** A signed-in player opens the captain's invite link and links their account. */
+export async function joinPlayer(token: string): Promise<void> {
+  const me = await userId();
+  const row = await prisma.teamPlayer.findUnique({ where: { inviteToken: token }, include: { team: { select: { id: true } } } });
+  if (!row) throw new Error("Invite link not valid");
+  if (row.userId && row.userId !== me) throw new Error("This spot is already linked to another player");
+  const already = await prisma.teamPlayer.findFirst({ where: { teamId: row.teamId, userId: me } });
+  if (already && already.id !== row.id) {
+    await prisma.teamPlayer.delete({ where: { id: row.id } });
+  } else {
+    const u = await prisma.user.findUnique({ where: { id: me }, select: { name: true, photoUrl: true, image: true, playingRole: true, battingStyle: true, bowlingStyle: true } });
+    await prisma.teamPlayer.update({
+      where: { id: row.id },
+      data: {
+        userId: me,
+        ...(u?.photoUrl || u?.image ? { photoUrl: u.photoUrl ?? u.image } : {}),
+        ...(u?.playingRole ? { speciality: u.playingRole } : {}),
+        ...(u?.battingStyle ? { battingStyle: u.battingStyle } : {}),
+        ...(u?.bowlingStyle ? { bowlingStyle: u.bowlingStyle } : {}),
+      },
+    });
+  }
+  await ensurePlayerCode(me);
+  redirect(`/squads/${row.team.id}`);
+}
+
+// ── Tournament admin: enroll a team by its Team ID ─────────────────────────
+
+export async function enrollTeamByCode(tournamentId: string, _: ActionResult, form: FormData): Promise<ActionResult> {
+  if (!hasDatabase) return { error: "Database is not connected yet." };
+  const me = await userId();
+  const t = await prisma.tournament.findUnique({ where: { id: tournamentId }, include: { _count: { select: { teams: true } } } });
+  if (!t || t.organizerId !== me) return { error: "Only the tournament admin can add teams." };
+  const code = normaliseCode(String(form.get("code") ?? ""), "T");
+  if (!code) return { error: "Team IDs look like T-4F8K2Q." };
+  const team = await prisma.team.findUnique({ where: { code }, include: { players: { orderBy: { joinedAt: "asc" } } } });
+  if (!team) return { error: `No team found with ID ${code}.` };
+  const dup = await prisma.tournamentTeam.findFirst({ where: { tournamentId, OR: [{ teamId: team.id }, { name: team.name }] } });
+  if (dup) return { error: `${team.name} is already in this tournament.` };
+
+  await prisma.tournamentTeam.create({
+    data: {
+      tournamentId,
+      teamId: team.id,
+      name: team.name,
+      shortName: team.shortName,
+      primaryColor: team.primaryColor,
+      logoUrl: team.logoUrl,
+      captainId: team.ownerId,
+      captainClaimedAt: new Date(),
+      captainInviteToken: secureToken(18),
+      squadJoinToken: secureToken(12),
+      seed: t._count.teams + 1,
+      registrationStatus: "APPROVED",
+      reviewedAt: new Date(),
+      squad: {
+        create: team.players.map((p) => ({
+          userId: p.userId,
+          displayName: p.displayName,
+          photoUrl: p.photoUrl,
+          speciality: p.speciality,
+          battingStyle: p.battingStyle,
+          bowlingStyle: p.bowlingStyle,
+          role: p.userId && p.userId === team.ownerId ? "TEAM_CAPTAIN" : "PLAYER",
+          isGuest: !p.userId,
+        })),
+      },
+    },
+  });
+  revalidatePath(`/leagues/${tournamentId}`);
+  return { ok: `${team.name} added with ${team.players.length} players.` };
+}
+
+// ── Account deletion (Play policy: users can delete their account in-app) ──
+
+export async function deleteAccount(_: ActionResult, form: FormData): Promise<ActionResult> {
+  if (!hasDatabase) return { error: "Database is not connected yet." };
+  const me = await userId();
+  if (String(form.get("confirm") ?? "").trim().toUpperCase() !== "DELETE") return { error: "Type DELETE to confirm." };
+  // Tournaments you organise and teams you own are removed with the account; teams you only
+  // played for keep your name as an unlinked player.
+  await prisma.$transaction([
+    prisma.teamPlayer.updateMany({ where: { userId: me }, data: { userId: null } }),
+    prisma.teamSquadMember.updateMany({ where: { userId: me }, data: { userId: null } }),
+    prisma.clubMember.updateMany({ where: { userId: me }, data: { userId: null } }),
+    prisma.user.delete({ where: { id: me } }),
+  ]);
+  const { signOut } = await import("@/auth");
+  await signOut({ redirectTo: "/?deleted=1" });
+  return undefined;
+}

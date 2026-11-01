@@ -11,7 +11,7 @@ import MatchGraphs from "@/components/MatchGraphs";
 import OddsPanel from "@/components/OddsPanel";
 import { BallDot, ScoreBand, ScoreTables, WinMeter } from "@/components/LiveScore";
 import { useTeamRecords } from "@/hooks/useTeamRecords";
-import { readShowOdds, writeShowOdds } from "@/lib/odds";
+import { oddsAllowed, readShowOdds, writeShowOdds } from "@/lib/odds";
 import { useSpeech } from "@/hooks/useSpeech";
 import { useMatchChannel } from "@/hooks/useMatchChannel";
 import { calloutFor, commentaryFor, type CommentaryLang } from "@/lib/commentary";
@@ -494,6 +494,7 @@ export default function ScoreMatchPage() {
           <button onClick={toggleContrast} className="btn-ghost w-full justify-start">
             <Sun size={18} /> Sunlight mode: {highContrast ? "On" : "Off"}
           </button>
+          {oddsAllowed() && (
           <label className="flex items-center justify-between rounded-xl border border-black/10 bg-white px-5 py-3.5">
             <span>
               <span className="block text-[15px] font-semibold text-ink">Show odds</span>
@@ -509,6 +510,7 @@ export default function ScoreMatchPage() {
               }}
             />
           </label>
+          )}
           <button disabled={state.phase === "COMPLETED"} onClick={() => setEndConfirm(true)} className="btn-ghost w-full justify-start text-leather disabled:opacity-40">
             <Flag size={18} /> End innings
           </button>

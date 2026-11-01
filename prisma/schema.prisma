@@ -176,6 +176,12 @@ model User {
   passwordHash  String?
   role          UserRole  @default(USER)
   city          String?
+  /// Public player id players share with captains, e.g. "P-7K3Q9X"
+  playerCode    String?   @unique
+  playingRole   PlayerSpeciality?
+  battingStyle  BattingStyle?
+  bowlingStyle  BowlingStyle?
+  photoUrl      String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -186,6 +192,9 @@ model User {
   squadMemberships     TeamSquadMember[]
   scoredMatches        Match[]           @relation("MatchScorer")
   ownedClubs           Club[]            @relation("ClubOwner")
+  ownedTeams           Team[]            @relation("TeamOwner")
+  teamPlayers          TeamPlayer[]
+  stats                PlayerStat?
   clubMemberships      ClubMember[]
   liveMatches          LiveMatch[]       @relation("LiveScorer")
 
@@ -276,6 +285,9 @@ model Tournament {
 
   organizerId String
   organizer   User   @relation("TournamentOrganizer", fields: [organizerId], references: [id], onDelete: Cascade)
+  /// Hosted by a club (optional)
+  clubId      String?
+  club        Club?  @relation(fields: [clubId], references: [id], onDelete: SetNull)
 
   groups      TournamentGroup[]
   teams       TournamentTeam[]
@@ -330,6 +342,10 @@ model TournamentTeam {
 
   captainId String?
   captain   User?   @relation("TeamCaptain", fields: [captainId], references: [id], onDelete: SetNull)
+
+  /// Standalone team this entry was enrolled from (via Team ID)
+  teamId    String?
+  team      Team?   @relation(fields: [teamId], references: [id], onDelete: SetNull)
 
   tournament Tournament       @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   group      TournamentGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
@@ -546,6 +562,8 @@ model Club {
   ownerId   String
   owner     User     @relation("ClubOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   members   ClubMember[]
+  tournaments Tournament[]
+  teams     Team[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -629,4 +647,81 @@ model TeamRating {
   updatedAt   DateTime @updatedAt
 
   @@map("team_ratings")
+}
+
+// ── Standalone teams & player profiles ───────────────────────────────────────
+
+/// A team anyone can create. Shared with tournament admins by its Team ID.
+model Team {
+  id           String       @id @default(cuid())
+  /// Public team id, e.g. "T-4F8K2Q"
+  code         String       @unique
+  name         String
+  shortName    String       @db.VarChar(4)
+  city         String?
+  logoUrl      String?
+  primaryColor String       @default("#12A150")
+  ownerId      String
+  owner        User         @relation("TeamOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  clubId       String?
+  club         Club?        @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  players      TeamPlayer[]
+  entries      TournamentTeam[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([ownerId])
+  @@map("teams")
+}
+
+model TeamPlayer {
+  id           String           @id @default(cuid())
+  teamId       String
+  /// Linked account — set when the player joins via invite link or is added by Player ID
+  userId       String?
+  displayName  String
+  photoUrl     String?
+  speciality   PlayerSpeciality @default(ALL_ROUNDER)
+  battingStyle BattingStyle     @default(RIGHT_HAND)
+  bowlingStyle BowlingStyle     @default(NONE)
+  isCaptain    Boolean          @default(false)
+  /// Secret token for /join-player/[token]
+  inviteToken  String           @unique
+  team         Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user         User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  joinedAt     DateTime         @default(now())
+
+  @@unique([teamId, userId])
+  @@index([userId])
+  @@map("team_players")
+}
+
+/// Career totals for a signed-in player, updated when a match they played completes.
+model PlayerStat {
+  userId        String   @id
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  matches       Int      @default(0)
+  innings       Int      @default(0)
+  notOuts       Int      @default(0)
+  runs          Int      @default(0)
+  ballsFaced    Int      @default(0)
+  fours         Int      @default(0)
+  sixes         Int      @default(0)
+  highScore     Int      @default(0)
+  fifties       Int      @default(0)
+  hundreds      Int      @default(0)
+  ducks         Int      @default(0)
+  ballsBowled   Int      @default(0)
+  runsConceded  Int      @default(0)
+  wickets       Int      @default(0)
+  maidens       Int      @default(0)
+  bestWickets   Int      @default(0)
+  bestRuns      Int      @default(0)
+  catches       Int      @default(0)
+  runOuts       Int      @default(0)
+  stumpings     Int      @default(0)
+  wins          Int      @default(0)
+  updatedAt     DateTime @updatedAt
+
+  @@map("player_stats")
 }

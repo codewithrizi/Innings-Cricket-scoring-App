@@ -4,13 +4,15 @@ import PageHeader from "@/components/PageHeader";
 import RecentMatches from "@/components/RecentMatches";
 import LiveMatchCard from "@/components/LiveMatchCard";
 import AutoRefresh from "@/components/AutoRefresh";
-import { getLiveFeed } from "@/lib/feed";
+import { getLiveFeed, myTournamentIds } from "@/lib/feed";
+import { getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Matches" };
 
 export default async function MatchesPage() {
-  const feed = await getLiveFeed({ completedHours: 72, take: 60 });
+  const user = await getSessionUser();
+  const feed = await getLiveFeed({ completedHours: 72, take: 60, myTournamentIds: user ? await myTournamentIds(user.id) : [] });
   return (
     <div>
       <AutoRefresh every={15000} />
@@ -42,7 +44,7 @@ export default async function MatchesPage() {
           </section>
         ))}
         <section>
-          <h2 className="mb-2 text-[13px] font-bold text-steel-500">Scored on this phone</h2>
+          <h2 className="mb-2 text-[13px] font-bold text-steel-500">My scored matches</h2>
           <RecentMatches manage />
         </section>
       </div>

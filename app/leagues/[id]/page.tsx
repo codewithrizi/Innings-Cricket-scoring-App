@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { CalendarDays, MapPin, Play, Plus, Trophy } from "lucide-react";
 import DbNotice from "@/components/DbNotice";
 import AddTeamForm from "@/components/AddTeamForm";
+import EnrollByCode from "@/components/EnrollByCode";
 import CopyLink from "@/components/CopyLink";
 import ReviewPanel from "@/components/ReviewPanel";
 import RosterList from "@/components/RosterList";
@@ -371,6 +372,7 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                 </div>
               ))}
             </div>
+            <EnrollByCode tournamentId={id} />
             <AddTeamForm tournamentId={id} />
           </section>
 

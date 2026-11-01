@@ -5,14 +5,16 @@ import { createTournament, type ActionState } from "@/app/actions";
 
 const sel = "field appearance-none";
 
-export default function NewTournamentForm() {
+export default function NewTournamentForm({ clubId, clubName }: { clubId?: string | null; clubName?: string | null } = {}) {
   const [state, action, pending] = useActionState<ActionState, FormData>(createTournament, undefined);
   const [format, setFormat] = useState("SINGLE_ROUND_ROBIN");
   const [matchFormat, setMatchFormat] = useState("CUSTOM");
   const [box, setBox] = useState(false);
 
   return (
-    <form action={action} className="space-y-4 px-4 pb-8">
+    <form action={action} className="space-y-4 p-4 pb-8">
+      {clubId && <input type="hidden" name="clubId" value={clubId} />}
+      {clubName && <p className="rounded-xl bg-[#E8F1FF] px-4 py-3 text-[14px] font-semibold text-link">Hosted by {clubName}</p>}
       <section className="metal-card space-y-3 p-4">
         <span className="label">Basics</span>
         <input name="title" required minLength={3} placeholder="Tournament title" className="field" />

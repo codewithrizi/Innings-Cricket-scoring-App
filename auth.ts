@@ -44,6 +44,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   pages: { signIn: "/login" },
   providers,
+  events: {
+    // Google sign-ups get their public Player ID straight away.
+    async createUser({ user }) {
+      if (user.id && hasDatabase) {
+        const { ensurePlayerCode } = await import("@/lib/profile");
+        await ensurePlayerCode(user.id).catch(() => undefined);
+      }
+    },
+  },
   callbacks: {
     async jwt({ token, user }) {
       if (user?.id) token.uid = user.id;

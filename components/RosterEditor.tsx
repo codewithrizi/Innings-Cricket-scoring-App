@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { useState, useTransition } from "react";
+import { BadgeCheck, MessageCircle, Plus, Trash2 } from "lucide-react";
 import ImagePick from "@/components/ImagePick";
+import { lookupPlayer } from "@/app/player-actions";
 
 export type Speciality = "BATTER" | "BOWLER" | "ALL_ROUNDER" | "WICKET_KEEPER";
 export type BattingStyle = "RIGHT_HAND" | "LEFT_HAND";
@@ -11,6 +12,9 @@ export type BowlingStyle = "NONE" | "FAST" | "MEDIUM" | "LEG_SPIN" | "OFF_SPIN";
 export interface PlayerDraft {
   key: string;
   id?: string;
+  /** Linked Innings account (added by Player ID or joined via invite) */
+  userId?: string | null;
+  code?: string | null;
   name: string;
   photo: string | null;
   speciality: Speciality;
@@ -29,8 +33,35 @@ export function newPlayer(name = ""): PlayerDraft {
 }
 
 /** Player list with photo, role, batting hand and bowling style. "Add" keeps the keyboard flow fast. */
-export default function RosterEditor({ players, onChange }: { players: PlayerDraft[]; onChange: (p: PlayerDraft[]) => void }) {
+export default function RosterEditor({
+  players,
+  onChange,
+  allowPlayerId = false,
+  invites,
+  teamName,
+}: {
+  players: PlayerDraft[];
+  onChange: (p: PlayerDraft[]) => void;
+  /** Show "Add by Player ID" (needs a signed-in captain) */
+  allowPlayerId?: boolean;
+  /** Saved player id → invite token, for players not yet linked to an account */
+  invites?: Record<string, string>;
+  teamName?: string;
+}) {
   const [quick, setQuick] = useState("");
+  const [mode, setMode] = useState<"name" | "id">("name");
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [looking, startLookup] = useTransition();
+  const addById = () =>
+    startLookup(async () => {
+      setLookupError(null);
+      const res = await lookupPlayer(quick);
+      if (res.error || !res.player) return setLookupError(res.error ?? "Not found");
+      const pl = res.player;
+      if (players.some((p) => p.userId === pl.userId)) return setLookupError(`${pl.name} is already in the team.`);
+      onChange([...players, { key: Math.random().toString(36).slice(2), userId: pl.userId, code: pl.code, name: pl.name, photo: pl.photo, speciality: pl.speciality, battingStyle: pl.battingStyle, bowlingStyle: pl.bowlingStyle }]);
+      setQuick("");
+    });
   const update = (key: string, patch: Partial<PlayerDraft>) => onChange(players.map((p) => (p.key === key ? { ...p, ...patch } : p)));
   const add = () => {
     const name = quick.trim();
@@ -41,6 +72,27 @@ export default function RosterEditor({ players, onChange }: { players: PlayerDra
 
   return (
     <div className="space-y-3">
+      {allowPlayerId && (
+        <div className="grid grid-cols-2 rounded-xl bg-canvas p-1 text-[13px] font-semibold">
+          {(["name", "id"] as const).map((m) => (
+            <button key={m} type="button" onClick={() => { setMode(m); setLookupError(null); }} className={`rounded-lg py-2 ${mode === m ? "bg-white text-ink shadow-metal" : "text-steel-500"}`}>
+              {m === "name" ? "Add by name" : "Add by Player ID"}
+            </button>
+          ))}
+        </div>
+      )}
+      {mode === "id" ? (
+        <>
+          <div className="flex gap-2">
+            <input className="field !py-3 uppercase" placeholder="P-7K3Q9X" value={quick} onChange={(e) => setQuick(e.target.value)} aria-label="Player ID" />
+            <button type="button" disabled={looking} onClick={addById} className="flex shrink-0 items-center gap-1 rounded-xl bg-navy px-4 text-[14px] font-bold text-white active:scale-95">
+              <Plus size={16} /> {looking ? "…" : "Add"}
+            </button>
+          </div>
+          {lookupError && <p className="text-[13px] text-leather">{lookupError}</p>}
+          <p className="text-[12px] text-steel-500">Players find their ID on their profile (Account → Player ID).</p>
+        </>
+      ) : (
       <div className="flex gap-2">
         <input
           className="field !py-3"
@@ -59,6 +111,7 @@ export default function RosterEditor({ players, onChange }: { players: PlayerDra
           <Plus size={16} /> Add
         </button>
       </div>
+      )}
 
       {players.length === 0 && <p className="rounded-xl bg-canvas p-4 text-center text-[13px] text-steel-500">No players yet. Type a name and tap Add.</p>}
 
@@ -67,7 +120,23 @@ export default function RosterEditor({ players, onChange }: { players: PlayerDra
           <li key={p.key} className="rounded-2xl border border-black/10 bg-white p-3">
             <div className="flex items-center gap-3">
               <ImagePick value={p.photo} onChange={(v) => update(p.key, { photo: v })} label={`Photo for ${p.name || `player ${i + 1}`}`} size={48} />
-              <input className="field !py-2.5" value={p.name} placeholder={`Player ${i + 1}`} onChange={(e) => update(p.key, { name: e.target.value })} aria-label={`Player ${i + 1} name`} />
+              <div className="min-w-0 flex-1">
+                <input className="field !py-2.5" value={p.name} placeholder={`Player ${i + 1}`} onChange={(e) => update(p.key, { name: e.target.value })} aria-label={`Player ${i + 1} name`} />
+                {p.userId ? (
+                  <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-pitch-deep">
+                    <BadgeCheck size={13} /> Linked{p.code ? ` · ${p.code}` : ""} · stats saved
+                  </span>
+                ) : p.id && invites?.[p.id] ? (
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(`Join ${teamName ?? "my team"} on Innings so your stats are saved: ${typeof window !== "undefined" ? window.location.origin : ""}/join-player/${invites[p.id]}`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#128C7E]"
+                  >
+                    <MessageCircle size={13} /> Send invite link
+                  </a>
+                ) : null}
+              </div>
               <button type="button" onClick={() => onChange(players.filter((x) => x.key !== p.key))} aria-label={`Remove ${p.name}`} className="rounded-full p-2 text-steel-500 active:text-leather">
                 <Trash2 size={17} />
               </button>

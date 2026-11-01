@@ -21,3 +21,4 @@ android/capacitor-cordova-android-plugins/
 
 # Test-only preview signing key (not the Play Store key)
 !android/app/preview.keystore
+!assets/branding/preview.keystore

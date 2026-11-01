@@ -17,6 +17,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   let teams: { id: string; name: string; shortName: string; primaryColor: string; logoUrl: string | null; tournament: { title: string } }[] = [];
   let clubs: { id: string; name: string; city: string; logoUrl: string | null; primaryColor: string; _count: { members: number } }[] = [];
   let matches: { id: string; title: string; ballType: string; status: string; summary: unknown; updatedAt: Date }[] = [];
+  let squads: { id: string; code: string; name: string; shortName: string; logoUrl: string | null; primaryColor: string; _count: { players: number } }[] = [];
+  let players: { playerCode: string | null; name: string | null; photoUrl: string | null; image: string | null; city: string | null }[] = [];
 
   if (hasDatabase && term.length >= 2) {
     [tournaments, teams, clubs, matches] = await Promise.all([
@@ -25,8 +27,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       prisma.club.findMany({ where: { OR: [{ name: contains }, { city: contains }] }, take: 10, select: { id: true, name: true, city: true, logoUrl: true, primaryColor: true, _count: { select: { members: true } } } }),
       prisma.liveMatch.findMany({ where: { OR: [{ teamAName: contains }, { teamBName: contains }, { title: contains }] }, orderBy: { updatedAt: "desc" }, take: 6, select: { id: true, title: true, ballType: true, status: true, summary: true, updatedAt: true } }),
     ]);
+    const codeTerm = term.toUpperCase().replace(/\s/g, "");
+    [squads, players] = await Promise.all([
+      prisma.team.findMany({ where: { OR: [{ name: contains }, { code: { contains: codeTerm } }, { city: contains }] }, take: 10, select: { id: true, code: true, name: true, shortName: true, logoUrl: true, primaryColor: true, _count: { select: { players: true } } } }),
+      prisma.user.findMany({ where: { playerCode: { not: null }, OR: [{ name: contains }, { playerCode: { contains: codeTerm } }] }, take: 10, select: { playerCode: true, name: true, photoUrl: true, image: true, city: true } }),
+    ]);
   }
-  const empty = term.length >= 2 && !tournaments.length && !teams.length && !clubs.length && !matches.length;
+  const empty = term.length >= 2 && !tournaments.length && !teams.length && !clubs.length && !matches.length && !squads.length && !players.length;
 
   return (
     <div>
@@ -34,7 +41,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <h1 className="text-[21px] font-bold">Search</h1>
         <form className="mt-3 flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2.5">
           <Search size={18} className="text-white/60" />
-          <input name="q" defaultValue={term} autoFocus placeholder="Teams, tournaments, clubs, cities" className="w-full bg-transparent text-[15px] text-white outline-none placeholder:text-white/50" aria-label="Search" />
+          <input name="q" defaultValue={term} autoFocus placeholder="Teams, players, tournaments, clubs, IDs" className="w-full bg-transparent text-[15px] text-white outline-none placeholder:text-white/50" aria-label="Search" />
         </form>
       </header>
       {!hasDatabase && <div className="pt-4"><DbNotice /></div>}
@@ -56,9 +63,23 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </Section>
         )}
         {teams.length > 0 && (
-          <Section title="Teams">
+          <Section title="Tournament teams">
             {teams.map((t) => (
               <Row key={t.id} href={`/teams/${t.id}`} icon={t.logoUrl ? <img src={t.logoUrl} alt="" className="h-8 w-8 rounded-full object-cover" /> : <span className="flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ background: t.primaryColor }}>{t.shortName}</span>} title={t.name} sub={t.tournament.title} />
+            ))}
+          </Section>
+        )}
+        {squads.length > 0 && (
+          <Section title="Teams">
+            {squads.map((t) => (
+              <Row key={t.id} href={`/squads/${t.id}`} icon={t.logoUrl ? <img src={t.logoUrl} alt="" className="h-8 w-8 rounded-full object-cover" /> : <span className="flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ background: t.primaryColor }}>{t.shortName}</span>} title={t.name} sub={<>{t.code} · {t._count.players} players</>} />
+            ))}
+          </Section>
+        )}
+        {players.length > 0 && (
+          <Section title="Players">
+            {players.map((p) => (
+              <Row key={p.playerCode!} href={`/players/${p.playerCode}`} icon={p.photoUrl || p.image ? <img src={(p.photoUrl ?? p.image)!} alt="" className="h-8 w-8 rounded-full object-cover" /> : <Users size={18} className="text-link" />} title={p.name ?? "Player"} sub={<>{p.playerCode}{p.city ? ` · ${p.city}` : ""}</>} />
             ))}
           </Section>
         )}

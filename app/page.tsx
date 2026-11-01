@@ -5,13 +5,18 @@ import RecentMatches from "@/components/RecentMatches";
 import BallIcon, { BALLS } from "@/components/BallIcon";
 import LiveMatchCard from "@/components/LiveMatchCard";
 import AutoRefresh from "@/components/AutoRefresh";
-import { getLiveFeed } from "@/lib/feed";
+import { getLiveFeed, myTournamentIds } from "@/lib/feed";
+import { prisma, hasDatabase } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [feed, user] = await Promise.all([getLiveFeed(), getSessionUser()]);
+  const user = await getSessionUser();
+  const [feed, profile] = await Promise.all([
+    getLiveFeed({ myTournamentIds: user ? await myTournamentIds(user.id) : [] }),
+    user && hasDatabase ? prisma.user.findUnique({ where: { id: user.id }, select: { playingRole: true } }).catch(() => null) : null,
+  ]);
   const liveCount = feed.reduce((n, g) => n + g.matches.filter((m) => m.status !== "COMPLETED").length, 0);
 
   return (
@@ -30,6 +35,12 @@ export default async function HomePage() {
           <input name="q" placeholder="Search teams, tournaments, clubs" className="w-full bg-transparent text-[15px] text-white outline-none placeholder:text-white/50" aria-label="Search" />
         </form>
       </header>
+
+      {user && profile && !profile.playingRole && (
+        <Link href="/account/profile?welcome=1" className="mx-4 mt-4 flex items-center justify-between rounded-xl bg-[#FFF4DC] px-4 py-3 text-[14px] font-semibold text-amberx-soft">
+          Set up your player profile to save your stats <ChevronRight size={18} />
+        </Link>
+      )}
 
       <section className="px-4 pt-4">
         <div className="mb-2.5 flex items-center justify-between">
@@ -51,7 +62,10 @@ export default async function HomePage() {
             {feed.map((g) => (
               <div key={g.key}>
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-[13px] font-bold text-steel-500">{g.title}</span>
+                  <span className="flex items-center gap-2 text-[13px] font-bold text-steel-500">
+                    {g.title}
+                    {g.mine && <span className="rounded-full bg-pitch/10 px-2 py-0.5 text-[10px] font-bold text-pitch-deep">Your tournament</span>}
+                  </span>
                   {g.href && (
                     <Link href={g.href} className="flex items-center text-[12px] font-semibold text-link">
                       Table <ChevronRight size={14} />
@@ -90,7 +104,7 @@ export default async function HomePage() {
 
       <section className="px-4 pt-6">
         <div className="mb-2.5 flex items-center justify-between">
-          <h2 className="text-[18px] font-bold text-ink">On this phone</h2>
+          <h2 className="text-[18px] font-bold text-ink">My scored matches</h2>
           <Link href="/matches" className="text-[13px] font-semibold text-link">
             See all
           </Link>

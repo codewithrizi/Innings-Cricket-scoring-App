@@ -1,20 +1,19 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace "com.codewithrizi.innings"
-    compileSdk rootProject.ext.compileSdkVersion
+    namespace = "com.codewithrizi.innings"
+    compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.codewithrizi.innings"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // CI passes VERSION_CODE (run number) and VERSION_NAME (tag) — local builds fall back to 1 / 1.0.0
         versionCode((System.getenv("VERSION_CODE") ?: "1") as Integer)
         versionName(System.getenv("VERSION_NAME") ?: "1.0.0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
-            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
     signingConfigs {
@@ -25,14 +24,6 @@ android {
             storePassword "innings-preview"
             keyAlias "preview"
             keyPassword "innings-preview"
-            enableV1Signing true
-            enableV2Signing true
-            enableV3Signing true
-        }
-        debug {
-            enableV1Signing true
-            enableV2Signing true
-            enableV3Signing true
         }
         release {
             // Populated by .github/workflows/publish-release.yml from GitHub Secrets.
@@ -43,15 +34,11 @@ android {
                 keyAlias System.getenv("ANDROID_KEY_ALIAS")
                 keyPassword System.getenv("ANDROID_KEY_PASSWORD")
             }
-            enableV1Signing true
-            enableV2Signing true
-            enableV3Signing true
         }
     }
     buildTypes {
         release {
-            // Store-signed when the release keystore is provided; otherwise a preview build
-            // signed with the committed test key (installable, non-debuggable).
+            // Store-signed when the release keystore is provided; otherwise signed with the preview key.
             signingConfig System.getenv("ANDROID_KEYSTORE_PATH") != null ? signingConfigs.release : signingConfigs.preview
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

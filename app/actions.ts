@@ -7,6 +7,7 @@ import { z } from "zod";
 import { auth, hashPassword, signIn, signOut } from "@/auth";
 import { prisma, hasDatabase } from "@/lib/prisma";
 import { normalizePhone, secureToken, slugify } from "@/lib/tokens";
+import { ensurePlayerCode } from "@/lib/profile";
 import { assignGroups, computePointsTable, knockoutBracket, playoffSeeds, roundRobin } from "@/lib/points-table";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
@@ -38,9 +39,11 @@ export async function registerWithPhone(_: ActionState, form: FormData): Promise
   if (!phone) return { error: "Enter a valid phone number, e.g. 03001234567" };
   const exists = await prisma.user.findUnique({ where: { phone } });
   if (exists) return { error: "This phone number is already registered. Please sign in." };
-  await prisma.user.create({ data: { name: parsed.data.name, phone, passwordHash: await hashPassword(parsed.data.password) } });
+  const created = await prisma.user.create({ data: { name: parsed.data.name, phone, passwordHash: await hashPassword(parsed.data.password) } });
+  await ensurePlayerCode(created.id).catch(() => undefined);
+  const next = safeNext(parsed.data.next);
   try {
-    await signIn("phone", { phone, password: parsed.data.password, redirectTo: safeNext(parsed.data.next) });
+    await signIn("phone", { phone, password: parsed.data.password, redirectTo: next === "/" ? "/account/profile?welcome=1" : next });
   } catch (e) {
     if (e instanceof AuthError) return { error: "Account created — please sign in." };
     throw e;
@@ -129,6 +132,7 @@ export async function createTournament(_: ActionState, form: FormData): Promise<
         retireAtRuns: null,
       },
       organizerId: user.id,
+      clubId: await ownedClubId(String(raw.clubId ?? ""), user.id),
       groups: groupNames.length ? { create: groupNames.map((name, order) => ({ name, order })) } : undefined,
     },
   });
@@ -323,4 +327,10 @@ export async function fillPlayoffs(tournamentId: string): Promise<void> {
     await prisma.match.updateMany({ where: { tournamentId, bracketSlot: sl.slot }, data: { homeTeamId: sl.homeTeamId, awayTeamId: sl.awayTeamId } });
   }
   revalidatePath(`/leagues/${tournamentId}`);
+}
+
+async function ownedClubId(clubId: string, userId: string): Promise<string | null> {
+  if (!clubId) return null;
+  const c = await prisma.club.findUnique({ where: { id: clubId }, select: { ownerId: true } });
+  return c?.ownerId === userId ? clubId : null;
 }

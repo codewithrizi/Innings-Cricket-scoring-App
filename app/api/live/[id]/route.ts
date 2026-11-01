@@ -5,6 +5,7 @@ import { replay, type MatchSetup, type ScoringEvent } from "@/lib/scoring-engine
 import { summarize } from "@/lib/live-summary";
 import { getSessionUser } from "@/lib/session";
 import { applyResult, getPriors, teamKey } from "@/lib/team-ratings";
+import { applyPlayerStats } from "@/lib/player-stats";
 
 export const dynamic = "force-dynamic";
 
@@ -97,6 +98,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if (fixtureId) await syncFixture(fixtureId, state, body.setup);
   if (data.status === "COMPLETED" && !existing?.ratedAt) {
     await applyResult(state);
+    await applyPlayerStats(state);
     await prisma.liveMatch.update({ where: { id }, data: { ratedAt: new Date() } });
   }
   return NextResponse.json({ ok: true, status: data.status });

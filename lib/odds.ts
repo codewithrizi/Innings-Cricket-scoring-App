@@ -75,7 +75,19 @@ export function sessionLines(state: MatchState): SessionLine[] {
 }
 
 const ODDS_KEY = "innings:show-odds";
+
+/** Odds are web-only: the Play Store app never shows them. */
+export function oddsAllowed(): boolean {
+  try {
+    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+    return !cap?.isNativePlatform?.();
+  } catch {
+    return true;
+  }
+}
+
 export function readShowOdds(): boolean {
+  if (!oddsAllowed()) return false;
   try {
     return localStorage.getItem(ODDS_KEY) === "1";
   } catch {

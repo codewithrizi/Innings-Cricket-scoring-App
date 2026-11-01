@@ -144,6 +144,8 @@ export function bowlerQuota(rules: MatchRules): number {
 export interface PlayerRef {
   id: string;
   name: string;
+  /** Linked Innings account — career stats are recorded for this user */
+  userId?: string;
   isCaptain?: boolean;
   isWicketKeeper?: boolean;
 }

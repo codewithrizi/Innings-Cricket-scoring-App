@@ -13,7 +13,7 @@ import { useMatchChannel, type MatchSnapshot } from "@/hooks/useMatchChannel";
 import { useTeamRecords } from "@/hooks/useTeamRecords";
 import { commentaryFor, type CommentaryLang } from "@/lib/commentary";
 import { loadMatch, type StoredMatch } from "@/lib/local-matches";
-import { readShowOdds, writeShowOdds } from "@/lib/odds";
+import { oddsAllowed, readShowOdds, writeShowOdds } from "@/lib/odds";
 import { economy, formatOvers, replay, strikeRate, type BallRecord, type MatchState } from "@/lib/scoring-engine";
 
 type Tab = "live" | "scorecard" | "commentary" | "graphs";
@@ -224,6 +224,7 @@ export default function LiveMatchPage() {
       )}
 
       <BottomSheet open={settingsOpen} title="Settings" onClose={() => setSettingsOpen(false)}>
+        {oddsAllowed() ? (
         <label className="flex items-center justify-between rounded-xl border border-black/10 bg-white px-5 py-3.5">
           <span>
             <span className="block text-[15px] font-semibold text-ink">Show odds</span>
@@ -239,6 +240,9 @@ export default function LiveMatchPage() {
             }}
           />
         </label>
+        ) : (
+          <p className="text-[14px] text-steel-500">No settings available.</p>
+        )}
       </BottomSheet>
     </div>
   );

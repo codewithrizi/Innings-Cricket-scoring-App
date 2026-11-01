@@ -11,7 +11,7 @@ export interface FixtureTeam {
   id: string;
   name: string;
   shortName: string;
-  players: { id: string; name: string; isWicketKeeper: boolean }[];
+  players: { id: string; name: string; isWicketKeeper: boolean; userId?: string }[];
 }
 
 interface Lineup {
@@ -52,7 +52,7 @@ export default function FixtureStart({ fixtureId, tournamentId, title, ball, rul
           id: t.id,
           name: t.name,
           shortName: t.shortName,
-          players: t.players.filter((p) => l.playing.has(p.id)).map((p) => ({ id: p.id, name: p.name, isCaptain: p.id === l.captain, isWicketKeeper: p.id === l.keeper })),
+          players: t.players.filter((p) => l.playing.has(p.id)).map((p) => ({ id: p.id, name: p.name, userId: p.userId, isCaptain: p.id === l.captain, isWicketKeeper: p.id === l.keeper })),
         };
       };
       const setup: MatchSetup = { matchId: newId("m"), title, ballType: ball, rules, teamA: mk(home), teamB: mk(away), toss: { winnerTeamId: tossWinner, decision } };
