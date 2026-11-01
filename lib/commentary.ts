@@ -10,6 +10,7 @@ function pick<T>(arr: readonly T[], seed: number): T {
 
 const EN = {
   dot: ["{b} to {s}, no run. Tight line.", "{b} to {s}, defended back to the bowler.", "{b} to {s}, beaten! Dot ball.", "{b} to {s}, straight to the fielder."],
+  touch: ["{b} to {s}, just a touch off the bat — one run.", "{b} to {s}, gets bat on it. That's a run.", "{b} to {s}, nicked it — one."],
   one: ["{b} to {s}, worked away for a single.", "{b} to {s}, pushed into the gap, they take one.", "{b} to {s}, quick single, good running."],
   two: ["{b} to {s}, into the deep, they come back for two.", "{b} to {s}, placed well — two runs."],
   three: ["{b} to {s}, chased down just inside the rope — three taken."],
@@ -30,6 +31,9 @@ const EN = {
     RETIRED_OUT: ["{o} retires out."],
     RETIRED_HURT: ["{o} retires hurt."],
     OBSTRUCTING_FIELD: ["{o} is out — obstructing the field."],
+    BODY_HIT: ["{b} to {s}, OUT! Hits the body — that's out in the gully!", "{b} to {s}, struck on the body. Gone!"],
+    WALL_CATCH: ["{b} to {s}, off the wall and taken one-handed{f}! OUT!", "{b} to {s}, rebounds off the wall — one-hand catch{f}. Out!"],
+    SIX_OUT: ["{b} to {s}, huge hit… but it's a SIX — and that's OUT!", "{b} to {s}, cleared everything! Six means out in the gully."],
   },
   overEnd: " End of over {ov}: {team} {r}/{w}.",
   milestone50: " Fifty for {s}! Raises the bat.",
@@ -38,6 +42,7 @@ const EN = {
 
 const UR = {
   dot: ["{b} ki ball {s} ko, koi run nahi. Zabardast line!", "{b} se {s}, wapas bowler ki taraf. Dot ball.", "{b} ne {s} ko beat kar diya! Dot."],
+  touch: ["{b} se {s}, bat ko chhu gayi — aik run.", "{b} ki ball, {s} ka touch — run mil gaya.", "{b} se {s}, halka sa touch — aik."],
   one: ["{b} se {s}, aik run le liya.", "{b} ki ball, {s} ne gap mein dhakela — single."],
   two: ["{b} se {s}, gehrai mein — do run!", "{b} ki ball, {s} ne do run bhaag liye."],
   three: ["{b} se {s}, rope ke andar roka — teen run."],
@@ -58,6 +63,9 @@ const UR = {
     RETIRED_OUT: ["{o} retired out."],
     RETIRED_HURT: ["{o} zakhmi ho kar retire."],
     OBSTRUCTING_FIELD: ["{o} out — fielding mein rukawat."],
+    BODY_HIT: ["{b} se {s}, ball jism pe lagi — OUT!", "{b} ki ball {s} ke jism pe — gully rule, out!"],
+    WALL_CATCH: ["{b} se {s}, deewar se lag kar aik haath ka catch{f}! OUT!", "Deewar se wapas aayi… aik haath se pakar li{f}! {s} out!"],
+    SIX_OUT: ["{b} se {s}, CHAKKA… lekin gully mein chakka OUT hai!", "{s} ne bahar maar di — six out!"],
   },
   overEnd: " Over {ov} khatam: {team} {r}/{w}.",
   milestone50: " {s} ki FIFTY! Bat utha diya!",
@@ -102,7 +110,7 @@ export function commentaryFor(state: MatchState, inningsIndex: number, ball: Bal
   else if (ball.batRuns === 4) text = fill(pick(T.four, seed));
   else if (ball.batRuns === 3) text = fill(pick(T.three, seed));
   else if (ball.batRuns === 2) text = fill(pick(T.two, seed));
-  else if (ball.batRuns === 1) text = fill(pick(T.one, seed));
+  else if (ball.batRuns === 1) text = fill(pick(state.setup.rules.singleBatter ? T.touch : T.one, seed));
   else if (ball.batRuns === 0) text = fill(pick(T.dot, seed));
   else text = fill("{b} to {s}, " + ball.batRuns + " runs.");
 
@@ -129,6 +137,9 @@ export function commentaryFor(state: MatchState, inningsIndex: number, ball: Bal
 
 /** Short spoken callout for the Web Speech engine. */
 export function calloutFor(ball: BallRecord): string {
+  if (ball.isWicket && ball.dismissal?.type === "SIX_OUT") return "Six, and out";
+  if (ball.isWicket && ball.dismissal?.type === "BODY_HIT") return "Body hit, out";
+  if (ball.isWicket && ball.dismissal?.type === "WALL_CATCH") return "Wall catch, out";
   if (ball.isWicket) return "Out, wicket";
   if (ball.extra === "WIDE") return "Wide ball";
   if (ball.extra === "NO_BALL") return ball.batRuns === 4 ? "No ball, four" : ball.batRuns === 6 ? "No ball, six" : "No ball";

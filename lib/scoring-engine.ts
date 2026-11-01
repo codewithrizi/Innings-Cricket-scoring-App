@@ -26,7 +26,11 @@ export type DismissalType =
   | "RETIRED_OUT"
   | "RETIRED_HURT"
   | "OBSTRUCTING_FIELD"
-  | "NET_CATCH";
+  | "NET_CATCH"
+  // Puff Ball Gully mode
+  | "BODY_HIT"
+  | "WALL_CATCH"
+  | "SIX_OUT";
 
 export interface ExtrasConfig {
   /** Penalty runs awarded for a wide (excluding runs ran). Default 1. */
@@ -62,6 +66,15 @@ export interface MatchRules {
   powerplayOvers: number;
   /** Last batter may continue alone. */
   lastManStands: boolean;
+  /**
+   * Gully mode: one batter at a time, no non-striker. Strike never rotates and the
+   * innings ends only when every player is out. Optional for backwards compatibility.
+   */
+  singleBatter?: boolean;
+  /** Gully mode: hitting a six is OUT (no runs). */
+  sixIsOut?: boolean;
+  /** Display name of the game mode, e.g. "Puff Ball Gully". */
+  modeName?: string;
   extras: ExtrasConfig;
   local: LocalRules;
 }
@@ -95,6 +108,27 @@ export function presetRules(preset: MatchPreset, customOvers = 8, overrides: Par
     powerplayOvers: preset === "T20" ? 6 : preset === "ODI" ? 10 : preset === "T10" ? 2 : 0,
     lastManStands: false,
     extras: { ...DEFAULT_EXTRAS },
+    local: { ...DEFAULT_LOCAL_RULES },
+    ...overrides,
+  };
+}
+
+/**
+ * Puff Ball Gully cricket: single batter, any contact with the bat = 1 run, 4 allowed,
+ * 6 = OUT, one-hand wall catch / body hit / stumped are out, wides score.
+ */
+export function gullyPuffRules(overs: number, playersPerSide: number, overrides: Partial<MatchRules> = {}): MatchRules {
+  return {
+    oversPerInnings: overs,
+    ballsPerOver: 6,
+    maxOversPerBowler: null,
+    playersPerSide,
+    powerplayOvers: 0,
+    lastManStands: false,
+    singleBatter: true,
+    sixIsOut: true,
+    modeName: "Puff Ball Gully",
+    extras: { ...DEFAULT_EXTRAS, noBallRuns: 1, freeHitOnNoBall: false, byesAllowed: false, legByesAllowed: false },
     local: { ...DEFAULT_LOCAL_RULES },
     ...overrides,
   };
@@ -135,7 +169,8 @@ export interface MatchSetup {
 export interface StartInningsEvent {
   kind: "START_INNINGS";
   strikerId: string;
-  nonStrikerId: string;
+  /** Omitted / null in single-batter (gully) mode. */
+  nonStrikerId?: string | null;
   bowlerId: string;
 }
 
@@ -414,7 +449,8 @@ export function validateSetup(setup: MatchSetup): void {
 export function maxWickets(state: MatchState, inn: InningsState): number {
   const team = teamById(state.setup, inn.battingTeamId);
   const available = Math.min(state.setup.rules.playersPerSide, team.players.length);
-  return state.setup.rules.lastManStands ? available : available - 1;
+  // Single-batter (gully) mode: every player bats until out.
+  return state.setup.rules.lastManStands || state.setup.rules.singleBatter ? available : available - 1;
 }
 
 export function currentInnings(state: MatchState): InningsState {
@@ -555,7 +591,8 @@ function ensureBowler(state: MatchState, inn: InningsState, id: string): BowlerF
   return inn.bowlers[id];
 }
 
-const BOWLER_CREDITED: ReadonlySet<DismissalType> = new Set(["BOWLED", "CAUGHT", "LBW", "STUMPED", "HIT_WICKET", "NET_CATCH"]);
+const BOWLER_CREDITED: ReadonlySet<DismissalType> = new Set(["BOWLED", "CAUGHT", "LBW", "STUMPED", "HIT_WICKET", "NET_CATCH", "BODY_HIT", "WALL_CATCH", "SIX_OUT"]);
+const GULLY_ONLY: ReadonlySet<DismissalType> = new Set(["BODY_HIT", "WALL_CATCH", "SIX_OUT"]);
 const FREE_HIT_ALLOWED: ReadonlySet<DismissalType> = new Set(["RUN_OUT", "OBSTRUCTING_FIELD", "RETIRED_OUT", "RETIRED_HURT"]);
 
 function dismissalText(w: NonNullable<DeliveryEvent["wicket"]>, bowlerName: string, fielderName: string | null): string {
@@ -580,6 +617,12 @@ function dismissalText(w: NonNullable<DeliveryEvent["wicket"]>, bowlerName: stri
       return "retired hurt";
     case "OBSTRUCTING_FIELD":
       return "obstructing the field";
+    case "BODY_HIT":
+      return `body hit b ${bowlerName}`;
+    case "WALL_CATCH":
+      return fielderName ? `wall catch ${fielderName} b ${bowlerName}` : `wall catch b ${bowlerName}`;
+    case "SIX_OUT":
+      return `hit six (out) b ${bowlerName}`;
   }
 }
 
@@ -662,7 +705,8 @@ function derivePhase(state: MatchState): void {
   if (state.phase === "COMPLETED") return;
   const inn = currentInnings(state);
   if (inn.isComplete) return;
-  if (!inn.strikerId || !inn.nonStrikerId) {
+  const single = !!state.setup.rules.singleBatter;
+  if (!inn.strikerId || (!single && !inn.nonStrikerId)) {
     state.phase = inn.balls.length === 0 && Object.keys(inn.batters).length === 0 ? (state.currentInningsIndex > 0 ? "INNINGS_BREAK" : "AWAITING_OPENERS") : "AWAITING_BATTER";
   } else if (!inn.bowlerId) {
     state.phase = "AWAITING_BOWLER";
@@ -674,7 +718,8 @@ function derivePhase(state: MatchState): void {
 function applyDelivery(state: MatchState, inn: InningsState, ev: DeliveryEvent): void {
   const { rules } = state.setup;
   const ex = rules.extras;
-  if (state.phase !== "IN_PLAY" || !inn.strikerId || !inn.nonStrikerId || !inn.bowlerId) {
+  const single = !!rules.singleBatter;
+  if (state.phase !== "IN_PLAY" || !inn.strikerId || (!single && !inn.nonStrikerId) || !inn.bowlerId) {
     throw new ScoringError(state.phase === "AWAITING_BOWLER" ? "Select the bowler for the new over" : "Batters and bowler must be set before a delivery");
   }
   if (!Number.isInteger(ev.batRuns) || ev.batRuns < 0 || ev.batRuns > 7) throw new ScoringError("Bat runs must be 0–7");
@@ -695,6 +740,9 @@ function applyDelivery(state: MatchState, inn: InningsState, ev: DeliveryEvent):
       throw new ScoringError("On a wide only stumped, hit wicket or run-out is possible");
     }
     if (w.type === "NET_CATCH" && !rules.local.netCatchOut) throw new ScoringError("Net catch is not enabled for this match");
+    if (GULLY_ONLY.has(w.type) && !single) throw new ScoringError("This dismissal is only available in Puff Ball Gully mode");
+    if (w.type === "SIX_OUT" && !rules.sixIsOut) throw new ScoringError("Six-is-out is not enabled for this match");
+    if (w.type === "SIX_OUT" && (ev.extra !== "NONE" || ev.batRuns !== 0)) throw new ScoringError("A six-out scores no runs");
     if (w.type !== "RUN_OUT" && w.type !== "RETIRED_HURT" && w.type !== "RETIRED_OUT" && w.type !== "OBSTRUCTING_FIELD" && w.playerOutId !== inn.strikerId) {
       throw new ScoringError("Only the striker can be dismissed this way");
     }
@@ -781,7 +829,7 @@ function applyDelivery(state: MatchState, inn: InningsState, ev: DeliveryEvent):
     overNumber,
     ballInOver,
     strikerId: inn.strikerId,
-    nonStrikerId: inn.nonStrikerId,
+    nonStrikerId: inn.nonStrikerId ?? "",
     bowlerId: inn.bowlerId,
     batRuns,
     extra: ev.extra,
@@ -792,12 +840,12 @@ function applyDelivery(state: MatchState, inn: InningsState, ev: DeliveryEvent):
     isFreeHit,
     isWicket: !!w,
     dismissal: w ?? null,
-    label: ballLabel(ev.extra, batRuns, extraRuns, !!w, isBoundary),
+    label: w?.type === "SIX_OUT" ? "6W" : ballLabel(ev.extra, batRuns, extraRuns, !!w, isBoundary),
     endsOver: false,
   };
 
   // Strike rotation for runs completed.
-  if (ranRuns % 2 === 1) swap(inn);
+  if (!single && ranRuns % 2 === 1) swap(inn);
 
   // Wicket handling.
   if (w) {
@@ -830,10 +878,10 @@ function applyDelivery(state: MatchState, inn: InningsState, ev: DeliveryEvent):
       if (outWasStrikerEnd) inn.strikerId = w.nextBatterId;
       else inn.nonStrikerId = w.nextBatterId;
       // MCC 2022 Law 18.11: after a catch the new batter is on strike.
-      if (w.type === "CAUGHT" || w.type === "NET_CATCH") {
+      if (!single && (w.type === "CAUGHT" || w.type === "NET_CATCH")) {
         if (inn.nonStrikerId === w.nextBatterId) swap(inn);
       }
-    } else if (rules.lastManStands && inn.wickets < maxWickets(state, inn)) {
+    } else if (!single && rules.lastManStands && inn.wickets < maxWickets(state, inn)) {
       // Last man stands — survivor bats alone; keep them on strike always.
       if (!inn.strikerId) {
         inn.strikerId = inn.nonStrikerId;
@@ -862,7 +910,7 @@ function applyDelivery(state: MatchState, inn: InningsState, ev: DeliveryEvent):
     inn.currentOverBowlerRuns = 0;
     inn.previousOverBowlerId = inn.bowlerId;
     inn.bowlerId = null;
-    if (!(rules.lastManStands && (!inn.nonStrikerId || inn.nonStrikerId === inn.strikerId))) swap(inn);
+    if (!single && !(rules.lastManStands && (!inn.nonStrikerId || inn.nonStrikerId === inn.strikerId))) swap(inn);
   }
 
   inn.balls.push(record);
@@ -883,12 +931,16 @@ export function applyEvent(prev: MatchState, ev: ScoringEvent): MatchState {
   switch (ev.kind) {
     case "START_INNINGS": {
       if (inn.balls.length > 0 || Object.keys(inn.batters).length > 0) throw new ScoringError("Innings already started");
-      if (ev.strikerId === ev.nonStrikerId) throw new ScoringError("Openers must be two different players");
+      const singleBat = !!state.setup.rules.singleBatter;
+      if (!singleBat) {
+        if (!ev.nonStrikerId) throw new ScoringError("Select the non-striker");
+        if (ev.strikerId === ev.nonStrikerId) throw new ScoringError("Openers must be two different players");
+      }
       ensureBatter(state, inn, ev.strikerId);
-      ensureBatter(state, inn, ev.nonStrikerId);
+      if (!singleBat && ev.nonStrikerId) ensureBatter(state, inn, ev.nonStrikerId);
       ensureBowler(state, inn, ev.bowlerId);
       inn.strikerId = ev.strikerId;
-      inn.nonStrikerId = ev.nonStrikerId;
+      inn.nonStrikerId = singleBat ? null : ev.nonStrikerId ?? null;
       inn.bowlerId = ev.bowlerId;
       break;
     }
@@ -904,12 +956,14 @@ export function applyEvent(prev: MatchState, ev: ScoringEvent): MatchState {
       break;
     }
     case "SWAP_STRIKE": {
+      if (state.setup.rules.singleBatter) throw new ScoringError("Only one batter at a time in this mode");
       if (!inn.strikerId || !inn.nonStrikerId) throw new ScoringError("Two batters needed to swap strike");
       swap(inn);
       break;
     }
     case "REPLACE_BATTER": {
       const at = inn.strikerId === ev.outgoingId ? "S" : inn.nonStrikerId === ev.outgoingId ? "N" : null;
+      if (!at && state.setup.rules.singleBatter && inn.strikerId !== null) throw new ScoringError("A batter is already at the crease");
       if (!at && (inn.strikerId === null || inn.nonStrikerId === null)) {
         // Filling an empty crease slot (e.g. after wicket with no next batter chosen).
         if (!availableBatters(state).some((p) => p.id === ev.incomingId)) throw new ScoringError("Batter not available");
@@ -997,6 +1051,13 @@ export const Keypad = {
   noBall: (batRuns = 0): DeliveryEvent => ({ kind: "DELIVERY", batRuns, extra: "NO_BALL" }),
   bye: (n: number): DeliveryEvent => ({ kind: "DELIVERY", batRuns: 0, extra: "BYE", extraRuns: n }),
   legBye: (n: number): DeliveryEvent => ({ kind: "DELIVERY", batRuns: 0, extra: "LEG_BYE", extraRuns: n }),
+  /** Gully mode: hitting a six is out. */
+  sixOut: (strikerId: string, nextBatterId: string | null): DeliveryEvent => ({
+    kind: "DELIVERY",
+    batRuns: 0,
+    extra: "NONE",
+    wicket: { type: "SIX_OUT", playerOutId: strikerId, nextBatterId },
+  }),
   wicket: (type: DismissalType, playerOutId: string, nextBatterId: string | null, fielderId?: string, runsCompleted = 0): DeliveryEvent => ({
     kind: "DELIVERY",
     batRuns: runsCompleted,

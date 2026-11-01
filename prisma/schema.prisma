@@ -127,6 +127,10 @@ enum DismissalType {
   RETIRED_HURT
   OBSTRUCTING_FIELD
   NET_CATCH
+  // Puff Ball Gully mode
+  BODY_HIT
+  WALL_CATCH
+  SIX_OUT
 }
 
 // ── Auth.js (NextAuth v5) models ─────────────────────────────────────────────

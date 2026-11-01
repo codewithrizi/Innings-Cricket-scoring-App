@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx tests/scoring-engine.test.ts && tsx tests/points-table.test.ts",
+    "test": "tsx tests/scoring-engine.test.ts && tsx tests/points-table.test.ts && tsx tests/gully-mode.test.ts",
     "db:push": "prisma db push",
     "cap:sync": "cap sync android",
     "postinstall": "prisma generate"

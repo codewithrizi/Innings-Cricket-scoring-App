@@ -69,6 +69,16 @@ const DISMISSALS: { value: DismissalType; label: string }[] = [
   { value: "NET_CATCH", label: "Net Catch" },
 ];
 
+const GULLY_DISMISSALS: { value: DismissalType; label: string }[] = [
+  { value: "BOWLED", label: "Bowled" },
+  { value: "CAUGHT", label: "Caught" },
+  { value: "WALL_CATCH", label: "Wall catch (1 hand)" },
+  { value: "STUMPED", label: "Stumped" },
+  { value: "BODY_HIT", label: "Body hit" },
+  { value: "RUN_OUT", label: "Run Out" },
+  { value: "RETIRED_HURT", label: "Retired Hurt" },
+];
+
 const LANG_KEY = "innings:commentary-lang";
 
 // ── Page ─────────────────────────────────────────────────────────────────────
@@ -88,6 +98,7 @@ export default function ScoreMatchPage() {
   const [wicketOpen, setWicketOpen] = useState(false);
   const [nbOpen, setNbOpen] = useState(false);
   const [wdOpen, setWdOpen] = useState(false);
+  const [sixOutOpen, setSixOutOpen] = useState(false);
   const [byeOpen, setByeOpen] = useState<null | "BYE" | "LEG_BYE">(null);
   const [breakAck, setBreakAck] = useState(false);
 
@@ -225,6 +236,7 @@ export default function ScoreMatchPage() {
   const commentaryBall = lastBall ?? (prevInnings ? prevInnings.balls[prevInnings.balls.length - 1] : undefined);
   const latestCommentary = commentaryBall ? commentaryFor(state, commentaryInningsIdx, commentaryBall, lang) : "Ready to score. First ball coming up.";
   const canScore = state.phase === "IN_PLAY";
+  const gully = !!state.setup.rules.singleBatter;
 
   return (
     <div className="flex min-h-[100dvh] flex-col px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-2">
@@ -277,6 +289,7 @@ export default function ScoreMatchPage() {
             <div className="flex items-center gap-2">
               <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-bold tracking-wider text-steel-100">{sb.battingTeam.shortName}</span>
               <span className="label">Innings {inn.number}</span>
+              {gully && <span className="rounded-md bg-amberx/15 px-1.5 py-0.5 text-[10px] font-bold text-amberx">GULLY</span>}
               {sb.powerplay && <span className="rounded-md bg-amberx/15 px-1.5 py-0.5 text-[10px] font-bold text-amberx">PP</span>}
               {sb.freeHit && <span className="animate-pulse rounded-md bg-leather px-1.5 py-0.5 text-[10px] font-bold text-white">FREE HIT</span>}
             </div>
@@ -324,7 +337,7 @@ export default function ScoreMatchPage() {
             <span className="text-right">6s</span>
             <span className="text-right">SR</span>
           </div>
-          {[sb.striker, sb.nonStriker].map((b, i) =>
+          {(gully ? [sb.striker] : [sb.striker, sb.nonStriker]).map((b, i) =>
             b ? (
               <div key={b.id} className={`grid grid-cols-[1fr_repeat(5,34px)] items-center text-[14px] tabular ${i === 0 ? "text-white" : "text-steel-300"}`}>
                 <span className="flex min-w-0 items-center gap-1.5 truncate font-medium">
@@ -401,6 +414,39 @@ export default function ScoreMatchPage() {
 
       {/* ── Keypad ────────────────────────────────────────────── */}
       <section className="mt-auto" aria-label="Scoring keypad">
+        {gully ? (
+          <div className="grid grid-cols-4 gap-2">
+            <KeyBtn disabled={!canScore} onClick={() => commit(Keypad.runs(0))}>
+              0
+            </KeyBtn>
+            <KeyBtn disabled={!canScore} onClick={() => commit(Keypad.runs(1))} title="Ball touched the bat">
+              <span className="flex flex-col items-center leading-none">
+                1<span className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-steel-500">Touch</span>
+              </span>
+            </KeyBtn>
+            <KeyBtn disabled={!canScore} onClick={() => commit(Keypad.runs(2))}>
+              2
+            </KeyBtn>
+            <KeyBtn tone="four" disabled={!canScore} onClick={() => commit(Keypad.runs(4))}>
+              4
+            </KeyBtn>
+            <KeyBtn tone="extra" disabled={!canScore} onClick={() => commit(Keypad.wide())} onLongPress={() => setWdOpen(true)} title="Long-press to add runs taken on a wide">
+              WD
+            </KeyBtn>
+            <KeyBtn tone="wicket" disabled={!canScore} onClick={() => setSixOutOpen(true)} title="Six is out">
+              <span className="flex flex-col items-center leading-none">
+                6<span className="mt-1 text-[10px] font-bold uppercase tracking-wider text-white/80">Out</span>
+              </span>
+            </KeyBtn>
+            <KeyBtn tone="wicket" className="col-span-2" disabled={!canScore} onClick={() => setWicketOpen(true)}>
+              Wicket
+            </KeyBtn>
+            <KeyBtn tone="undo" className="col-span-4" disabled={stored.events.length === 0} onClick={undo}>
+              <Undo2 size={20} /> Undo ball
+            </KeyBtn>
+          </div>
+        ) : (
+        <>
         <div className="mb-2 grid grid-cols-3 gap-2">
           <button disabled={!canScore} onClick={() => commit({ kind: "SWAP_STRIKE" })} className="btn-ghost !py-2.5 text-[13px] disabled:opacity-40">
             <ArrowLeftRight size={15} /> Swap
@@ -437,6 +483,8 @@ export default function ScoreMatchPage() {
             <Undo2 size={20} /> Undo ball
           </KeyBtn>
         </div>
+        </>
+        )}
       </section>
 
       {/* ── Flow sheets ───────────────────────────────────────── */}
@@ -450,6 +498,15 @@ export default function ScoreMatchPage() {
         onClose={() => setWicketOpen(false)}
         onConfirm={(e) => {
           setWicketOpen(false);
+          commit(e);
+        }}
+      />
+      <SixOutSheet
+        state={state}
+        open={sixOutOpen}
+        onClose={() => setSixOutOpen(false)}
+        onConfirm={(e) => {
+          setSixOutOpen(false);
           commit(e);
         }}
       />
@@ -586,6 +643,7 @@ function OpenersSheet({ state, open, onConfirm }: { state: MatchState; open: boo
   const [striker, setStriker] = useState<string | null>(null);
   const [non, setNon] = useState<string | null>(null);
   const [bowler, setBowler] = useState<string | null>(null);
+  const single = !!state.setup.rules.singleBatter;
 
   useEffect(() => {
     setStriker(null);
@@ -594,17 +652,21 @@ function OpenersSheet({ state, open, onConfirm }: { state: MatchState; open: boo
   }, [inn.number]);
 
   return (
-    <BottomSheet open={open} dismissible={false} title={`Innings ${inn.number}: ${bat.name}`} subtitle={inn.target ? `Target ${inn.target}` : "Choose openers and opening bowler"}>
-      <p className="label mb-2">Striker</p>
+    <BottomSheet open={open} dismissible={false} title={`Innings ${inn.number}: ${bat.name}`} subtitle={inn.target ? `Target ${inn.target}` : single ? "Choose the first batter and bowler" : "Choose openers and opening bowler"}>
+      <p className="label mb-2">{single ? "First batter" : "Striker"}</p>
       <ChoiceGrid options={bat.players.map((p) => ({ value: p.id, label: p.name, disabled: p.id === non }))} value={striker} onChange={setStriker} />
-      <p className="label mb-2 mt-4">Non-striker</p>
-      <ChoiceGrid options={bat.players.map((p) => ({ value: p.id, label: p.name, disabled: p.id === striker }))} value={non} onChange={setNon} />
+      {!single && (
+        <>
+          <p className="label mb-2 mt-4">Non-striker</p>
+          <ChoiceGrid options={bat.players.map((p) => ({ value: p.id, label: p.name, disabled: p.id === striker }))} value={non} onChange={setNon} />
+        </>
+      )}
       <p className="label mb-2 mt-4">Opening bowler ({bowl.name})</p>
       <ChoiceGrid options={bowl.players.map((p) => ({ value: p.id, label: p.name }))} value={bowler} onChange={setBowler} />
       <button
         className="btn-primary mt-5 w-full"
-        disabled={!striker || !non || !bowler}
-        onClick={() => striker && non && bowler && onConfirm({ kind: "START_INNINGS", strikerId: striker, nonStrikerId: non, bowlerId: bowler })}
+        disabled={!striker || (!single && !non) || !bowler}
+        onClick={() => striker && (single || non) && bowler && onConfirm({ kind: "START_INNINGS", strikerId: striker, nonStrikerId: single ? null : non, bowlerId: bowler })}
       >
         Start innings
       </button>
@@ -676,9 +738,10 @@ function WicketSheet({ state, open, onClose, onConfirm }: { state: MatchState; o
 
   const avail = availableBatters(state);
   const wicketsAfter = inn.wickets + (type === "RETIRED_HURT" ? 0 : 1);
-  const maxW = Math.min(state.setup.rules.playersPerSide, (state.setup.teamA.id === inn.battingTeamId ? state.setup.teamA : state.setup.teamB).players.length) - (state.setup.rules.lastManStands ? 0 : 1);
+  const maxW = Math.min(state.setup.rules.playersPerSide, (state.setup.teamA.id === inn.battingTeamId ? state.setup.teamA : state.setup.teamB).players.length) - (state.setup.rules.lastManStands || state.setup.rules.singleBatter ? 0 : 1);
   const inningsEnds = wicketsAfter >= maxW || avail.length === 0;
-  const needsFielder = type === "CAUGHT" || type === "RUN_OUT" || type === "STUMPED";
+  const single = !!state.setup.rules.singleBatter;
+  const needsFielder = type === "CAUGHT" || type === "RUN_OUT" || type === "STUMPED" || type === "WALL_CATCH";
   const disabledTypes: DismissalType[] = [];
   if (!state.setup.rules.local.netCatchOut) disabledTypes.push("NET_CATCH");
   if (inn.freeHitPending) disabledTypes.push("BOWLED", "CAUGHT", "LBW", "STUMPED", "HIT_WICKET", "NET_CATCH");
@@ -692,7 +755,7 @@ function WicketSheet({ state, open, onClose, onConfirm }: { state: MatchState; o
     <BottomSheet open={open} title="Wicket" subtitle={inn.freeHitPending ? "Free hit — only run out is possible" : "How was the batter dismissed?"} onClose={onClose}>
       <ChoiceGrid
         cols={2}
-        options={DISMISSALS.filter((d) => d.value !== "NET_CATCH" || state.setup.rules.local.netCatchOut).map((d) => ({ ...d, disabled: disabledTypes.includes(d.value) }))}
+        options={(single ? GULLY_DISMISSALS : DISMISSALS).filter((d) => d.value !== "NET_CATCH" || state.setup.rules.local.netCatchOut).map((d) => ({ ...d, disabled: disabledTypes.includes(d.value) }))}
         value={type}
         onChange={(v) => {
           setType(v);
@@ -820,6 +883,36 @@ function ResultSheet({ state, open, matchId, onUndo }: { state: MatchState; open
       </div>
       <button onClick={onUndo} className="btn-ghost mt-2 w-full text-[13px]">
         <Undo2 size={15} /> Undo last ball
+      </button>
+    </BottomSheet>
+  );
+}
+
+function SixOutSheet({ state, open, onClose, onConfirm }: { state: MatchState; open: boolean; onClose: () => void; onConfirm: (e: ScoringEvent) => void }) {
+  const inn = currentInnings(state);
+  const [next, setNext] = useState<string | null>(null);
+  useEffect(() => {
+    if (open) setNext(null);
+  }, [open]);
+  const avail = availableBatters(state);
+  const striker = inn.strikerId ? inn.batters[inn.strikerId] : null;
+  const endsInnings = avail.length === 0;
+  return (
+    <BottomSheet open={open} title="Six — OUT" subtitle={striker ? `${striker.name} hit it out of the gully` : undefined} onClose={onClose}>
+      {endsInnings ? (
+        <p className="rounded-xl bg-white/5 px-3 py-2 text-[13px] text-steel-300">That was the last batter — this ends the innings.</p>
+      ) : (
+        <>
+          <p className="label mb-2">Next batter</p>
+          <ChoiceGrid options={avail.map((p) => ({ value: p.id, label: p.name }))} value={next} onChange={setNext} />
+        </>
+      )}
+      <button
+        className="mt-5 w-full rounded-2xl bg-gradient-to-b from-leather-soft to-leather px-5 py-3.5 text-[15px] font-semibold text-white disabled:opacity-40"
+        disabled={!inn.strikerId || (!endsInnings && !next)}
+        onClick={() => inn.strikerId && onConfirm(Keypad.sixOut(inn.strikerId, endsInnings ? null : next))}
+      >
+        Confirm six-out
       </button>
     </BottomSheet>
   );

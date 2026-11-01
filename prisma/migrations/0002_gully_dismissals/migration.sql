@@ -1,0 +1,4 @@
+-- Puff Ball Gully mode dismissals
+ALTER TYPE "DismissalType" ADD VALUE IF NOT EXISTS 'BODY_HIT';
+ALTER TYPE "DismissalType" ADD VALUE IF NOT EXISTS 'WALL_CATCH';
+ALTER TYPE "DismissalType" ADD VALUE IF NOT EXISTS 'SIX_OUT';
