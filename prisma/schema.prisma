@@ -620,6 +620,8 @@ model LiveMatch {
   ratedAt       DateTime?
   /// sha256 of the scorer's secret key — only that device can update the match
   scorerKeyHash String
+  /// Hashes of keys from phones that scored earlier — they may take scoring back
+  scorerHistory String[]  @default([])
   scorerId      String?
   tournament    Tournament? @relation(fields: [tournamentId], references: [id], onDelete: SetNull)
   scorer        User?       @relation("LiveScorer", fields: [scorerId], references: [id], onDelete: SetNull)

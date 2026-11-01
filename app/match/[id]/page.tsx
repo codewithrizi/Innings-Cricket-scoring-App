@@ -188,6 +188,14 @@ export default function LiveMatchPage() {
         <BallFx ball={fx.ball} nonce={fx.nonce} />
       </div>
       {state.result && <div className="bg-white px-4 py-3 text-center text-[16px] font-bold text-pitch">{state.result.summary}</div>}
+      {state.phase === "INNINGS_BREAK" && !local && (
+        <div className="flex items-center gap-3 bg-[#E8F1FF] px-4 py-3">
+          <p className="flex-1 text-[13px] leading-snug text-link">Innings break. Want to score the 2nd innings on this phone?</p>
+          <Link href={`/match/${id}/takeover`} className="shrink-0 rounded-xl bg-pitch px-3.5 py-2 text-[13px] font-bold text-white">
+            Score 2nd innings
+          </Link>
+        </div>
+      )}
 
       {tab === "live" && (
         <>

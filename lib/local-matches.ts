@@ -80,12 +80,6 @@ export function newScorerKey(): string {
 
 export const HANDED_OVER_EVENT = "innings:handed-over";
 
-/** Link another phone opens to take over scoring (the key travels in the #hash, never to the server log). */
-export function handoverUrl(m: StoredMatch): string | null {
-  if (!m.scorerKey || typeof window === "undefined") return null;
-  return `${window.location.origin}/match/${encodeURIComponent(m.setup.matchId)}/takeover#k=${m.scorerKey}`;
-}
-
 let syncTimer: ReturnType<typeof setTimeout> | null = null;
 let pending: StoredMatch | null = null;
 
