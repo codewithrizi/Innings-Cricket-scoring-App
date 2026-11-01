@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   NEXT_TELEMETRY_DISABLED: "1"
@@ -67,11 +67,26 @@ jobs:
         run: |
           mkdir -p dist
           cp android/app/build/outputs/apk/debug/app-debug.apk "dist/Innings-debug-${GITHUB_SHA::7}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/Innings-debug.apk"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: innings-debug-apk
-          path: dist/*.apk
+          path: dist/Innings-debug-*.apk
           if-no-files-found: error
           retention-days: 14
+
+      # Direct .apk download (no zip) — always points at the newest build on main:
+      # https://github.com/<owner>/<repo>/releases/download/debug-latest/Innings-debug.apk
+      - name: Publish "debug-latest" pre-release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete debug-latest --yes --cleanup-tag || true
+          gh release create debug-latest dist/Innings-debug.apk \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Innings — latest debug build" \
+            --notes "Automatic debug APK from commit ${GITHUB_SHA::7}. Install on Android (allow installs from unknown sources)."
