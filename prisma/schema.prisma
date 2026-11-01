@@ -1,0 +1,486 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Innings — Cricket Scoring & Tournament Management Platform
+// Database: Supabase PostgreSQL (pooled via PgBouncer on :6543, direct on :5432)
+// ─────────────────────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ── Enums ────────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  USER
+  ORGANIZER
+  ADMIN
+}
+
+enum TournamentFormat {
+  FRIENDLY_SERIES
+  SINGLE_ROUND_ROBIN
+  DOUBLE_ROUND_ROBIN
+  KNOCKOUT
+  GROUP_STAGE_KNOCKOUT
+}
+
+enum MatchFormat {
+  T10
+  T20
+  ODI
+  CUSTOM
+}
+
+enum BallType {
+  TENNIS
+  TAPE
+  HARD_TENNIS
+  LEATHER
+  RUBBER
+}
+
+enum TournamentStatus {
+  DRAFT
+  REGISTRATION
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum SquadRole {
+  TEAM_CAPTAIN
+  VICE_CAPTAIN
+  PLAYER
+}
+
+enum PlayerSpeciality {
+  BATTER
+  BOWLER
+  ALL_ROUNDER
+  WICKET_KEEPER
+}
+
+enum MatchStage {
+  FRIENDLY
+  LEAGUE
+  GROUP
+  ROUND_OF_16
+  QUARTER_FINAL
+  SEMI_FINAL
+  ELIMINATOR
+  QUALIFIER
+  THIRD_PLACE
+  FINAL
+}
+
+enum MatchStatus {
+  SCHEDULED
+  LINEUPS_PENDING
+  TOSS_DONE
+  LIVE
+  INNINGS_BREAK
+  COMPLETED
+  ABANDONED
+}
+
+enum TossDecision {
+  BAT
+  BOWL
+}
+
+enum ResultType {
+  WIN
+  TIE
+  NO_RESULT
+  ABANDONED
+  WALKOVER
+}
+
+enum LineupRole {
+  PLAYING
+  BENCH
+}
+
+enum ExtraType {
+  NONE
+  WIDE
+  NO_BALL
+  BYE
+  LEG_BYE
+  PENALTY
+}
+
+enum DismissalType {
+  BOWLED
+  CAUGHT
+  RUN_OUT
+  LBW
+  STUMPED
+  HIT_WICKET
+  RETIRED_OUT
+  RETIRED_HURT
+  OBSTRUCTING_FIELD
+  NET_CATCH
+}
+
+// ── Auth.js (NextAuth v5) models ─────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  /// Phone acts as a unique username for password login (E.164, e.g. +923001234567). No SMS verification.
+  phone         String?   @unique
+  /// bcrypt hash; null for Google-only accounts
+  passwordHash  String?
+  role          UserRole  @default(USER)
+  city          String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts             Account[]
+  sessions             Session[]
+  organizedTournaments Tournament[]      @relation("TournamentOrganizer")
+  captainedTeams       TournamentTeam[]  @relation("TeamCaptain")
+  squadMemberships     TeamSquadMember[]
+  scoredMatches        Match[]           @relation("MatchScorer")
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ── Tournament domain ────────────────────────────────────────────────────────
+
+model Tournament {
+  id          String           @id @default(cuid())
+  title       String
+  slug        String           @unique
+  city        String
+  venue       String?
+  ballType    BallType         @default(TENNIS)
+  format      TournamentFormat @default(SINGLE_ROUND_ROBIN)
+  matchFormat MatchFormat      @default(CUSTOM)
+  status      TournamentStatus @default(DRAFT)
+  startDate   DateTime?
+  endDate     DateTime?
+
+  // ── Overs & bowling setup ──
+  oversPerInnings   Int  @default(8)
+  ballsPerOver      Int  @default(6)
+  /// Max overs a single bowler may bowl (e.g. 2 in an 8-over game). Null = standard (overs / 5, rounded up).
+  maxOversPerBowler Int?
+  playersPerSide    Int  @default(11)
+  benchSize         Int  @default(4)
+  powerplayOvers    Int  @default(0)
+  lastManStands     Boolean @default(false)
+
+  // ── Points table configuration ──
+  pointsForWin      Int @default(2)
+  pointsForTie      Int @default(1)
+  pointsForNoResult Int @default(1)
+  pointsForLoss     Int @default(0)
+
+  // ── Group stage / knockout progression ──
+  groupCount             Int @default(1)
+  teamsAdvancingPerGroup Int @default(2)
+
+  /// Extras behaviour, shape: { wideRuns, noBallRuns, wideReball, noBallReball, freeHitOnNoBall, byesAllowed, legByesAllowed }
+  extrasConfig Json @default("{\"wideRuns\":1,\"noBallRuns\":1,\"wideReball\":true,\"noBallReball\":true,\"freeHitOnNoBall\":true,\"byesAllowed\":true,\"legByesAllowed\":true}")
+  /// Local rules, shape: { boxCricket: { directBoundaryRuns, oneTipOneHand }, netCatchOut, minusRunsPerWicket, retireAtRuns }
+  localRules   Json @default("{\"boxCricket\":null,\"netCatchOut\":false,\"minusRunsPerWicket\":0,\"retireAtRuns\":null}")
+
+  organizerId String
+  organizer   User   @relation("TournamentOrganizer", fields: [organizerId], references: [id], onDelete: Cascade)
+
+  groups  TournamentGroup[]
+  teams   TournamentTeam[]
+  matches Match[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizerId])
+  @@index([city])
+  @@map("tournaments")
+}
+
+model TournamentGroup {
+  id           String     @id @default(cuid())
+  tournamentId String
+  name         String // "Pool A"
+  order        Int        @default(0)
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  teams   TournamentTeam[]
+  matches Match[]
+
+  @@unique([tournamentId, name])
+  @@map("tournament_groups")
+}
+
+model TournamentTeam {
+  id           String  @id @default(cuid())
+  tournamentId String
+  groupId      String?
+  name         String
+  shortName    String  @db.VarChar(4)
+  primaryColor String  @default("#10B981")
+  logoUrl      String?
+  seed         Int?
+
+  /// Secret token for /claim-team/[token] — grants TEAM_CAPTAIN on claim
+  captainInviteToken String    @unique
+  captainClaimedAt   DateTime?
+  /// Public token for /join-squad/[teamToken] — shared via WhatsApp
+  squadJoinToken     String    @unique
+  squadJoinOpen      Boolean   @default(true)
+
+  captainId String?
+  captain   User?   @relation("TeamCaptain", fields: [captainId], references: [id], onDelete: SetNull)
+
+  tournament Tournament       @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  group      TournamentGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+
+  squad        TeamSquadMember[]
+  homeMatches  Match[]           @relation("HomeTeam")
+  awayMatches  Match[]           @relation("AwayTeam")
+  tossWins     Match[]           @relation("TossWinner")
+  wins         Match[]           @relation("Winner")
+  lineups      MatchLineup[]
+  battingInns  MatchInnings[]    @relation("InningsBatting")
+  bowlingInns  MatchInnings[]    @relation("InningsBowling")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tournamentId, name])
+  @@index([captainId])
+  @@map("tournament_teams")
+}
+
+model TeamSquadMember {
+  id           String            @id @default(cuid())
+  teamId       String
+  /// Null for offline / guest players registered manually by the captain
+  userId       String?
+  displayName  String
+  phone        String?
+  role         SquadRole         @default(PLAYER)
+  speciality   PlayerSpeciality  @default(ALL_ROUNDER)
+  jerseyNumber Int?
+  isGuest      Boolean           @default(false)
+  isActive     Boolean           @default(true)
+
+  team TournamentTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  lineups MatchLineup[]
+
+  joinedAt DateTime @default(now())
+
+  @@unique([teamId, userId])
+  @@index([userId])
+  @@map("team_squad_members")
+}
+
+// ── Match domain ─────────────────────────────────────────────────────────────
+
+model Match {
+  id           String      @id @default(cuid())
+  tournamentId String?
+  groupId      String?
+  stage        MatchStage  @default(LEAGUE)
+  matchNumber  Int?
+  /// Bracket slot label for knockout visualiser, e.g. "QF1", "SF2", "F"
+  bracketSlot  String?
+  /// Winner of this match advances into nextMatchId at nextMatchSlot ("HOME" | "AWAY")
+  nextMatchId   String?
+  nextMatchSlot String?
+
+  homeTeamId String?
+  awayTeamId String?
+  venue      String?
+  scheduledAt DateTime?
+
+  // ── Per-match overrides (fall back to tournament config) ──
+  matchFormat       MatchFormat @default(CUSTOM)
+  oversPerInnings   Int
+  ballsPerOver      Int         @default(6)
+  maxOversPerBowler Int?
+  playersPerSide    Int         @default(11)
+  extrasConfig      Json?
+  localRules        Json?
+
+  status         MatchStatus   @default(SCHEDULED)
+  tossWinnerId   String?
+  tossDecision   TossDecision?
+  lineupsLockedAt DateTime?
+  currentInnings Int           @default(1)
+
+  // ── Result ──
+  resultType    ResultType?
+  winnerTeamId  String?
+  resultSummary String?
+  /// Shared points used when a knockout is washed out (e.g. 1-1)
+  sharedPoints  Boolean       @default(false)
+  isSuperOver   Boolean       @default(false)
+
+  scorerId String?
+
+  tournament Tournament?      @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  group      TournamentGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  homeTeam   TournamentTeam?  @relation("HomeTeam", fields: [homeTeamId], references: [id], onDelete: SetNull)
+  awayTeam   TournamentTeam?  @relation("AwayTeam", fields: [awayTeamId], references: [id], onDelete: SetNull)
+  tossWinner TournamentTeam?  @relation("TossWinner", fields: [tossWinnerId], references: [id], onDelete: SetNull)
+  winner     TournamentTeam?  @relation("Winner", fields: [winnerTeamId], references: [id], onDelete: SetNull)
+  scorer     User?            @relation("MatchScorer", fields: [scorerId], references: [id], onDelete: SetNull)
+  nextMatch  Match?           @relation("BracketProgression", fields: [nextMatchId], references: [id], onDelete: SetNull)
+  feederMatches Match[]       @relation("BracketProgression")
+
+  lineups MatchLineup[]
+  innings MatchInnings[]
+  balls   MatchBall[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tournamentId, stage])
+  @@index([status])
+  @@map("matches")
+}
+
+model MatchLineup {
+  id             String     @id @default(cuid())
+  matchId        String
+  teamId         String
+  squadMemberId  String
+  role           LineupRole @default(PLAYING)
+  battingOrder   Int?
+  isCaptain      Boolean    @default(false)
+  isWicketKeeper Boolean    @default(false)
+  /// Lineups lock permanently on toss confirmation
+  lockedAt       DateTime?
+
+  match       Match           @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  team        TournamentTeam  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  squadMember TeamSquadMember @relation(fields: [squadMemberId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, squadMemberId])
+  @@index([matchId, teamId])
+  @@map("match_lineups")
+}
+
+/// Denormalised innings totals — used for NRR / points table without replaying balls
+model MatchInnings {
+  id            String  @id @default(cuid())
+  matchId       String
+  number        Int
+  battingTeamId String
+  bowlingTeamId String
+  runs          Int     @default(0)
+  wickets       Int     @default(0)
+  legalBalls    Int     @default(0)
+  wides         Int     @default(0)
+  noBalls       Int     @default(0)
+  byes          Int     @default(0)
+  legByes       Int     @default(0)
+  penaltyRuns   Int     @default(0)
+  target        Int?
+  allOut        Boolean @default(false)
+  isComplete    Boolean @default(false)
+
+  match       Match          @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  battingTeam TournamentTeam @relation("InningsBatting", fields: [battingTeamId], references: [id], onDelete: Cascade)
+  bowlingTeam TournamentTeam @relation("InningsBowling", fields: [bowlingTeamId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, number])
+  @@map("match_innings")
+}
+
+model MatchBall {
+  id            String         @id @default(cuid())
+  matchId       String
+  inningsNumber Int
+  /// Monotonic per-innings sequence (includes extras) — undo deletes the highest sequence
+  sequence      Int
+  overNumber    Int
+  ballInOver    Int
+
+  strikerId    String
+  nonStrikerId String
+  bowlerId     String
+
+  batRuns    Int            @default(0)
+  extraType  ExtraType      @default(NONE)
+  extraRuns  Int            @default(0)
+  totalRuns  Int            @default(0)
+  isLegal    Boolean        @default(true)
+  isBoundary Boolean        @default(false)
+  isFreeHit  Boolean        @default(false)
+
+  isWicket          Boolean        @default(false)
+  dismissalType     DismissalType?
+  dismissedPlayerId String?
+  fielderId         String?
+  nextBatterId      String?
+
+  commentary String?
+  /// Raw scoring-engine event (source of truth for deterministic replay)
+  event      Json
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([matchId, inningsNumber, sequence])
+  @@index([matchId, inningsNumber])
+  @@map("match_balls")
+}

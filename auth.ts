@@ -1,0 +1,60 @@
+import NextAuth, { type NextAuthConfig } from "next-auth";
+import Google from "next-auth/providers/google";
+import Credentials from "next-auth/providers/credentials";
+import { PrismaAdapter } from "@auth/prisma-adapter";
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { prisma, hasDatabase } from "@/lib/prisma";
+import { normalizePhone } from "@/lib/tokens";
+
+const credentialsSchema = z.object({
+  phone: z.string().min(7).max(20),
+  password: z.string().min(6).max(128),
+});
+
+export const googleEnabled = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
+
+const providers: NextAuthConfig["providers"] = [
+  Credentials({
+    id: "phone",
+    name: "Phone & Password",
+    credentials: { phone: { label: "Phone", type: "tel" }, password: { label: "Password", type: "password" } },
+    async authorize(raw) {
+      if (!hasDatabase) return null;
+      const parsed = credentialsSchema.safeParse(raw);
+      if (!parsed.success) return null;
+      const phone = normalizePhone(parsed.data.phone);
+      if (!phone) return null;
+      const user = await prisma.user.findUnique({ where: { phone } });
+      if (!user?.passwordHash) return null;
+      const ok = await bcrypt.compare(parsed.data.password, user.passwordHash);
+      if (!ok) return null;
+      return { id: user.id, name: user.name, email: user.email, image: user.image };
+    },
+  }),
+];
+if (googleEnabled) providers.unshift(Google({ allowDangerousEmailAccountLinking: true }));
+
+export const { handlers, auth, signIn, signOut } = NextAuth({
+  adapter: hasDatabase ? PrismaAdapter(prisma) : undefined,
+  // Credentials provider requires JWT sessions.
+  session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 60 },
+  secret: process.env.AUTH_SECRET,
+  trustHost: true,
+  pages: { signIn: "/login" },
+  providers,
+  callbacks: {
+    async jwt({ token, user }) {
+      if (user?.id) token.uid = user.id;
+      return token;
+    },
+    async session({ session, token }) {
+      if (token.uid && session.user) session.user.id = token.uid as string;
+      return session;
+    },
+  },
+});
+
+export async function hashPassword(password: string): Promise<string> {
+  return bcrypt.hash(password, 12);
+}

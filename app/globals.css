@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #0a0d14;
+  --panel: #111827;
+  --text: #e5e7eb;
+  --muted: #8a93a3;
+  --line: rgba(255, 255, 255, 0.08);
+  color-scheme: dark;
+}
+
+/* Sunlight / high-contrast mode — toggled via <html data-contrast="high"> */
+html[data-contrast="high"] {
+  --bg: #000000;
+  --panel: #0b0b0b;
+  --text: #ffffff;
+  --muted: #d1d5db;
+  --line: rgba(255, 255, 255, 0.35);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+body {
+  min-height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+}
+
+@layer components {
+  /* Brushed-metal hardware card */
+  .metal-card {
+    @apply relative overflow-hidden rounded-3xl border shadow-metal;
+    border-color: var(--line);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 38%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.012) 0 1px, transparent 1px 3px),
+      linear-gradient(160deg, #161d2b 0%, var(--panel) 55%, #0c111b 100%);
+  }
+  .metal-card::before {
+    content: "";
+    @apply pointer-events-none absolute inset-x-6 top-0 h-px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  }
+  .glass {
+    @apply border backdrop-blur-2xl;
+    border-color: var(--line);
+    background: rgba(17, 24, 39, 0.62);
+  }
+  .label {
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em];
+    color: var(--muted);
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .field {
+    @apply w-full rounded-2xl border bg-black/40 px-4 py-3.5 text-[15px] outline-none transition placeholder:text-steel-500 focus:border-pitch/70 focus:ring-2 focus:ring-pitch/20;
+    border-color: var(--line);
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-pitch px-5 py-3.5 text-[15px] font-semibold text-black shadow-pill transition active:scale-[0.98] disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl border px-5 py-3.5 text-[15px] font-medium transition active:scale-[0.98];
+    border-color: var(--line);
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+html[data-contrast="high"] .metal-card {
+  background: #050505;
+  border-width: 2px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}

@@ -1,0 +1,69 @@
+"use client";
+
+import type { MatchSetup, ScoringEvent } from "./scoring-engine";
+
+/** Offline-first persistence: every scored match lives in localStorage and syncs when online. */
+export interface StoredMatch {
+  setup: MatchSetup;
+  events: ScoringEvent[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+const KEY = (id: string) => `innings:match:${id}`;
+const INDEX = "innings:matches";
+
+function safeGet(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSet(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* quota / private mode */
+  }
+}
+
+export function listMatchIds(): string[] {
+  try {
+    return JSON.parse(safeGet(INDEX) ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+}
+
+export function loadMatch(id: string): StoredMatch | null {
+  const raw = safeGet(KEY(id));
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as StoredMatch;
+  } catch {
+    return null;
+  }
+}
+
+export function saveMatch(m: StoredMatch): void {
+  safeSet(KEY(m.setup.matchId), JSON.stringify({ ...m, updatedAt: Date.now() }));
+  const ids = listMatchIds().filter((x) => x !== m.setup.matchId);
+  ids.unshift(m.setup.matchId);
+  safeSet(INDEX, JSON.stringify(ids.slice(0, 100)));
+}
+
+export function deleteMatch(id: string): void {
+  try {
+    localStorage.removeItem(KEY(id));
+  } catch {
+    /* ignore */
+  }
+  safeSet(INDEX, JSON.stringify(listMatchIds().filter((x) => x !== id)));
+}
+
+export function newId(prefix = "m"): string {
+  const rnd = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().replace(/-/g, "").slice(0, 12) : Math.random().toString(36).slice(2, 14);
+  return `${prefix}${rnd}`;
+}

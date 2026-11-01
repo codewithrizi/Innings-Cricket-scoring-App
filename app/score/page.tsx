@@ -1,0 +1,338 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { ChevronRight, Coins, Lock, Minus, Plus, Shield } from "lucide-react";
+import { newId, saveMatch } from "@/lib/local-matches";
+import { DEFAULT_EXTRAS, DEFAULT_LOCAL_RULES, presetRules, validateSetup, type MatchPreset, type MatchSetup, type PlayerRef } from "@/lib/scoring-engine";
+
+type Step = "TEAMS" | "RULES" | "LINEUP" | "TOSS";
+
+interface TeamDraft {
+  name: string;
+  short: string;
+  playersText: string;
+  captain: number;
+  keeper: number;
+  bench: number[];
+}
+
+const defaultPlayers = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix} Player ${i + 1}`).join("\n");
+
+function shortFrom(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0] + (words[2]?.[0] ?? "")).toUpperCase();
+  return name.trim().slice(0, 3).toUpperCase() || "TM";
+}
+
+function parsePlayers(text: string): string[] {
+  return text
+    .split(/\n|,/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 20);
+}
+
+function Stepper({ label, value, set, min, max, hint }: { label: string; value: number; set: (n: number) => void; min: number; max: number; hint?: string }) {
+  return (
+    <div className="flex items-center justify-between py-2.5">
+      <div>
+        <div className="text-[15px]">{label}</div>
+        {hint && <div className="text-[11px] text-steel-500">{hint}</div>}
+      </div>
+      <div className="flex items-center gap-3">
+        <button type="button" aria-label={`Decrease ${label}`} onClick={() => set(Math.max(min, value - 1))} className="rounded-full bg-white/5 p-2 active:bg-white/10">
+          <Minus size={16} />
+        </button>
+        <span className="tabular w-8 text-center text-[17px] font-semibold">{value}</span>
+        <button type="button" aria-label={`Increase ${label}`} onClick={() => set(Math.min(max, value + 1))} className="rounded-full bg-white/5 p-2 active:bg-white/10">
+          <Plus size={16} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Toggle({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between py-2.5">
+      <span>
+        <span className="block text-[15px]">{label}</span>
+        {hint && <span className="block text-[11px] text-steel-500">{hint}</span>}
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={`relative h-[31px] w-[51px] rounded-full transition ${checked ? "bg-pitch" : "bg-white/15"}`}
+      >
+        <span className={`absolute top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-[2px]"}`} />
+      </button>
+    </label>
+  );
+}
+
+export default function NewMatchPage() {
+  const router = useRouter();
+  const [step, setStep] = useState<Step>("TEAMS");
+  const [error, setError] = useState<string | null>(null);
+
+  const [a, setA] = useState<TeamDraft>({ name: "Lahore Tigers", short: "LT", playersText: defaultPlayers("Tigers", 11), captain: 0, keeper: 1, bench: [] });
+  const [b, setB] = useState<TeamDraft>({ name: "Karachi Kings", short: "KK", playersText: defaultPlayers("Kings", 11), captain: 0, keeper: 1, bench: [] });
+
+  const [preset, setPreset] = useState<MatchPreset>("CUSTOM");
+  const [customOvers, setCustomOvers] = useState(8);
+  const [playersPerSide, setPlayersPerSide] = useState(11);
+  const [bowlerCap, setBowlerCap] = useState(2);
+  const [powerplay, setPowerplay] = useState(2);
+  const [wideRuns, setWideRuns] = useState(DEFAULT_EXTRAS.wideRuns);
+  const [noBallRuns, setNoBallRuns] = useState(DEFAULT_EXTRAS.noBallRuns);
+  const [freeHit, setFreeHit] = useState(true);
+  const [wideReball, setWideReball] = useState(true);
+  const [boxCricket, setBoxCricket] = useState(false);
+  const [directRuns, setDirectRuns] = useState(2);
+  const [netCatch, setNetCatch] = useState(false);
+  const [minusRuns, setMinusRuns] = useState(0);
+  const [lastManStands, setLastManStands] = useState(false);
+
+  const [tossWinner, setTossWinner] = useState<"A" | "B">("A");
+  const [decision, setDecision] = useState<"BAT" | "BOWL">("BAT");
+
+  const overs = preset === "T10" ? 10 : preset === "T20" ? 20 : preset === "ODI" ? 50 : customOvers;
+  const playersA = useMemo(() => parsePlayers(a.playersText), [a.playersText]);
+  const playersB = useMemo(() => parsePlayers(b.playersText), [b.playersText]);
+
+  const selectPreset = (p: MatchPreset) => {
+    setPreset(p);
+    const o = p === "T10" ? 10 : p === "T20" ? 20 : p === "ODI" ? 50 : customOvers;
+    setBowlerCap(Math.max(1, Math.ceil(o / 5)));
+    setPowerplay(p === "T20" ? 6 : p === "ODI" ? 10 : p === "T10" ? 2 : Math.min(2, o));
+  };
+
+  const buildSetup = (): MatchSetup => {
+    const mkTeam = (id: string, d: TeamDraft, names: string[]) => {
+      const playing: PlayerRef[] = names
+        .map((n, i) => ({ id: `${id}${i + 1}`, name: n, isCaptain: i === d.captain, isWicketKeeper: i === d.keeper, _i: i }))
+        .filter((p) => !d.bench.includes(p._i))
+        .map(({ _i, ...p }) => p);
+      return { id, name: d.name.trim() || (id === "A" ? "Team A" : "Team B"), shortName: (d.short.trim() || shortFrom(d.name)).slice(0, 4).toUpperCase(), players: playing };
+    };
+    const teamA = mkTeam("A", a, playersA);
+    const teamB = mkTeam("B", b, playersB);
+    const rules = presetRules(preset, overs, {
+      playersPerSide,
+      maxOversPerBowler: bowlerCap,
+      powerplayOvers: Math.min(powerplay, overs),
+      lastManStands,
+      extras: { ...DEFAULT_EXTRAS, wideRuns, noBallRuns, freeHitOnNoBall: freeHit, wideReball },
+      local: { ...DEFAULT_LOCAL_RULES, boxCricket: boxCricket ? { directBoundaryRuns: directRuns } : null, netCatchOut: netCatch, minusRunsPerWicket: minusRuns },
+    });
+    return {
+      matchId: newId("m"),
+      title: `${teamA.shortName} vs ${teamB.shortName} · ${overs} ov`,
+      rules,
+      teamA,
+      teamB,
+      toss: { winnerTeamId: tossWinner, decision },
+    };
+  };
+
+  const next = () => {
+    setError(null);
+    if (step === "TEAMS") {
+      if (playersA.length < 2 || playersB.length < 2) return setError("Each team needs at least 2 players.");
+      if (!a.name.trim() || !b.name.trim()) return setError("Enter both team names.");
+      setStep("RULES");
+    } else if (step === "RULES") setStep("LINEUP");
+    else if (step === "LINEUP") setStep("TOSS");
+  };
+
+  const lockAndStart = () => {
+    try {
+      const setup = buildSetup();
+      validateSetup(setup);
+      const now = Date.now();
+      saveMatch({ setup, events: [], createdAt: now, updatedAt: now });
+      router.push(`/match/${setup.matchId}/score`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const steps: Step[] = ["TEAMS", "RULES", "LINEUP", "TOSS"];
+
+  return (
+    <div className="px-4 pt-4">
+      <h1 className="text-[30px] font-bold tracking-tight">New match</h1>
+      <div className="mt-3 flex gap-1.5">
+        {steps.map((s, i) => (
+          <button
+            key={s}
+            onClick={() => steps.indexOf(step) > i && setStep(s)}
+            className={`h-1 flex-1 rounded-full ${steps.indexOf(step) >= i ? "bg-pitch" : "bg-white/10"}`}
+            aria-label={`Step ${i + 1}`}
+          />
+        ))}
+      </div>
+
+      {step === "TEAMS" && (
+        <div className="mt-5 space-y-4">
+          {([
+            ["A", a, setA, playersA],
+            ["B", b, setB, playersB],
+          ] as const).map(([key, d, set, list]) => (
+            <section key={key} className="metal-card space-y-3 p-4">
+              <span className="label">Team {key}</span>
+              <div className="grid grid-cols-[1fr_80px] gap-2">
+                <input className="field" placeholder="Team name" value={d.name} onChange={(e) => set({ ...d, name: e.target.value, short: shortFrom(e.target.value) })} />
+                <input className="field text-center uppercase" maxLength={4} placeholder="ABC" value={d.short} onChange={(e) => set({ ...d, short: e.target.value })} />
+              </div>
+              <textarea
+                className="field min-h-[150px] font-mono text-[13px]"
+                value={d.playersText}
+                onChange={(e) => set({ ...d, playersText: e.target.value, bench: [] })}
+                aria-label={`Team ${key} players, one per line`}
+              />
+              <p className="text-[11px] text-steel-500">{list.length} players · one name per line</p>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {step === "RULES" && (
+        <div className="mt-5 space-y-4">
+          <section className="metal-card p-4">
+            <span className="label">Format</span>
+            <div className="mt-3 grid grid-cols-4 gap-2">
+              {(["T10", "T20", "ODI", "CUSTOM"] as MatchPreset[]).map((p) => (
+                <button key={p} onClick={() => selectPreset(p)} className={`rounded-xl border py-2.5 text-[13px] font-semibold ${preset === p ? "border-pitch bg-pitch/15 text-pitch" : "border-white/10 bg-white/[0.03]"}`}>
+                  {p === "CUSTOM" ? "Custom" : p}
+                </button>
+              ))}
+            </div>
+            {preset === "CUSTOM" && (
+              <>
+                <div className="mt-3 flex gap-2">
+                  {[4, 6, 8, 12, 15].map((o) => (
+                    <button key={o} onClick={() => { setCustomOvers(o); setBowlerCap(Math.max(1, Math.ceil(o / 5))); }} className={`flex-1 rounded-xl border py-2 text-[13px] ${customOvers === o ? "border-pitch text-pitch" : "border-white/10"}`}>
+                      {o}
+                    </button>
+                  ))}
+                </div>
+                <Stepper label="Overs per innings" value={customOvers} set={setCustomOvers} min={1} max={50} />
+              </>
+            )}
+            <Stepper label="Players per side" value={playersPerSide} set={setPlayersPerSide} min={2} max={15} />
+            <Stepper label="Max overs per bowler" value={bowlerCap} set={setBowlerCap} min={1} max={overs} hint={`e.g. 2 overs each in an 8-over game`} />
+            <Stepper label="Powerplay overs" value={powerplay} set={setPowerplay} min={0} max={overs} />
+          </section>
+
+          <section className="metal-card p-4">
+            <span className="label">Extras</span>
+            <Stepper label="Wide penalty runs" value={wideRuns} set={setWideRuns} min={0} max={5} />
+            <Stepper label="No-ball penalty runs" value={noBallRuns} set={setNoBallRuns} min={0} max={5} />
+            <Toggle label="Re-bowl wides" hint="Wide does not count as a legal ball" checked={wideReball} onChange={setWideReball} />
+            <Toggle label="Free hit after no-ball" checked={freeHit} onChange={setFreeHit} />
+          </section>
+
+          <section className="metal-card p-4">
+            <span className="label">Local rules</span>
+            <Toggle label="Box cricket direct boundary" hint="Ball straight into the net scores fixed runs" checked={boxCricket} onChange={setBoxCricket} />
+            {boxCricket && <Stepper label="Direct boundary runs" value={directRuns} set={setDirectRuns} min={0} max={6} />}
+            <Toggle label="Net catch is out" checked={netCatch} onChange={setNetCatch} />
+            <Stepper label="Minus runs per wicket" value={minusRuns} set={setMinusRuns} min={0} max={10} hint="0 = off" />
+            <Toggle label="Last man stands" hint="Final batter may bat alone" checked={lastManStands} onChange={setLastManStands} />
+          </section>
+        </div>
+      )}
+
+      {step === "LINEUP" && (
+        <div className="mt-5 space-y-4">
+          {([
+            ["A", a, setA, playersA],
+            ["B", b, setB, playersB],
+          ] as const).map(([key, d, set, list]) => {
+            const playing = list.length - d.bench.length;
+            return (
+              <section key={key} className="metal-card p-4">
+                <div className="flex items-center justify-between">
+                  <span className="label">{d.name}</span>
+                  <span className={`text-[12px] tabular ${playing > playersPerSide ? "text-amberx" : "text-steel-500"}`}>
+                    Playing {playing}/{playersPerSide} · Bench {d.bench.length}
+                  </span>
+                </div>
+                <div className="mt-3 space-y-1.5">
+                  {list.map((name, i) => {
+                    const benched = d.bench.includes(i);
+                    return (
+                      <div key={i} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 ${benched ? "opacity-45" : "bg-white/[0.03]"}`}>
+                        <span className="tabular w-5 text-[12px] text-steel-500">{i + 1}</span>
+                        <span className="flex-1 truncate text-[14px]">{name}</span>
+                        <button onClick={() => set({ ...d, captain: i })} className={`rounded-md px-2 py-1 text-[11px] font-bold ${d.captain === i ? "bg-amberx text-black" : "bg-white/5 text-steel-500"}`}>
+                          C
+                        </button>
+                        <button onClick={() => set({ ...d, keeper: i })} className={`rounded-md px-2 py-1 text-[11px] font-bold ${d.keeper === i ? "bg-pitch text-black" : "bg-white/5 text-steel-500"}`}>
+                          WK
+                        </button>
+                        <button
+                          onClick={() => set({ ...d, bench: benched ? d.bench.filter((x) => x !== i) : [...d.bench, i] })}
+                          className={`rounded-md px-2 py-1 text-[11px] font-semibold ${benched ? "bg-white/15 text-white" : "bg-white/5 text-steel-500"}`}
+                        >
+                          {benched ? "Bench" : "XI"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {step === "TOSS" && (
+        <div className="mt-5 space-y-4">
+          <section className="metal-card p-4">
+            <span className="label flex items-center gap-1.5">
+              <Coins size={13} /> Toss won by
+            </span>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {(["A", "B"] as const).map((k) => (
+                <button key={k} onClick={() => setTossWinner(k)} className={`rounded-2xl border px-3 py-4 text-[15px] font-semibold ${tossWinner === k ? "border-pitch bg-pitch/15" : "border-white/10 bg-white/[0.03]"}`}>
+                  {(k === "A" ? a : b).name}
+                </button>
+              ))}
+            </div>
+            <span className="label mt-5 block">Elected to</span>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {(["BAT", "BOWL"] as const).map((dcs) => (
+                <button key={dcs} onClick={() => setDecision(dcs)} className={`rounded-2xl border px-3 py-4 text-[15px] font-semibold ${decision === dcs ? "border-amberx bg-amberx/15 text-amberx" : "border-white/10 bg-white/[0.03]"}`}>
+                  {dcs === "BAT" ? "Bat first" : "Bowl first"}
+                </button>
+              ))}
+            </div>
+          </section>
+          <div className="flex items-start gap-3 rounded-2xl border border-amberx/25 bg-amberx/[0.06] p-4 text-[13px] text-amberx-soft">
+            <Lock size={16} className="mt-0.5 shrink-0" />
+            Confirming the toss permanently locks both Playing XIs, captains and wicket-keepers for this match.
+          </div>
+        </div>
+      )}
+
+      {error && <p className="mt-4 rounded-xl bg-leather/20 px-3 py-2 text-[13px] text-red-300">{error}</p>}
+
+      <div className="mt-6 pb-6">
+        {step !== "TOSS" ? (
+          <button onClick={next} className="btn-primary w-full">
+            Continue <ChevronRight size={18} />
+          </button>
+        ) : (
+          <button onClick={lockAndStart} className="btn-primary w-full">
+            <Shield size={18} /> Confirm toss & lock lineups
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

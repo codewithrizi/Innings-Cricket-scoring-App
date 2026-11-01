@@ -1,0 +1,35 @@
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+import IOSBottomNav from "@/components/IOSBottomNav";
+import ContrastBoot from "@/components/ContrastBoot";
+
+export const metadata: Metadata = {
+  title: { default: "Innings — Cricket Scoring", template: "%s · Innings" },
+  description: "Broadcast-standard cricket scoring, live spectator streaming and tournament management. 100% free.",
+  applicationName: "Innings",
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Innings" },
+  icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-180.png" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0A0D14",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: "cover",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <ContrastBoot />
+      </head>
+      <body className="font-sans">
+        <main className="mx-auto min-h-[100dvh] w-full max-w-md pb-[calc(96px+env(safe-area-inset-bottom))]">{children}</main>
+        <IOSBottomNav />
+      </body>
+    </html>
+  );
+}
