@@ -30,6 +30,25 @@
                 <data android:scheme="innings" android:host="auth" />
             </intent-filter>
 
+            <!-- Innings links open in the app (verified via /.well-known/assetlinks.json) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="innings-cricket-scoring-app.vercel.app" />
+                <data android:pathPrefix="/claim-team/" />
+                <data android:pathPrefix="/join-player/" />
+                <data android:pathPrefix="/join-squad/" />
+                <data android:pathPrefix="/match/" />
+                <data android:pathPrefix="/matches" />
+                <data android:pathPrefix="/clubs/" />
+                <data android:pathPrefix="/leagues/" />
+                <data android:pathPrefix="/teams/" />
+                <data android:pathPrefix="/players/" />
+                <data android:pathPrefix="/squads/" />
+                <data android:pathPrefix="/get-app" />
+            </intent-filter>
+
         </activity>
 
         <!-- Google AdMob application ID -->

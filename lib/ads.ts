@@ -42,7 +42,10 @@ export async function isNativeApp(): Promise<boolean> {
 }
 
 /** Show an adaptive banner whose top edge sits at `topPx` (CSS px from viewport top). */
-export async function showBannerAt(topPx: number): Promise<boolean> {
+let bannerOwner: string | null = null;
+
+export async function showBannerAt(topPx: number, owner = "default"): Promise<boolean> {
+  bannerOwner = owner;
   try {
     const m = await admob();
     if (!m) return false;
@@ -59,7 +62,10 @@ export async function showBannerAt(topPx: number): Promise<boolean> {
   }
 }
 
-export async function hideBanner(): Promise<void> {
+/** Removes the banner only if `owner` still owns it (a newer screen may have taken it). */
+export async function hideBanner(owner = "default"): Promise<void> {
+  if (bannerOwner !== owner) return;
+  bannerOwner = null;
   try {
     const m = await admob();
     if (m) await m.AdMob.removeBanner();
@@ -68,9 +74,13 @@ export async function hideBanner(): Promise<void> {
   }
 }
 
-/** Static display interstitial at a natural break. Returns true if shown. */
-export async function showBreakInterstitial(reason: "INNINGS_BREAK" | "MATCH_END"): Promise<boolean> {
-  if (Date.now() - lastInterstitial < MIN_INTERSTITIAL_GAP_MS && reason === "INNINGS_BREAK") return false;
+/**
+ * The app's only full-screen ad: shown when the phone that finished the 1st innings
+ * taps to start the 2nd. Never at match end, never on a phone that took over scoring.
+ * Display-only unit (set "Video" off in AdMob). Returns true if shown.
+ */
+export async function showInningsBreakAd(): Promise<boolean> {
+  if (Date.now() - lastInterstitial < MIN_INTERSTITIAL_GAP_MS) return false;
   try {
     const m = await admob();
     if (!m) return false;

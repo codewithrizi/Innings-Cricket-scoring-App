@@ -12,6 +12,8 @@ const config: CapacitorConfig = {
   appName: "Innings",
   webDir: "capacitor-www",
   backgroundColor: "#006A4E",
+  // Lets the server tell the app from a normal browser (website only allows invite links).
+  appendUserAgent: "InningsApp",
   server: {
     url: serverUrl,
     cleartext: false,

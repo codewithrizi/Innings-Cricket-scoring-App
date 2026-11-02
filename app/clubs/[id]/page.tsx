@@ -4,7 +4,6 @@ import { BarChart3, CalendarDays, Info, MapPin, Pencil, Plus, Radio, Settings, S
 import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import RosterList from "@/components/RosterList";
-import ClubShare from "@/components/ClubShare";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
 import { tournamentLeaders, type Leader } from "@/lib/tournament-leaders";
@@ -111,7 +110,6 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
                   Follow
                 </Link>
               )}
-              <ClubShare name={club.name} />
             </div>
           </div>
         </div>

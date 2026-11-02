@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Languages, PenLine, Settings2, Share2 } from "lucide-react";
+import { ArrowLeft, Languages, PenLine, Settings2 } from "lucide-react";
 import BallFx from "@/components/BallFx";
 import BottomSheet from "@/components/BottomSheet";
 import MatchGraphs from "@/components/MatchGraphs";
@@ -13,6 +13,7 @@ import { useMatchChannel, type MatchSnapshot } from "@/hooks/useMatchChannel";
 import { useTeamRecords } from "@/hooks/useTeamRecords";
 import { type CommentaryLang } from "@/lib/commentary";
 import CommentaryFeed from "@/components/CommentaryFeed";
+import { StickyAdBar } from "@/components/SafeAdSlot";
 import { loadMatch, type StoredMatch } from "@/lib/local-matches";
 import { oddsAllowed, readShowOdds, writeShowOdds } from "@/lib/odds";
 import { economy, formatOvers, replay, strikeRate, type BallRecord, type MatchState } from "@/lib/scoring-engine";
@@ -113,15 +114,6 @@ export default function LiveMatchPage() {
     }
   };
 
-  const share = async () => {
-    const url = window.location.href;
-    try {
-      if (navigator.share) await navigator.share({ title: state?.setup.title ?? "Innings", url });
-      else await navigator.clipboard.writeText(url);
-    } catch {
-      /* cancelled */
-    }
-  };
 
   if (!state) {
     return (
@@ -155,9 +147,6 @@ export default function LiveMatchPage() {
             <span className="flex items-center gap-1">
               <Languages size={15} /> {lang === "en" ? "EN" : "UR"}
             </span>
-          </button>
-          <button onClick={share} aria-label="Share" className="rounded-full p-2 active:bg-white/10">
-            <Share2 size={18} />
           </button>
           <button onClick={() => setSettingsOpen(true)} aria-label="Settings" className="rounded-full p-2 active:bg-white/10">
             <Settings2 size={18} />
@@ -231,6 +220,8 @@ export default function LiveMatchPage() {
           <MatchGraphs state={state} />
         </div>
       )}
+
+      <StickyAdBar />
 
       <BottomSheet open={settingsOpen} title="Settings" onClose={() => setSettingsOpen(false)}>
         {oddsAllowed() ? (

@@ -126,6 +126,39 @@ if 'android:scheme="innings"' not in s:
     )
 write(man, s)
 
+# ── App Links: Innings URLs open in the app ──
+s = read(man)
+if 'android:autoVerify' not in s:
+    s = s.replace(
+        """                <data android:scheme="innings" android:host="auth" />
+            </intent-filter>
+""",
+        """                <data android:scheme="innings" android:host="auth" />
+            </intent-filter>
+
+            <!-- Innings links open in the app (verified via /.well-known/assetlinks.json) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="innings-cricket-scoring-app.vercel.app" />
+                <data android:pathPrefix="/claim-team/" />
+                <data android:pathPrefix="/join-player/" />
+                <data android:pathPrefix="/join-squad/" />
+                <data android:pathPrefix="/match/" />
+                <data android:pathPrefix="/matches" />
+                <data android:pathPrefix="/clubs/" />
+                <data android:pathPrefix="/leagues/" />
+                <data android:pathPrefix="/teams/" />
+                <data android:pathPrefix="/players/" />
+                <data android:pathPrefix="/squads/" />
+                <data android:pathPrefix="/get-app" />
+            </intent-filter>
+""",
+        1,
+    )
+write(man, s)
+
 # ── app/build.gradle: version from CI + signing configs ──
 bg_path = os.path.join(APP, "build.gradle")
 s = read(bg_path)

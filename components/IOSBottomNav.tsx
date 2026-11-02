@@ -61,6 +61,7 @@ export default function IOSBottomNav() {
   }, [router]);
   const isActive = (t: Tab) => (pending ? pending === t.href : t.match(pathname));
   if (pathname.endsWith("/score") && pathname.startsWith("/match/")) return null;
+  if (pathname === "/get-app") return null;
   const scoreActive = pending ? pending === "/score" : pathname === "/score";
   return (
     <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-50 border-t border-black/10 bg-white" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>

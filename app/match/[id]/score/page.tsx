@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowLeftRight, CloudRain, Smartphone, BarChart3, Eye, Flag, Languages, MoreVertical, Radio, Share2, Sun, Undo2, Volume2, VolumeX, Zap } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, CloudRain, Smartphone, BarChart3, Eye, Flag, Languages, MoreVertical, Radio, Sun, Undo2, Volume2, VolumeX, Zap } from "lucide-react";
 import BottomSheet, { ChoiceGrid } from "@/components/BottomSheet";
 import SafeAdSlot from "@/components/SafeAdSlot";
 import BallFx from "@/components/BallFx";
@@ -17,7 +17,7 @@ import { useMatchChannel } from "@/hooks/useMatchChannel";
 import { calloutFor, type CommentaryLang } from "@/lib/commentary";
 import CommentaryFeed from "@/components/CommentaryFeed";
 import { HANDED_OVER_EVENT, loadMatch, newScorerKey, saveMatch, syncLive, type StoredMatch } from "@/lib/local-matches";
-import { showBreakInterstitial } from "@/lib/ads";
+import { showInningsBreakAd } from "@/lib/ads";
 import {
   Keypad,
   availableBatters,
@@ -221,13 +221,15 @@ export default function ScoreMatchPage() {
         }
         if (res.state.phase === "INNINGS_BREAK" && prevIdx === 0) {
           setBreakAck(false);
-          void showBreakInterstitial("INNINGS_BREAK");
+          // This phone finished the 1st innings: it gets the one break ad if it also starts the 2nd.
+          try {
+            sessionStorage.setItem(`innings:break-ad:${matchId}`, "1");
+          } catch {}
         }
-        if (res.state.phase === "COMPLETED") void showBreakInterstitial("MATCH_END");
       }
       if (ev.kind === "SUPER_OVER") setBreakAck(true);
     },
-    [stored, state, persist, speak],
+    [stored, state, persist, speak, matchId],
   );
 
   const undo = useCallback(() => {
@@ -260,19 +262,6 @@ export default function ScoreMatchPage() {
     }
   };
 
-  const share = async () => {
-    const url = `${window.location.origin}/match/${matchId}`;
-    const text = `Watch ${stored?.setup.title ?? "the match"} live on Innings`;
-    try {
-      if (navigator.share) await navigator.share({ title: "Innings — Live", text, url });
-      else {
-        await navigator.clipboard.writeText(url);
-        setError("Live link copied");
-      }
-    } catch {
-      /* cancelled */
-    }
-  };
 
   if (!loaded) return <div className="p-6 text-steel-500">Loading…</div>;
   if (!stored || !state) {
@@ -367,7 +356,7 @@ export default function ScoreMatchPage() {
 
       {/* ── Ad + keypad (fixed area, ad ≥32px above keys) ───── */}
       <section className="border-t border-black/[0.06] bg-white px-3 pb-[calc(10px+env(safe-area-inset-bottom))]" aria-label="Scoring keypad">
-        <SafeAdSlot enabled={state.phase !== "COMPLETED"} className="mb-8 mt-2" />
+        <SafeAdSlot className="mb-8 mt-2" />
         {error && (
           <div role="alert" className="-mt-6 mb-2 rounded-lg bg-[#FFF4DC] px-3 py-1.5 text-[13px] font-medium text-amberx-soft">
             {error}
@@ -449,7 +438,16 @@ export default function ScoreMatchPage() {
       <InningsBreakSheet
         state={state}
         open={state.phase === "INNINGS_BREAK" && !breakAck && !inn.isSuperOver && !handedOver}
-        onContinue={() => setBreakAck(true)}
+        onContinue={() => {
+          setBreakAck(true);
+          let mine = false;
+          try {
+            mine = sessionStorage.getItem(`innings:break-ad:${matchId}`) === "1";
+            sessionStorage.removeItem(`innings:break-ad:${matchId}`);
+          } catch {}
+          // A phone that took over at the break never sees this ad.
+          if (mine) void showInningsBreakAd();
+        }}
         onUndo={undo}
       />
       <BottomSheet open={handedOver} dismissible={false} title="This phone is no longer scoring" subtitle="Another phone took over, or the admin reset this match. This phone can't add balls any more.">
@@ -554,9 +552,6 @@ export default function ScoreMatchPage() {
       </BottomSheet>
       <BottomSheet open={menuOpen} title="Match options" onClose={() => setMenuOpen(false)}>
         <div className="space-y-2">
-          <button onClick={() => { setMenuOpen(false); void share(); }} className="btn-ghost w-full justify-start">
-            <Share2 size={18} /> Share live link
-          </button>
           <button onClick={toggleContrast} className="btn-ghost w-full justify-start">
             <Sun size={18} /> Sunlight mode: {highContrast ? "On" : "Off"}
           </button>
