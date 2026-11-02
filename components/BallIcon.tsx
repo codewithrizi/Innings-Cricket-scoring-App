@@ -11,6 +11,11 @@ export const BALL_NAME: Record<BallKind, string> = { TENNIS: "Tennis", HARD: "Ha
 
 /** Hand-drawn SVG balls — each type is recognisable at a glance. */
 export default function BallIcon({ kind, size = 56, className = "" }: { kind: BallKind; size?: number; className?: string }) {
+  if (kind === "TAPE") {
+    // A real taped ball (photo, background removed, cleaned)
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src="/balls/tape.png" srcSet="/balls/tape.png 1x, /balls/tape@2x.png 2x" width={size} height={size} alt="" aria-hidden className={className} decoding="async" draggable={false} />;
+  }
   const id = `b-${kind}`;
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" className={className} aria-hidden>
@@ -28,13 +33,6 @@ export default function BallIcon({ kind, size = 56, className = "" }: { kind: Ba
               <stop offset="0%" stopColor="#FF8A9B" />
               <stop offset="50%" stopColor="#C81E3A" />
               <stop offset="100%" stopColor="#560818" />
-            </>
-          )}
-          {kind === "TAPE" && (
-            <>
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="50%" stopColor="#EEF1F4" />
-              <stop offset="100%" stopColor="#9EA6B0" />
             </>
           )}
           {kind === "PUFF" && (
@@ -65,27 +63,6 @@ export default function BallIcon({ kind, size = 56, className = "" }: { kind: Ba
             <path d="M14 8 C 30 24, 34 40, 50 58" stroke="#FFE3E8" strokeWidth="1.4" strokeDasharray="2.2 2.6" fill="none" transform="translate(3 -1)" />
           </>
         )}
-        {kind === "TAPE" && (
-          // White tape ball: tape strips run pole to pole like orange segments, one band wraps round the lower half
-          <g transform="translate(32 32) rotate(-38)">
-            {[9, 18, 24].flatMap((rx) => [1, 0].map((sweep) => (
-              <g key={`${rx}-${sweep}`}>
-                <path d={`M0 -26 A${rx} 26 0 0 ${sweep} 0 26`} stroke="#8C949E" strokeWidth="0.8" fill="none" opacity="0.55" />
-                <path d={`M0 -26 A${rx + 0.9} 26 0 0 ${sweep} 0 26`} stroke="#FFFFFF" strokeWidth="0.7" fill="none" opacity="0.9" />
-              </g>
-            )))}
-            {[8, 15].map((h) => {
-              const r = Math.sqrt(26 * 26 - h * h);
-              return (
-                <g key={h}>
-                  <path d={`M${-r} ${h} A${r} 5 0 0 0 ${r} ${h}`} stroke="#7F8892" strokeWidth="0.9" fill="none" opacity="0.65" />
-                  <path d={`M${-r} ${h - 1} A${r} 5 0 0 0 ${r} ${h - 1}`} stroke="#FFFFFF" strokeWidth="0.8" fill="none" opacity="0.9" />
-                </g>
-              );
-            })}
-            <path d="M-24.7 8 A24.7 5 0 0 0 24.7 8 L21.3 15 A21.3 5 0 0 1 -21.3 15 Z" fill="#E4E8EC" opacity="0.9" />
-          </g>
-        )}
         {kind === "PUFF" && (
           <>
             {[
@@ -102,15 +79,7 @@ export default function BallIcon({ kind, size = 56, className = "" }: { kind: Ba
           </>
         )}
       </g>
-      <ellipse cx="23" cy="19" rx="9" ry="5" fill="#FFFFFF" opacity={kind === "TAPE" ? 0.42 : 0.28} transform="rotate(-30 23 19)" />
-      {kind === "TAPE" && (
-        <>
-          <path d="M14 28 Q17 15 30 10" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" fill="none" opacity="0.8" />
-          {[[22, 22], [25, 25], [20, 27], [24, 19]].map(([x, y], i) => (
-            <circle key={i} cx={x} cy={y} r={i % 2 ? 0.7 : 0.5} fill="#8A6A4A" opacity="0.45" />
-          ))}
-        </>
-      )}
+      <ellipse cx="23" cy="19" rx="9" ry="5" fill="#FFFFFF" opacity="0.28" transform="rotate(-30 23 19)" />
     </svg>
   );
 }
