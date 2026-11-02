@@ -50,9 +50,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         )}
         <PhoneAuthForm next={next ?? ""} />
         <p className="text-center text-[11px] leading-relaxed text-steel-700">
-          No SMS codes. Your phone number is simply your username. By continuing you agree to the{" "}
+          No SMS codes: sign in with your phone number and password. By continuing you agree to the{" "}
           <a href="/terms" className="font-semibold text-link">Terms</a> and <a href="/privacy" className="font-semibold text-link">Privacy Policy</a>.
         </p>
+        <p className="text-center text-[11px] text-steel-700">Prop. codewithrizi dev</p>
       </div>
     </div>
   );

@@ -119,6 +119,7 @@ export default function SplashIntro() {
         <div className="splash-word display">Innings</div>
         <div className="splash-tag">Every ball, called live</div>
       </div>
+      <div className="splash-owner">Prop. codewithrizi dev</div>
 
       <style>{`
         .innings-splash {
@@ -201,12 +202,13 @@ export default function SplashIntro() {
         .splash-logo { border-radius: 22px; opacity: 0; transform: scale(0.6); box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 20px 50px -10px rgba(226,54,79,.55); animation: logo-in 760ms cubic-bezier(.2,1.4,.4,1) 3.5s forwards; }
         @keyframes logo-in { to { opacity: 1; transform: scale(1) } }
         .splash-word { font-size: 44px; font-weight: 800; color: #eef1ff; opacity: 0; transform: translateY(12px); animation: word-in 560ms ease-out 3.85s forwards; }
+        .splash-owner { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); text-align: center; font-size: 12px; letter-spacing: .04em; color: rgba(255,255,255,.55); opacity: 0; animation: word-in 560ms ease-out 4.1s forwards; }
         .splash-tag { font-size: 13px; color: #8c95c4; opacity: 0; animation: word-in 560ms ease-out 4.1s forwards; }
         @keyframes word-in { to { opacity: 1; transform: translateY(0) } }
 
         @media (prefers-reduced-motion: reduce) {
           .splash-scene, .splash-flood { display: none; }
-          .splash-logo, .splash-word, .splash-tag { animation: word-in 200ms ease-out forwards; transform: none; }
+          .splash-logo, .splash-word, .splash-tag, .splash-owner { animation: word-in 200ms ease-out forwards; transform: none; }
         }
       `}</style>
     </div>

@@ -1,3 +1,4 @@
+import { SITE } from "@/lib/site";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronRight, LogOut, Pencil, Plus, Shield, Trophy, Users } from "lucide-react";
@@ -93,6 +94,9 @@ export default async function AccountPage() {
             Delete account
           </Link>
         </div>
+        <p className="pb-2 pt-3 text-center text-[12px] text-steel-500">
+          {SITE.name} · {SITE.owner}
+        </p>
       </div>
     </div>
   );
