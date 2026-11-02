@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Broadcast-standard cricket scoring and tournament management.",
     start_url: "/",
     display: "standalone",
-    background_color: "#0E1E33",
-    theme_color: "#0E1E33",
+    background_color: "#006A4E",
+    theme_color: "#006A4E",
     orientation: "portrait",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
