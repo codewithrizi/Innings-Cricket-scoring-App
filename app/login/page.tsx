@@ -53,7 +53,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           No SMS codes: sign in with your phone number and password. By continuing you agree to the{" "}
           <a href="/terms" className="font-semibold text-link">Terms</a> and <a href="/privacy" className="font-semibold text-link">Privacy Policy</a>.
         </p>
-        <p className="text-center text-[11px] text-steel-700">Prop. codewithrizi dev</p>
+        <p className="text-center text-[11px] text-steel-700">Made with <span className="text-leather">♥</span> by codewithrizi</p>
       </div>
     </div>
   );

@@ -119,7 +119,7 @@ export default function SplashIntro() {
         <div className="splash-word display">Innings</div>
         <div className="splash-tag">Every ball, called live</div>
       </div>
-      <div className="splash-owner">Prop. codewithrizi dev</div>
+      <div className="splash-owner">Made with <span style={{ color: "#FF5A6E" }}>♥</span> by <b>codewithrizi</b></div>
 
       <style>{`
         .innings-splash {
