@@ -26,7 +26,7 @@ export interface Leaders {
  * Super-over innings are left out, like official stats.
  */
 export async function tournamentLeaders(tournamentId: string, top = 3): Promise<Leaders> {
-  const rows = await prisma.liveMatch.findMany({ where: { tournamentId }, select: { setup: true, events: true }, take: 300 });
+  const rows = await prisma.liveMatch.findMany({ where: { tournamentId, status: { not: "RESET" } }, select: { setup: true, events: true }, take: 300 });
   return computeLeaders(rows, top, async (ids) => prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, playerCode: true, photoUrl: true, image: true } }));
 }
 

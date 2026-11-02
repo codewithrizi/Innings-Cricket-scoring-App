@@ -138,7 +138,7 @@ export default function LiveMatchPage() {
 
   return (
     <div className="pb-6">
-      <header className="navy-band sticky top-0 z-30">
+      <header className="navy-band sticky top-[env(safe-area-inset-top)] z-30">
         <div className="flex items-center gap-2 px-3 pt-2.5">
           <Link href="/matches" aria-label="Back" className="rounded-full p-1.5 active:bg-white/10">
             <ArrowLeft size={22} />

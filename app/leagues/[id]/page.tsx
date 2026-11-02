@@ -1,5 +1,7 @@
 import { PLAYOFF_ORDER, STAGE_LABEL, matchName } from "@/lib/stages";
 import AddMatchForm from "@/components/AddMatchForm";
+import TournamentStatsView from "@/components/TournamentStatsView";
+import { getTournamentStats } from "@/lib/tournament-stats-db";
 import { adminOf } from "@/lib/tournament-admin";
 import { scoringTeamIds } from "@/lib/scoring-access";
 import Link from "next/link";
@@ -30,7 +32,7 @@ const FORMAT_LABEL: Record<string, string> = {
   KNOCKOUT: "Knockout",
   GROUP_STAGE_KNOCKOUT: "Pools + playoffs",
 };
-type Tab = "matches" | "table" | "teams" | "manage";
+type Tab = "matches" | "table" | "stats" | "teams" | "manage";
 
 export default async function LeagueDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
@@ -51,7 +53,7 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
 
   const isHead = adminOf(user?.id, t);
   const { teamIds: myTeamIds } = await scoringTeamIds(user?.id, t.id);
-  const tab: Tab = tabParam === "table" || tabParam === "teams" || (tabParam === "manage" && isHead) ? (tabParam as Tab) : "matches";
+  const tab: Tab = tabParam === "table" || tabParam === "stats" || tabParam === "teams" || (tabParam === "manage" && isHead) ? (tabParam as Tab) : "matches";
   const team = (tid: string | null) => t.teams.find((x) => x.id === tid);
   const approved = t.teams.filter((x) => x.registrationStatus === "APPROVED");
   const pending = t.teams.filter((x) => x.registrationStatus === "SUBMITTED");
@@ -85,9 +87,11 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
   const stages = [...new Set(t.matches.map((m) => m.stage))].sort((a, b) => STAGE_RANK.indexOf(a) - STAGE_RANK.indexOf(b));
   const groupStageDone = t.matches.some((m) => m.stage === "GROUP") && t.matches.filter((m) => m.stage === "GROUP").every((m) => m.status === "COMPLETED");
 
+  const statsData = tab === "stats" ? await getTournamentStats(id).catch(() => null) : null;
   const TABS: { id: Tab; label: string }[] = [
     { id: "matches", label: "Matches" },
     { id: "table", label: "Table" },
+    { id: "stats", label: "Stats" },
     { id: "teams", label: "Teams" },
     ...(isHead ? [{ id: "manage" as Tab, label: pending.length ? `Manage (${pending.length})` : "Manage" }] : []),
   ];
@@ -318,6 +322,12 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
               )}
             </section>
           ))}
+        </div>
+      )}
+
+      {tab === "stats" && statsData && (
+        <div className="p-4">
+          <TournamentStatsView stats={statsData.stats} links={statsData.links} />
         </div>
       )}
 

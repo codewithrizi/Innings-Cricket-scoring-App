@@ -292,7 +292,7 @@ export default function ScoreMatchPage() {
   void prevInnings;
 
   return (
-    <div className="flex h-[100dvh] flex-col bg-canvas">
+    <div className="flex h-[calc(100dvh-env(safe-area-inset-top))] flex-col bg-canvas">
       {/* ── App bar ─────────────────────────────────────────── */}
       <header className="navy-band flex items-center gap-2 px-3 py-2.5">
         <Link href="/matches" aria-label="Back" className="rounded-full p-1.5 active:bg-white/10">
