@@ -32,9 +32,9 @@ export default function BallIcon({ kind, size = 56, className = "" }: { kind: Ba
           )}
           {kind === "TAPE" && (
             <>
-              <stop offset="0%" stopColor="#BFE3FF" />
-              <stop offset="55%" stopColor="#3BA3FF" />
-              <stop offset="100%" stopColor="#0B4C8F" />
+              <stop offset="0%" stopColor="#8FD0FF" />
+              <stop offset="45%" stopColor="#2A7DF0" />
+              <stop offset="100%" stopColor="#082F78" />
             </>
           )}
           {kind === "PUFF" && (
@@ -66,11 +66,20 @@ export default function BallIcon({ kind, size = 56, className = "" }: { kind: Ba
           </>
         )}
         {kind === "TAPE" && (
+          // A tennis ball wound in electrical tape: wide overlapping strips in two directions, shiny plastic
           <>
-            <rect x="0" y="20" width="64" height="9" fill="#0E3C72" opacity="0.55" transform="rotate(-18 32 32)" />
-            <rect x="0" y="36" width="64" height="9" fill="#0E3C72" opacity="0.55" transform="rotate(-18 32 32)" />
-            <rect x="0" y="20" width="64" height="2" fill="#FFFFFF" opacity="0.35" transform="rotate(-18 32 32)" />
-            <rect x="0" y="36" width="64" height="2" fill="#FFFFFF" opacity="0.35" transform="rotate(-18 32 32)" />
+            {[-24, 62].map((angle, a) => (
+              <g key={angle} transform={`rotate(${angle} 32 32)`}>
+                {[-13, -1, 11].map((y, i) => (
+                  <g key={y}>
+                    <path d={`M0 ${32 + y} Q32 ${32 + y + 6} 64 ${32 + y} L64 ${32 + y + 12} Q32 ${32 + y + 18} 0 ${32 + y + 12} Z`} fill="#0B3F9A" opacity={a === 0 ? (i % 2 ? 0.16 : 0.08) : 0.1} />
+                    <path d={`M0 ${32 + y} Q32 ${32 + y + 6} 64 ${32 + y}`} stroke="#05245F" strokeWidth="0.9" fill="none" opacity={a === 0 ? 0.45 : 0.3} />
+                    <path d={`M0 ${32 + y + 0.9} Q32 ${32 + y + 6.9} 64 ${32 + y + 0.9}`} stroke="#DDEEFF" strokeWidth="0.6" fill="none" opacity={a === 0 ? 0.5 : 0.35} />
+                  </g>
+                ))}
+              </g>
+            ))}
+            <path d="M20 40 l2.2 0.8 M42 22 l1.8 1.8 M40 46 l2.4 -0.6" stroke="#EAF4FF" strokeWidth="0.7" strokeLinecap="round" opacity="0.5" />
           </>
         )}
         {kind === "PUFF" && (
@@ -89,7 +98,13 @@ export default function BallIcon({ kind, size = 56, className = "" }: { kind: Ba
           </>
         )}
       </g>
-      <ellipse cx="23" cy="19" rx="9" ry="5" fill="#FFFFFF" opacity="0.28" transform="rotate(-30 23 19)" />
+      <ellipse cx="23" cy="19" rx="9" ry="5" fill="#FFFFFF" opacity={kind === "TAPE" ? 0.42 : 0.28} transform="rotate(-30 23 19)" />
+      {kind === "TAPE" && (
+        <>
+          <path d="M14 28 Q17 15 30 10" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" fill="none" opacity="0.8" />
+          <path d="M44 50 Q50 45 53 38" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" fill="none" opacity="0.35" />
+        </>
+      )}
     </svg>
   );
 }
