@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { hideBanner, showBannerAt } from "@/lib/ads";
+import { ADS_ENABLED, hideBanner, showBannerAt } from "@/lib/ads";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-/** True inside the Android app (sync check, so the slot is reserved before first paint). */
+/** True inside the Android app with ads switched on (sync check, so the slot is reserved before first paint). */
 function useNativeShell(): boolean {
   const [native, setNative] = useState(false);
   useIsoLayoutEffect(() => {
     const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-    setNative(!!cap?.isNativePlatform?.());
+    setNative(ADS_ENABLED && !!cap?.isNativePlatform?.());
   }, []);
   return native;
 }

@@ -11,6 +11,12 @@
  *    (static image/text) in the AdMob console — no 20–30s unskippable video.
  */
 
+/**
+ * Master switch. Ads stay OFF during Play closed testing; set to true (or set
+ * NEXT_PUBLIC_ADS_ENABLED=true) when the app is live. Website code, so no new APK needed.
+ */
+export const ADS_ENABLED = process.env.NEXT_PUBLIC_ADS_ENABLED === "true";
+
 export const ADMOB_IDS = {
   banner: process.env.NEXT_PUBLIC_ADMOB_BANNER_ID || "ca-app-pub-3849983574472084/9973644544",
   interstitial: process.env.NEXT_PUBLIC_ADMOB_INTERSTITIAL_ID || "ca-app-pub-3849983574472084/5379793410",
@@ -22,6 +28,7 @@ let initialized = false;
 let lastInterstitial = 0;
 
 async function admob() {
+  if (!ADS_ENABLED) return null;
   const { Capacitor } = await import("@capacitor/core");
   if (!Capacitor.isNativePlatform()) return null;
   const mod = await import("@capacitor-community/admob");
