@@ -11,7 +11,7 @@ const config: CapacitorConfig = {
   appId: "com.codewithrizi.innings",
   appName: "Innings",
   webDir: "capacitor-www",
-  backgroundColor: "#0A0D14",
+  backgroundColor: "#0E1E33",
   server: {
     url: serverUrl,
     cleartext: false,
@@ -20,12 +20,15 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: false,
-    backgroundColor: "#0A0D14",
+    backgroundColor: "#0E1E33",
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 900,
-      backgroundColor: "#0A0D14",
+      // Covers the page while it loads; the web splash hides it as soon as it can draw.
+      launchShowDuration: 4000,
+      launchAutoHide: true,
+      launchFadeOutDuration: 150,
+      backgroundColor: "#0E1E33",
       showSpinner: false,
       androidScaleType: "CENTER_INSIDE",
     },
