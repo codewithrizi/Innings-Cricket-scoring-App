@@ -199,6 +199,7 @@ model User {
   liveMatches          LiveMatch[]       @relation("LiveScorer")
 
   @@map("users")
+  clubFollows   ClubFollow[]
 }
 
 model Account {
@@ -566,6 +567,7 @@ model Club {
   ownerId   String
   owner     User     @relation("ClubOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   members   ClubMember[]
+  followers ClubFollow[]
   tournaments Tournament[]
   teams     Team[]
   createdAt DateTime @default(now())
@@ -573,6 +575,19 @@ model Club {
 
   @@index([city])
   @@map("clubs")
+}
+
+model ClubFollow {
+  id        String   @id @default(cuid())
+  clubId    String
+  userId    String
+  club      Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([clubId, userId])
+  @@index([userId])
+  @@map("club_follows")
 }
 
 model ClubMember {

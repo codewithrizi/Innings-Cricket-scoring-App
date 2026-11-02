@@ -192,3 +192,14 @@ export async function setPlayerScoring(teamId: string, memberId: string, on: boo
   await prisma.teamSquadMember.update({ where: { id: memberId }, data: { canScore: on } });
   revalidatePath(`/teams/${teamId}`);
 }
+
+// ── Follow a club: its tournaments then show first on Home ──
+export async function toggleFollowClub(clubId: string): Promise<void> {
+  if (!hasDatabase) return;
+  const me = await requireUserId();
+  const existing = await prisma.clubFollow.findUnique({ where: { clubId_userId: { clubId, userId: me } } });
+  if (existing) await prisma.clubFollow.delete({ where: { id: existing.id } });
+  else await prisma.clubFollow.create({ data: { clubId, userId: me } });
+  revalidatePath(`/clubs/${clubId}`);
+  revalidatePath("/");
+}
