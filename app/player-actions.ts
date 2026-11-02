@@ -60,7 +60,7 @@ export async function lookupPlayer(rawCode: string): Promise<{ error?: string; p
   if (!hasDatabase) return { error: "Database is not connected yet." };
   await userId();
   const keys = playerIdKeys(rawCode);
-  if (keys.length === 0) return { error: "Type the player's username, e.g. @rizi_10" };
+  if (keys.length === 0) return { error: "Type the player's username, for example @username" };
   const u = await prisma.user.findFirst({ where: { playerCode: { in: keys } }, select: { playerCode: true, id: true, name: true, image: true, photoUrl: true, playingRole: true, battingStyle: true, bowlingStyle: true } });
   if (!u) return { error: `No player found with username ${rawCode.trim()}.` };
   const code = u.playerCode!;
@@ -192,7 +192,7 @@ export async function enrollTeamByCode(tournamentId: string, _: ActionResult, fo
   const t = await prisma.tournament.findUnique({ where: { id: tournamentId }, include: { _count: { select: { teams: true } } } });
   if (!t || !(await isTournamentAdmin(me, t.id))) return { error: "Only the tournament admin can add teams." };
   const code = normaliseCode(String(form.get("code") ?? ""), "T");
-  if (!code) return { error: "Team IDs look like T-4F8K2Q." };
+  if (!code) return { error: "Team IDs start with T-, for example T-ABC123." };
   const team = await prisma.team.findUnique({ where: { code }, include: { players: { orderBy: { joinedAt: "asc" } } } });
   if (!team) return { error: `No team found with ID ${code}.` };
   const dup = await prisma.tournamentTeam.findFirst({ where: { tournamentId, OR: [{ teamId: team.id }, { name: team.name }] } });

@@ -1,6 +1,7 @@
 "use server";
 
 import { isTournamentAdmin } from "@/lib/tournament-admin";
+import { seedPlayoffs } from "@/lib/playoffs";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -10,7 +11,7 @@ import { auth, hashPassword, signIn, signOut } from "@/auth";
 import { prisma, hasDatabase } from "@/lib/prisma";
 import { normalizePhone, secureToken, slugify } from "@/lib/tokens";
 import { cleanUsername, usernameError } from "@/lib/username";
-import { assignGroups, computePointsTable, knockoutBracket, playoffSeeds, roundRobin } from "@/lib/points-table";
+import { assignGroups, knockoutBracket, roundRobin } from "@/lib/points-table";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
@@ -358,41 +359,8 @@ export async function toggleSquadLink(teamId: string): Promise<void> {
 export async function fillPlayoffs(tournamentId: string): Promise<void> {
   requireDb();
   const user = await requireUser();
-  const t = await prisma.tournament.findUnique({
-    where: { id: tournamentId },
-    include: {
-      groups: { orderBy: { order: "asc" } },
-      teams: { where: { registrationStatus: "APPROVED" } },
-      matches: { include: { innings: { orderBy: { number: "asc" } } } },
-    },
-  });
-  if (!t || !(await isTournamentAdmin(user.id, t.id)) || t.format !== "GROUP_STAGE_KNOCKOUT") return;
-  const done = t.matches.filter((m) => m.stage === "GROUP" && m.status === "COMPLETED" && m.resultType && m.homeTeamId && m.awayTeamId);
-  const pts = { win: t.pointsForWin, tie: t.pointsForTie, noResult: t.pointsForNoResult, loss: t.pointsForLoss };
-  const standings = t.groups.map((g) => {
-    const teams = t.teams.filter((x) => x.groupId === g.id);
-    const ids = new Set(teams.map((x) => x.id));
-    return computePointsTable(
-      teams,
-      done.filter((m) => ids.has(m.homeTeamId!)).map((m) => ({
-        id: m.id,
-        homeTeamId: m.homeTeamId!,
-        awayTeamId: m.awayTeamId!,
-        resultType: m.resultType!,
-        winnerTeamId: m.winnerTeamId,
-        oversPerInnings: m.oversPerInnings,
-        ballsPerOver: m.ballsPerOver,
-        innings: m.innings.map((i) => ({ teamId: i.battingTeamId, runs: i.runs, legalBalls: i.legalBalls, allOut: i.allOut })),
-      })),
-      pts,
-    );
-  });
-  const seeds = playoffSeeds(standings, t.teamsAdvancingPerGroup);
-  const slots = knockoutBracket(seeds);
-  const firstStage = slots[0]?.stage;
-  for (const sl of slots.filter((x) => x.stage === firstStage)) {
-    await prisma.match.updateMany({ where: { tournamentId, bracketSlot: sl.slot }, data: { homeTeamId: sl.homeTeamId, awayTeamId: sl.awayTeamId } });
-  }
+  if (!(await isTournamentAdmin(user.id, tournamentId))) return;
+  await seedPlayoffs(tournamentId, { onlyEmpty: false });
   revalidatePath(`/leagues/${tournamentId}`);
 }
 

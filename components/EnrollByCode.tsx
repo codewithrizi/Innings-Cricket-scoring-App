@@ -12,7 +12,7 @@ export default function EnrollByCode({ tournamentId }: { tournamentId: string })
       <p className="text-[15px] font-bold text-ink">Add a team by Team ID</p>
       <p className="text-[12px] text-steel-500">Captains find it on their team page. The team joins approved, with all its players.</p>
       <div className="flex gap-2">
-        <input name="code" required placeholder="T-4F8K2Q" className="field !py-3 uppercase" aria-label="Team ID" />
+        <input name="code" required placeholder="Team ID (T-…)" className="field !py-3 uppercase" aria-label="Team ID" />
         <button disabled={pending} className="flex shrink-0 items-center gap-1 rounded-xl bg-navy px-4 text-[14px] font-bold text-white">
           <Hash size={15} /> {pending ? "…" : "Add"}
         </button>

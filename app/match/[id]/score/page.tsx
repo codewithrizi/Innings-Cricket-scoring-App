@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowLeftRight, Smartphone, BarChart3, Eye, Flag, Languages, MoreVertical, Radio, Share2, Sun, Undo2, Volume2, VolumeX, Zap } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, CloudRain, Smartphone, BarChart3, Eye, Flag, Languages, MoreVertical, Radio, Share2, Sun, Undo2, Volume2, VolumeX, Zap } from "lucide-react";
 import BottomSheet, { ChoiceGrid } from "@/components/BottomSheet";
 import SafeAdSlot from "@/components/SafeAdSlot";
 import BallFx from "@/components/BallFx";
@@ -110,6 +110,7 @@ export default function ScoreMatchPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [graphOpen, setGraphOpen] = useState(false);
   const [endConfirm, setEndConfirm] = useState(false);
+  const [abandonConfirm, setAbandonConfirm] = useState(false);
   const [breakAck, setBreakAck] = useState(false);
   const [handedOver, setHandedOver] = useState(false);
   const [fx, setFx] = useState<{ ball: BallRecord | null; nonce: number }>({ ball: null, nonce: 0 });
@@ -556,6 +557,26 @@ export default function ScoreMatchPage() {
           )}
           <button disabled={state.phase === "COMPLETED"} onClick={() => setEndConfirm(true)} className="btn-ghost w-full justify-start text-leather disabled:opacity-40">
             <Flag size={18} /> End innings
+          </button>
+          <button disabled={state.phase === "COMPLETED"} onClick={() => setAbandonConfirm(true)} className="btn-ghost w-full justify-start text-leather disabled:opacity-40">
+            <CloudRain size={18} /> Abandon match (no result)
+          </button>
+        </div>
+      </BottomSheet>
+      <BottomSheet open={abandonConfirm} title="Abandon this match?" subtitle="Rain, bad light or no time left. The match ends as a no result: in a league each team gets 1 point and it doesn't count for net run rate." onClose={() => setAbandonConfirm(false)}>
+        <div className="grid grid-cols-2 gap-2">
+          <button className="btn-ghost" onClick={() => setAbandonConfirm(false)}>
+            Keep playing
+          </button>
+          <button
+            className="inline-flex items-center justify-center rounded-xl bg-leather px-5 py-3.5 text-[15px] font-bold text-white"
+            onClick={() => {
+              setAbandonConfirm(false);
+              setMenuOpen(false);
+              commit({ kind: "END_INNINGS", reason: "ABANDONED" });
+            }}
+          >
+            Abandon match
           </button>
         </div>
       </BottomSheet>

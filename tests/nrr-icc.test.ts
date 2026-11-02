@@ -54,3 +54,11 @@ const ev = [{ kind: "START_INNINGS" as const, strikerId: "a1", nonStrikerId: "a2
 const sb = scoreboard(replay(setup, ev));
 assert.equal(sb.crr, 24); // 12 runs off 3 balls = 24 per over
 console.log("nrr-icc: all assertions passed ✔");
+
+// Abandoned in the first innings → no result straight away
+{
+  const ab = replay(setup, [...ev, { kind: "END_INNINGS", reason: "ABANDONED" }]);
+  assert.equal(ab.phase, "COMPLETED");
+  assert.equal(ab.result?.type, "NO_RESULT");
+  console.log("abandon: ok ✔");
+}

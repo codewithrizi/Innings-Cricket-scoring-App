@@ -16,8 +16,8 @@ export default function AddTeamForm({ tournamentId }: { tournamentId: string }) 
     <form ref={ref} action={action} className="metal-card mt-3 space-y-3 p-4">
       <span className="label">Add team shell</span>
       <div className="grid grid-cols-[1fr_76px] gap-2">
-        <input name="name" required placeholder="e.g. Lahore Tigers" className="field" />
-        <input name="shortName" maxLength={4} placeholder="LHT" className="field text-center uppercase" />
+        <input name="name" required placeholder="Team name" className="field" />
+        <input name="shortName" maxLength={4} placeholder="ABC" className="field text-center uppercase" />
       </div>
       <div className="flex gap-2">
         {COLORS.map((c, i) => (

@@ -1,7 +1,7 @@
 import { isLegacyCode } from "@/lib/username";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, Search, UserRound } from "lucide-react";
+import { ChevronRight, Search, Settings, UserRound } from "lucide-react";
 import RecentMatches from "@/components/RecentMatches";
 import BallIcon, { BALLS } from "@/components/BallIcon";
 import LiveMatchCard from "@/components/LiveMatchCard";
@@ -27,6 +27,9 @@ export default async function HomePage() {
         <div className="flex items-center gap-3">
           <Image src="/logo.png" alt="Innings" width={38} height={38} priority className="rounded-[10px]" />
           <span className="display flex-1 text-[28px] font-extrabold leading-none">Innings</span>
+          <Link href="/settings" aria-label="Settings" className="rounded-full bg-white/10 p-2">
+            <Settings size={17} />
+          </Link>
           <Link href={user ? "/account" : "/login"} aria-label={user ? "Account" : "Sign in"} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[13px] font-semibold">
             <UserRound size={16} /> {user ? (user.name?.split(" ")[0] ?? "Account") : "Sign in"}
           </Link>

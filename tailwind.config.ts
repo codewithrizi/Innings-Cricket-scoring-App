@@ -11,16 +11,17 @@ export default {
     extend: {
       colors: {
         // App chrome (headers, score band) — deep navy; content sits on a light canvas
-        navy: { DEFAULT: "#0E1E33", 2: "#152A47", 3: "#1F3A61", line: "#25406A" },
-        mint: { DEFAULT: "#5EE6C3", soft: "#A8F3DF" }, // live score numerals on navy
-        canvas: "#EEF1F5",
+        // Theme colours come from CSS variables (lib/themes.ts) so users can switch the look
+        navy: { DEFAULT: "rgb(var(--c-navy) / <alpha-value>)", 2: "rgb(var(--c-navy-2) / <alpha-value>)", 3: "rgb(var(--c-navy-3) / <alpha-value>)", line: "rgb(var(--c-navy-line) / <alpha-value>)" },
+        mint: { DEFAULT: "rgb(var(--c-mint) / <alpha-value>)", soft: "#A8F3DF" }, // live score numerals on the app bar
+        canvas: "rgb(var(--c-canvas) / <alpha-value>)",
         ink: { DEFAULT: "#111827", 2: "#374151" },
-        link: "#1A6FE0",
-        oled: "#0E1E33",
+        link: "rgb(var(--c-link) / <alpha-value>)",
+        oled: "rgb(var(--c-navy) / <alpha-value>)",
         panel: "#FFFFFF",
         steel: { 100: "#111827", 300: "#374151", 500: "#6B7280", 700: "#9CA3AF" },
-        pitch: { DEFAULT: "#12A150", glow: "#2BD47D", deep: "#0B6B36" }, // turf
-        amberx: { DEFAULT: "#F5B700", soft: "#A86B00" }, // gold / banner text
+        pitch: { DEFAULT: "rgb(var(--c-pitch) / <alpha-value>)", glow: "rgb(var(--c-pitch-glow) / <alpha-value>)", deep: "rgb(var(--c-pitch-deep) / <alpha-value>)" }, // primary buttons / success
+        amberx: { DEFAULT: "rgb(var(--c-amber) / <alpha-value>)", soft: "#A86B00" }, // gold / highlight
         leather: { DEFAULT: "#C81E3A", soft: "#E2364F" }, // cherry
         optic: { DEFAULT: "#C4E01C", soft: "#6E8000" },
         tape: { DEFAULT: "#1A6FE0", soft: "#1A6FE0" },

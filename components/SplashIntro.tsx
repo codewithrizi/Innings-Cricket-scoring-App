@@ -142,7 +142,7 @@ export default function SplashIntro() {
         .innings-splash {
           position: fixed; inset: 0; z-index: 100;
           display: flex; align-items: center; justify-content: center;
-          background: radial-gradient(80% 60% at 50% 40%, #1F3A61 0%, #0E1E33 72%);
+          background: radial-gradient(80% 60% at 50% 40%, rgb(var(--c-navy-3)) 0%, rgb(var(--c-navy)) 72%);
           overflow: hidden; contain: strict; touch-action: none;
         }
         .sp-ball-path, .sp-ball, .sp-pivot, .sp-bail, .sp-shake, .splash-logo { will-change: transform, opacity; }

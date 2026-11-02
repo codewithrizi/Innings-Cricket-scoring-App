@@ -71,7 +71,7 @@ for root, _, files in os.walk(RES):
         if name == "splash.png":
             p = os.path.join(root, name)
             w, h = Image.open(p).size
-            canvas = Image.new("RGB", (w, h), (14, 30, 51))
+            canvas = Image.new("RGB", (w, h), (0, 106, 78))  # Royal green, the default theme
             s = int(min(w, h) * 0.28)
             lg = logo.resize((s, s), Image.LANCZOS)
             canvas.paste(lg, ((w - s) // 2, (h - s) // 2), lg)

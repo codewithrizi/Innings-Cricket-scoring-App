@@ -81,8 +81,8 @@ export default function NewMatchPage() {
   const gully = ball === "PUFF";
   const [error, setError] = useState<string | null>(null);
 
-  const [a, setA] = useState<TeamDraft>({ name: "Lahore Tigers", short: "LT", playersText: defaultPlayers("Tigers", 11), captain: 0, keeper: 1, bench: [] });
-  const [b, setB] = useState<TeamDraft>({ name: "Karachi Kings", short: "KK", playersText: defaultPlayers("Kings", 11), captain: 0, keeper: 1, bench: [] });
+  const [a, setA] = useState<TeamDraft>({ name: "Team A", short: "TA", playersText: defaultPlayers("A", 11), captain: 0, keeper: 1, bench: [] });
+  const [b, setB] = useState<TeamDraft>({ name: "Team B", short: "TB", playersText: defaultPlayers("B", 11), captain: 0, keeper: 1, bench: [] });
 
   const [preset, setPreset] = useState<MatchPreset>("CUSTOM");
   const [customOvers, setCustomOvers] = useState(8);

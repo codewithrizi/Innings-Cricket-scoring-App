@@ -1083,6 +1083,11 @@ function applyInPlace(state: MatchState, ev: ScoringEvent): MatchState {
     case "END_INNINGS": {
       inn.isComplete = true;
       inn.completionReason = ev.reason;
+      // Rain / bad light / abandoned: the whole match ends as a no result (1 point each in a league)
+      if (ev.reason === "ABANDONED" && !inn.isSuperOver) {
+        state.phase = "COMPLETED";
+        state.result = { type: "NO_RESULT", winnerTeamId: null, margin: null, summary: "Match abandoned (no result)" };
+      }
       break;
     }
     case "DELIVERY": {

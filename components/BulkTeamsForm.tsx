@@ -14,7 +14,7 @@ export default function BulkTeamsForm({ tournamentId }: { tournamentId: string }
   return (
     <form ref={ref} action={action} className="metal-card mt-3 space-y-3 p-4">
       <span className="label">Add many teams</span>
-      <textarea name="names" rows={4} placeholder={"Lahore Lions\nKarachi Kings\nGulberg Blasters"} className="field resize-y" aria-label="Team names, one per line" />
+      <textarea name="names" rows={4} placeholder={"Team name\nTeam name\nTeam name"} className="field resize-y" aria-label="Team names, one per line" />
       {state?.error && <p className="text-[13px] text-leather">{state.error}</p>}
       {state?.ok && <p className="text-[13px] text-pitch-deep">{state.ok}</p>}
       <button disabled={pending} className="btn-ghost w-full">

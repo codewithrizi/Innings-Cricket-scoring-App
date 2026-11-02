@@ -6,6 +6,7 @@ import { summarize } from "@/lib/live-summary";
 import { getSessionUser } from "@/lib/session";
 import { applyResult, getPriors, teamKey } from "@/lib/team-ratings";
 import { applyPlayerStats } from "@/lib/player-stats";
+import { autoAdvanceIfPoolsDone } from "@/lib/playoffs";
 
 export const dynamic = "force-dynamic";
 
@@ -96,6 +97,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   });
 
   if (fixtureId) await syncFixture(fixtureId, state, body.setup);
+  if (fixtureId && tournamentId && state.phase === "COMPLETED") await autoAdvanceIfPoolsDone(tournamentId).catch(() => undefined);
   if (data.status === "COMPLETED" && !existing?.ratedAt) {
     const ratingDelta = await applyResult(state);
     await applyPlayerStats(state);

@@ -91,7 +91,7 @@ export default function RosterEditor({
             </button>
           </div>
           {lookupError && <p className="text-[13px] text-leather">{lookupError}</p>}
-          <p className="text-[12px] text-steel-500">Ask the player for their Innings username (Account page). Old IDs like P-7K3Q9X also work.</p>
+          <p className="text-[12px] text-steel-500">Ask the player for their Innings username (Account page). Older Player IDs (P-…) also work.</p>
         </>
       ) : (
       <div className="flex gap-2">
