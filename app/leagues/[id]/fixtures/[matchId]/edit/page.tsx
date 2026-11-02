@@ -7,6 +7,7 @@ import FixtureAdmin from "@/components/FixtureAdmin";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
 import { isTournamentAdmin } from "@/lib/tournament-admin";
+import { matchName, typeOf } from "@/lib/stages";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Edit match" };
@@ -26,14 +27,15 @@ export default async function EditFixturePage({ params }: { params: Promise<{ id
   if (!(await isTournamentAdmin(user.id, id))) redirect(`/leagues/${id}`);
   const m = await prisma.match.findUnique({ where: { id: matchId }, include: { homeTeam: { select: { name: true, shortName: true } }, awayTeam: { select: { name: true, shortName: true } } } });
   if (!m || m.tournamentId !== id) notFound();
-  const [teams, live] = await Promise.all([
+  const [teams, live, pools] = await Promise.all([
     prisma.tournamentTeam.findMany({ where: { tournamentId: id, registrationStatus: "APPROVED" }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.liveMatch.findUnique({ where: { fixtureId: matchId }, select: { id: true, status: true } }),
+    prisma.tournamentGroup.findMany({ where: { tournamentId: id }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
   ]);
   const started = !!live || m.status === "COMPLETED";
   return (
     <div>
-      <PageHeader title={`Match ${m.matchNumber ?? ""}: ${m.homeTeam?.shortName ?? "TBD"} vs ${m.awayTeam?.shortName ?? "TBD"}`} subtitle="Admin: edit or reset" back={`/leagues/${id}`} />
+      <PageHeader title={`${matchName(m.stage, m.bracketSlot) || `Match ${m.matchNumber ?? ""}`}: ${m.homeTeam?.shortName ?? "TBD"} vs ${m.awayTeam?.shortName ?? "TBD"}`} subtitle="Admin: edit or reset" back={`/leagues/${id}`} />
       {live && (
         <div className="px-4 pt-4">
           <Link href={`/match/${live.id}/takeover`} className="btn-ghost w-full">
@@ -50,6 +52,9 @@ export default async function EditFixturePage({ params }: { params: Promise<{ id
         homeTeamId={m.homeTeamId ?? ""}
         awayTeamId={m.awayTeamId ?? ""}
         teams={teams}
+        matchType={typeOf(m.stage, m.bracketSlot)}
+        groupId={m.groupId ?? ""}
+        pools={pools}
       />
     </div>
   );

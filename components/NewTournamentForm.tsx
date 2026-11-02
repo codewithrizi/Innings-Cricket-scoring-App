@@ -32,6 +32,7 @@ export default function NewTournamentForm({ clubs, defaultClubId }: { clubs: Hos
   const [rounds, setRounds] = useState<1 | 2>(1);
   const [playoffs, setPlayoffs] = useState<"NONE" | "FINAL" | "SEMIS">("SEMIS");
   const [advance, setAdvance] = useState(2);
+  const [style, setStyle] = useState<"BRACKET" | "IPL" | "MANUAL">("BRACKET");
   const [assign, setAssign] = useState<"AUTO" | "MANUAL">("AUTO");
   const [names, setNames] = useState<string[]>(() => Array.from({ length: 8 }, () => ""));
   const [picks, setPicks] = useState<string[]>(() => Array.from({ length: 8 }, () => ""));
@@ -61,6 +62,9 @@ export default function NewTournamentForm({ clubs, defaultClubId }: { clubs: Hos
     return rounds === 2 ? "DOUBLE_ROUND_ROBIN" : "SINGLE_ROUND_ROBIN";
   }, [poolMode, playoffs, rounds]);
   const advancing = poolMode === "MULTI" ? advance : playoffs === "SEMIS" ? 4 : 2;
+  const qualifiers = poolMode === "MULTI" ? pools * advance : advancing;
+  const hasPlayoffs = format === "GROUP_STAGE_KNOCKOUT";
+  const playoffStyle = !hasPlayoffs ? "BRACKET" : style === "IPL" && qualifiers !== 4 ? "BRACKET" : style;
 
   if (clubs.length === 0) {
     return (
@@ -85,6 +89,7 @@ export default function NewTournamentForm({ clubs, defaultClubId }: { clubs: Hos
       <input type="hidden" name="format" value={format} />
       <input type="hidden" name="groupCount" value={format === "GROUP_STAGE_KNOCKOUT" ? poolCount : 1} />
       <input type="hidden" name="teamsAdvancingPerGroup" value={advancing} />
+      <input type="hidden" name="playoffStyle" value={playoffStyle} />
       <input type="hidden" name="poolAssign" value={assign} />
 
       <section className="metal-card space-y-3 p-4">
@@ -175,6 +180,30 @@ export default function NewTournamentForm({ clubs, defaultClubId }: { clubs: Hos
                 : tooMany
                   ? `Knockouts hold up to 16 teams: pick fewer teams going through.`
                   : `${perPool}. ${pools * advance} teams reach the knockouts, then semi-finals and final.`}
+            </p>
+          </div>
+        )}
+
+        {hasPlayoffs && (
+          <div className="space-y-2 rounded-xl bg-canvas p-3">
+            <p className="text-[13px] font-semibold text-steel-500">Playoff matches ({qualifiers} teams)</p>
+            <div className={`grid gap-2 ${qualifiers === 4 ? "grid-cols-3" : "grid-cols-2"}`}>
+              <Chip on={playoffStyle === "BRACKET"} onClick={() => setStyle("BRACKET")}>{qualifiers === 2 ? "Final" : qualifiers === 4 ? "Semis + final" : "Knockout + final"}</Chip>
+              {qualifiers === 4 && (
+                <Chip on={playoffStyle === "IPL"} onClick={() => setStyle("IPL")}>
+                  Qualifier + Eliminator
+                </Chip>
+              )}
+              <Chip on={playoffStyle === "MANUAL"} onClick={() => setStyle("MANUAL")}>Set by hand</Chip>
+            </div>
+            <p className="text-[12px] leading-relaxed text-steel-500">
+              {playoffStyle === "IPL"
+                ? "Qualifier 1: 1st v 2nd, the winner goes to the final. Eliminator: 3rd v 4th, the loser is out. Qualifier 2: loser of Q1 v winner of the Eliminator, the winner goes to the final."
+                : playoffStyle === "MANUAL"
+                  ? "No playoff matches are made for you. In Manage, add each match and pick its type: group match, qualifier, eliminator, semi-final or final."
+                  : qualifiers === 4
+                    ? "Semi-final 1: 1st v 4th, semi-final 2: 2nd v 3rd (ICC cross-over with pools), winners play the final."
+                    : "The qualifiers are seeded into a knockout bracket that ends in the final."}
             </p>
           </div>
         )}

@@ -278,6 +278,8 @@ model Tournament {
   // ── Group stage / knockout progression ──
   groupCount             Int @default(1)
   teamsAdvancingPerGroup Int @default(2)
+  /// BRACKET (semi-finals/final) | IPL (qualifier 1, eliminator, qualifier 2, final) | MANUAL (admin adds playoff matches)
+  playoffStyle           String @default("BRACKET")
 
   /// Extras behaviour, shape: { wideRuns, noBallRuns, wideReball, noBallReball, freeHitOnNoBall, byesAllowed, legByesAllowed }
   extrasConfig Json @default("{\"wideRuns\":1,\"noBallRuns\":1,\"wideReball\":true,\"noBallReball\":true,\"freeHitOnNoBall\":true,\"byesAllowed\":true,\"legByesAllowed\":true}")
@@ -413,6 +415,9 @@ model Match {
   /// Winner of this match advances into nextMatchId at nextMatchSlot ("HOME" | "AWAY")
   nextMatchId   String?
   nextMatchSlot String?
+  /// Loser of this match goes to loserNextMatchId at loserNextMatchSlot (IPL qualifier 1)
+  loserNextMatchId   String?
+  loserNextMatchSlot String?
 
   homeTeamId String?
   awayTeamId String?

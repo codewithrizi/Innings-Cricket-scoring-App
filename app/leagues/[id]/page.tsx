@@ -1,3 +1,5 @@
+import { PLAYOFF_ORDER, STAGE_LABEL, matchName } from "@/lib/stages";
+import AddMatchForm from "@/components/AddMatchForm";
 import { adminOf } from "@/lib/tournament-admin";
 import { scoringTeamIds } from "@/lib/scoring-access";
 import Link from "next/link";
@@ -20,19 +22,7 @@ import type { LiveSummary } from "@/lib/live-summary";
 
 export const dynamic = "force-dynamic";
 
-const STAGE_LABEL: Record<string, string> = {
-  FRIENDLY: "Friendly",
-  LEAGUE: "League",
-  GROUP: "Group stage",
-  ROUND_OF_16: "Round of 16",
-  QUARTER_FINAL: "Quarter-finals",
-  SEMI_FINAL: "Semi-finals",
-  ELIMINATOR: "Eliminator",
-  QUALIFIER: "Qualifier",
-  THIRD_PLACE: "Third place",
-  FINAL: "Final",
-};
-const KO_ORDER = ["ROUND_OF_16", "QUARTER_FINAL", "SEMI_FINAL", "FINAL"];
+const KO_ORDER = PLAYOFF_ORDER;
 const FORMAT_LABEL: Record<string, string> = {
   FRIENDLY_SERIES: "Series",
   SINGLE_ROUND_ROBIN: "Round robin",
@@ -91,7 +81,8 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
         ? [{ name: "Standings", rows: computePointsTable(approved, completed, pts) }]
         : [];
   const advancing = t.format === "GROUP_STAGE_KNOCKOUT" ? t.teamsAdvancingPerGroup : 0;
-  const stages = [...new Set(t.matches.map((m) => m.stage))];
+  const STAGE_RANK = ["FRIENDLY", "LEAGUE", "GROUP", ...PLAYOFF_ORDER];
+  const stages = [...new Set(t.matches.map((m) => m.stage))].sort((a, b) => STAGE_RANK.indexOf(a) - STAGE_RANK.indexOf(b));
   const groupStageDone = t.matches.some((m) => m.stage === "GROUP") && t.matches.filter((m) => m.stage === "GROUP").every((m) => m.status === "COMPLETED");
 
   const TABS: { id: Tab; label: string }[] = [
@@ -163,7 +154,7 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                           <div className="flex items-center justify-between text-[12px] text-steel-500">
                             <span>
                               Match {m.matchNumber}
-                              {m.bracketSlot ? ` · ${m.bracketSlot}` : ""}
+                              {matchName(m.stage, m.bracketSlot) ? ` · ${matchName(m.stage, m.bracketSlot)}` : ""}
                             </span>
                             {live && live.status !== "COMPLETED" ? (
                               <span className="flex items-center gap-1 rounded bg-leather px-1.5 py-0.5 text-[10px] font-bold text-white">
@@ -235,7 +226,7 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                       .filter((m) => m.stage === stage)
                       .map((m) => (
                         <div key={m.id} className={`metal-card p-3 ${stage === "FINAL" ? "ring-2 ring-amberx" : ""}`}>
-                          <span className="text-[10px] font-bold text-steel-500">{m.bracketSlot}</span>
+                          <span className="text-[10px] font-bold text-steel-500">{matchName(m.stage, m.bracketSlot)}</span>
                           {[m.homeTeamId, m.awayTeamId].map((tid, k) => (
                             <p key={k} className={`mt-1 truncate text-[13px] ${m.winnerTeamId && m.winnerTeamId === tid ? "font-bold text-pitch" : "text-ink-2"}`}>
                               {team(tid)?.name ?? "TBD"}
@@ -453,6 +444,7 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
               </form>
             )}
           </section>
+          <AddMatchForm tournamentId={id} teams={approved.map((x) => ({ id: x.id, name: x.name, groupId: x.groupId }))} pools={t.groups.map((g) => ({ id: g.id, name: g.name }))} />
         </div>
       )}
     </div>

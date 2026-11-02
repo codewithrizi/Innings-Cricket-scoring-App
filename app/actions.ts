@@ -1,7 +1,7 @@
 "use server";
 
 import { isTournamentAdmin } from "@/lib/tournament-admin";
-import { seedPlayoffs } from "@/lib/playoffs";
+import { createIplPlayoffs, relinkPlayoffs, seedPlayoffs } from "@/lib/playoffs";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -103,6 +103,7 @@ const tournamentSchema = z.object({
   powerplayOvers: z.coerce.number().int().min(0).max(20),
   groupCount: z.coerce.number().int().min(1).max(8),
   teamCount: z.coerce.number().int().min(2).max(64).optional(),
+  playoffStyle: z.enum(["BRACKET", "IPL", "MANUAL"]).optional().default("BRACKET"),
   teamsAdvancingPerGroup: z.coerce.number().int().min(1).max(8),
   wideRuns: z.coerce.number().int().min(0).max(5),
   noBallRuns: z.coerce.number().int().min(0).max(5),
@@ -148,6 +149,7 @@ export async function createTournament(_: ActionState, form: FormData): Promise<
       powerplayOvers: Math.min(d.powerplayOvers, overs),
       groupCount: groupNames.length || 1,
       teamsAdvancingPerGroup: d.teamsAdvancingPerGroup,
+      playoffStyle: d.playoffStyle,
       extrasConfig: { wideRuns: d.wideRuns, noBallRuns: d.noBallRuns, wideReball: true, noBallReball: true, freeHitOnNoBall: form.get("freeHit") === "on", byesAllowed: true, legByesAllowed: true },
       localRules: {
         boxCricket: form.get("boxCricket") === "on" ? { directBoundaryRuns: d.directBoundaryRuns ?? 2 } : null,
@@ -266,7 +268,8 @@ export async function generateFixtures(tournamentId: string): Promise<void> {
     }
     // Empty playoff bracket shell — filled from standings once the group stage completes.
     const qualifiers = t.groups.length * t.teamsAdvancingPerGroup;
-    if (qualifiers >= 2) await createBracket(base, Array.from({ length: qualifiers }, () => null), n);
+    if (t.playoffStyle === "IPL" && qualifiers === 4) await createIplPlayoffs(base, n);
+    else if (t.playoffStyle !== "MANUAL" && qualifiers >= 2) await createBracket(base, Array.from({ length: qualifiers }, () => null), n);
   } else if (t.format === "KNOCKOUT") {
     await createBracket(base, t.teams.map((x) => x.id), n);
   }

@@ -147,7 +147,12 @@ async function syncFixture(fixtureId: string, state: ReturnType<typeof replay>, 
   }
   // Knockout progression: winner moves into the next bracket slot.
   if (completed && state.result!.winnerTeamId) {
-    const fx = await prisma.match.findUnique({ where: { id: fixtureId }, select: { nextMatchId: true, nextMatchSlot: true } });
+    const fx = await prisma.match.findUnique({ where: { id: fixtureId }, select: { nextMatchId: true, nextMatchSlot: true, loserNextMatchId: true, loserNextMatchSlot: true, homeTeamId: true, awayTeamId: true } });
+    // Qualifier 1: the loser gets a second chance in Qualifier 2
+    const loser = fx && (fx.homeTeamId === state.result!.winnerTeamId ? fx.awayTeamId : fx.homeTeamId);
+    if (fx?.loserNextMatchId && loser) {
+      await prisma.match.update({ where: { id: fx.loserNextMatchId }, data: fx.loserNextMatchSlot === "AWAY" ? { awayTeamId: loser } : { homeTeamId: loser } });
+    }
     if (fx?.nextMatchId) {
       await prisma.match.update({
         where: { id: fx.nextMatchId },

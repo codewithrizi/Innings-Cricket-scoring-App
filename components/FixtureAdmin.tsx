@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { RotateCcw, Save } from "lucide-react";
 import { resetFixture, updateFixture, type AdminResult } from "@/app/match-admin-actions";
+import { MATCH_TYPES, type MatchType } from "@/lib/stages";
 
 export interface FixtureAdminProps {
   matchId: string;
@@ -13,6 +14,9 @@ export interface FixtureAdminProps {
   homeTeamId: string;
   awayTeamId: string;
   teams: { id: string; name: string }[];
+  matchType: MatchType;
+  groupId: string;
+  pools: { id: string; name: string }[];
 }
 
 export default function FixtureAdmin(p: FixtureAdminProps) {
@@ -22,6 +26,28 @@ export default function FixtureAdmin(p: FixtureAdminProps) {
     <div className="space-y-4 p-4 pb-10">
       <form action={save} className="metal-card space-y-3 p-4">
         <span className="label">Match details</span>
+        <label className="block text-[13px] font-semibold text-steel-500">
+          Match type
+          <select name="matchType" defaultValue={p.matchType} className="field mt-1 appearance-none">
+            {MATCH_TYPES.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {p.pools.length > 0 && p.matchType === "GROUP" && (
+          <label className="block text-[13px] font-semibold text-steel-500">
+            Pool
+            <select name="groupId" defaultValue={p.groupId} className="field mt-1 appearance-none">
+              {p.pools.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="block text-[13px] font-semibold text-steel-500">
           Date and time (Pakistan time)
           <input type="datetime-local" name="scheduledAt" defaultValue={p.scheduledAt} className="field mt-1" />
