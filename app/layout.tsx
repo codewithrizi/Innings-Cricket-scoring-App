@@ -38,8 +38,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppAuthBridge />
         <SplashIntro />
         {/* Android draws the app under the status bar: keep content below it and paint the bar in the theme colour */}
-        <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[55] bg-navy" style={{ height: "env(safe-area-inset-top)" }} />
-        <main className="mx-auto min-h-[100dvh] w-full max-w-md pb-[calc(96px+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">{children}</main>
+        <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[55] bg-navy" style={{ height: "var(--safe-area-inset-top, 0px)" }} />
+        <main className="mx-auto min-h-[100dvh] w-full max-w-md pb-[calc(96px+env(safe-area-inset-bottom))] pt-[var(--safe-area-inset-top,0px)]">{children}</main>
         <IOSBottomNav />
       </body>
     </html>
