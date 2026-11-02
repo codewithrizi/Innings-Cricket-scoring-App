@@ -25,16 +25,21 @@ Score cricket ball by ball, run tournaments and follow live matches with stats.
 ## Full description (max 4000)
 
 ```
-Innings is a free cricket scoring app for street, club and tournament cricket. Score every ball in seconds, share a live link, and let everyone follow the match ball by ball — no sign-in needed to watch.
+Innings is a free cricket scoring app for street, club and tournament cricket. Score every ball in seconds and let everyone follow the match live, ball by ball, inside the app.
 
 SCORE EVERY BALL
-• Big, easy keypad: 0, 1, 2, 3, 4, 6, wide, no ball, bye, leg bye and wicket
+• Big, easy keypad: 0 to 6, overthrows of 5 and 7, wide, no ball, bye, leg bye and wicket
 • One-tap undo that restores the exact previous state
 • Automatic strike rotation, over changes, free hits and bowler quotas
 • Voice callouts for every ball with a mute button
 • Animations for fours, sixes, wickets, wides and no balls
-• Commentary generated automatically in English or Roman Urdu
+• Automatic commentary with over summaries, in English or Urdu
 • Sunlight mode for bright outdoor grounds
+
+SCORE ON ANY PHONE
+• At the innings break the other team can score the 2nd innings on their own phone
+• Captains can give scoring access to one player or the whole team
+• Tournament organisers can correct or reset any match
 
 ANY BALL, ANY FORMAT
 • Tennis ball, hard ball and tape ball with international rules
@@ -43,25 +48,25 @@ ANY BALL, ANY FORMAT
 • Tied match? Play a Super Over (again if it ties) or end it as a tie
 
 LIVE MATCHES
-• Live scores for everyone, grouped by tournament
+• Every live match in one place, grouped by tournament
 • Current and required run rate, target and who-will-win prediction
 • Full scorecards, fall of wickets and ball-by-ball commentary
 • Graphs: runs per over, worm chart and the last over
 
 TOURNAMENTS
-• Round robin, double round robin, knockout, or pools with playoffs
-• Automatic fixtures for each pool, points table and net run rate
-• Playoff bracket filled from the table; winners move on automatically
-• Captains build their team with logos and player photos and send it for approval; organisers approve or ask for changes
+• Single pool or multiple pools, teams placed automatically or by hand
+• Points table with ICC net run rate: win 2 points, tie or no result 1 each
+• Playoffs your way: semi-finals and final, IPL style Qualifier 1, Eliminator and Qualifier 2, or set every match by hand
+• The next round fills itself from the table, winners move on automatically
 
 TEAMS, CLUBS AND PLAYER STATS
-• Create a team and share its Team ID with tournament organisers
-• Add players by name or by their Player ID
-• Every signed-in player gets a profile: batting hand, bowling style (fast, medium, leg spin, off spin) and role
+• Join a team with an invite link sent on WhatsApp
+• Pick a username at sign-up: it is your Player ID
+• Player profiles with batting hand, bowling style and role
 • Career stats saved after every match: runs, strike rate, wickets, economy, best bowling and more
-• Create clubs that host their own teams and tournaments
+• Clubs with their own teams, tournaments, top run scorer and top wicket taker
 
-Works offline while you score and syncs when you are back online. Sign in with your phone number and a password — no SMS codes — or with Google.
+Choose your app colours in Settings. Works offline while you score and syncs when you are back online. Sign in with your phone number and a password (no SMS codes) or with Google.
 ```
 
 ## Graphics (files in this folder)
@@ -104,7 +109,7 @@ Works offline while you score and syncs when you are back online. Sign in with y
 ## Release notes (v1.0.0)
 
 ```
-First release of Innings: ball-by-ball scoring, live matches, tournaments with points tables and playoffs, teams with Team IDs, player profiles with career stats, graphs, Super Overs and puff ball gully mode.
+First release of Innings: ball-by-ball scoring, live matches, tournaments with pools, ICC net run rate and playoffs, scoring on more than one phone, player profiles with career stats, graphs, Super Overs and puff ball gully mode.
 ```
 
 ## Before you submit

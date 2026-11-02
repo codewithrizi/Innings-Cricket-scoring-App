@@ -6,7 +6,7 @@ on:
       - "v*"
     # Bumping RELEASE_VERSION on main also publishes that version (tag is created by the release step).
     branches: [main]
-    paths: [RELEASE_VERSION]
+    paths: [RELEASE_VERSION, .github/workflows/publish-release.yml]
   workflow_dispatch:
     inputs:
       tag:
@@ -27,11 +27,11 @@ jobs:
     timeout-minutes: 40
 
     steps:
-      - name: Read version file
+      - name: Checkout
         uses: actions/checkout@v4
         with:
-          sparse-checkout: RELEASE_VERSION
-          sparse-checkout-cone-mode: false
+          # Tag pushes: github.sha is the tagged commit. Manual runs: the tag you typed.
+          ref: ${{ github.event.inputs.tag || github.sha }}
 
       - name: Resolve tag
         id: meta
@@ -43,11 +43,6 @@ jobs:
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ (github.event.inputs.tag || github.ref_type == 'tag') && steps.meta.outputs.tag || github.sha }}
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
