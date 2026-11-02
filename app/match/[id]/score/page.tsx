@@ -9,9 +9,9 @@ import SafeAdSlot from "@/components/SafeAdSlot";
 import BallFx from "@/components/BallFx";
 import MatchGraphs from "@/components/MatchGraphs";
 import OddsPanel from "@/components/OddsPanel";
+import MatchPrefsPanel from "@/components/MatchPrefsSheet";
 import { BallDot, ScoreBand, ScoreTables, WinMeter } from "@/components/LiveScore";
 import { useTeamRecords } from "@/hooks/useTeamRecords";
-import { oddsAllowed, readShowOdds, writeShowOdds } from "@/lib/odds";
 import { useSpeech } from "@/hooks/useSpeech";
 import { useMatchChannel } from "@/hooks/useMatchChannel";
 import { calloutFor, type CommentaryLang } from "@/lib/commentary";
@@ -99,7 +99,7 @@ export default function ScoreMatchPage() {
   const [error, setError] = useState<string | null>(null);
   const [lang, setLang] = useState<CommentaryLang>("en");
   const [highContrast, setHighContrast] = useState(false);
-  const [showOdds, setShowOdds] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(false);
   const { speak, muted, toggleMute } = useSpeech();
 
   const [wicketOpen, setWicketOpen] = useState(false);
@@ -130,7 +130,6 @@ export default function ScoreMatchPage() {
     } catch {
       /* ignore */
     }
-    setShowOdds(readShowOdds());
     setHighContrast(document.documentElement.dataset.contrast === "high");
   }, [matchId]);
 
@@ -346,7 +345,7 @@ export default function ScoreMatchPage() {
         <div className="mt-2">
           <WinMeter state={state} records={records} />
         </div>
-        {showOdds && (
+        {(
           <div className="mt-2">
             <OddsPanel state={state} records={records} />
           </div>
@@ -550,28 +549,17 @@ export default function ScoreMatchPage() {
       <BottomSheet open={graphOpen} title="Match graphs" subtitle="Last over, runs per over and worm" onClose={() => setGraphOpen(false)}>
         <MatchGraphs state={state} />
       </BottomSheet>
+      <BottomSheet open={prefsOpen} title="Match preferences" onClose={() => setPrefsOpen(false)}>
+        <MatchPrefsPanel />
+      </BottomSheet>
       <BottomSheet open={menuOpen} title="Match options" onClose={() => setMenuOpen(false)}>
         <div className="space-y-2">
           <button onClick={toggleContrast} className="btn-ghost w-full justify-start">
             <Sun size={18} /> Sunlight mode: {highContrast ? "On" : "Off"}
           </button>
-          {oddsAllowed() && (
-          <label className="flex items-center justify-between rounded-xl border border-black/10 bg-white px-5 py-3.5">
-            <span>
-              <span className="block text-[15px] font-semibold text-ink">Match rates</span>
-              <span className="block text-[12px] text-steel-500">Favourite rate, over-wise runs and runs at 6, 10 overs, worked out from the match</span>
-            </span>
-            <input
-              type="checkbox"
-              className="h-5 w-5 accent-[#1A6FE0]"
-              checked={showOdds}
-              onChange={(e) => {
-                setShowOdds(e.target.checked);
-                writeShowOdds(e.target.checked);
-              }}
-            />
-          </label>
-          )}
+          <button onClick={() => { setMenuOpen(false); setPrefsOpen(true); }} className="btn-ghost w-full justify-start">
+            <BarChart3 size={18} /> Match preferences
+          </button>
           <button disabled={state.phase === "COMPLETED"} onClick={() => setEndConfirm(true)} className="btn-ghost w-full justify-start text-leather disabled:opacity-40">
             <Flag size={18} /> End innings
           </button>

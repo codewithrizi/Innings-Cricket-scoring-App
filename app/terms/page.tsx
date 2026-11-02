@@ -14,6 +14,10 @@ export default function TermsPage() {
         <li>Organisers and captains are responsible for the teams, players and tournaments they create.</li>
         <li>{SITE.name} must not be used for betting or gambling.</li>
       </ul>
+      <h2>Predictions, statistics and fantasy points</h2>
+      <p>
+        Win chance, score projections, match rates, statistics and fantasy points are estimates worked out from the match and are for information and entertainment only. They may be wrong. Innings does not offer betting, wagering, real-money games or prizes, and you must not use the app or its figures for gambling.
+      </p>
       <h2>Accounts</h2>
       <p>Keep your password private. You can delete your account at any time from Account → Delete account. We may remove content or accounts that break these terms.</p>
       <h2>Liability</h2>

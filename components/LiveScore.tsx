@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import TeamLogo from "@/components/TeamLogo";
+import { useMatchPrefs } from "@/components/MatchPrefsSheet";
+import { RATES_ENABLED, oddsLine } from "@/lib/odds";
 import BallIcon from "@/components/BallIcon";
 import { economy, formatOvers, scoreboard, strikeRate, type BallKind, type BallRecord, type MatchState } from "@/lib/scoring-engine";
 import { winProbability } from "@/lib/win-predictor";
@@ -214,6 +216,8 @@ export function ScoreTables({ state }: { state: MatchState }) {
 
 /** "Who will win?" — track record before the first ball, live situation after it. */
 export function WinMeter({ state, records }: { state: MatchState; records?: Record<string, TeamRecord> }) {
+  const prefs = useMatchPrefs();
+  const rate = RATES_ENABLED && prefs.winView === "number" ? oddsLine(state, records) : null;
   const wp = winProbability(state, records);
   const { teamA, teamB } = state.setup;
   const a = wp[teamA.id] ?? 50;
@@ -231,6 +235,14 @@ export function WinMeter({ state, records }: { state: MatchState; records?: Reco
         <span className="text-[16px] font-semibold text-ink">Who will win?</span>
         <span className="text-[12px] text-steel-500">{state.result ? "Final" : started ? "Based on this match" : "Based on past matches"}</span>
       </div>
+      {rate ? (
+        <div className="mt-3 flex items-center gap-3">
+          <span className="rounded-lg bg-amberx/15 px-3 py-1.5 text-[15px] font-bold text-ink">{rate.favouriteShort}</span>
+          <span className="rounded-lg border border-black/10 px-3 py-1.5 text-[17px] font-extrabold text-ink tabular">{rate.back}</span>
+          <span className="rounded-lg border border-black/10 px-3 py-1.5 text-[17px] font-extrabold text-ink tabular">{rate.lay}</span>
+        </div>
+      ) : (
+      <>
       <div className="mt-3 flex justify-between text-[14px] font-bold tabular">
         <span className="text-link">
           {teamA.shortName} {a}%
@@ -243,6 +255,8 @@ export function WinMeter({ state, records }: { state: MatchState; records?: Reco
         <div className="bg-link transition-all duration-700" style={{ width: `${a}%` }} />
         <div className="flex-1 bg-leather transition-all duration-700" />
       </div>
+      </>
+      )}
       {!started && (
         <div className="mt-2.5 space-y-0.5 text-[12px] text-steel-500">
           <p>{line(teamA.id, teamA.shortName)}</p>

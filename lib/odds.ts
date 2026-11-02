@@ -111,24 +111,39 @@ export function sessionLines(state: MatchState): SessionLine[] {
   });
 }
 
-const ODDS_KEY = "innings:show-odds";
+/**
+ * Number view (favourite rate, decimals) is switched off until the app is live on Play.
+ * Turn on later with NEXT_PUBLIC_RATES_ENABLED=true (website setting, no new APK).
+ */
+export const RATES_ENABLED = process.env.NEXT_PUBLIC_RATES_ENABLED === "true";
 
-/** Predictions use cricket terms only, so they are allowed everywhere (app and website). */
-export function oddsAllowed(): boolean {
-  return true;
+export interface MatchPrefs {
+  /** How the win chance is shown */
+  winView: "graph" | "number";
+  /** Runs in this over and the next two */
+  overWise: boolean;
+  /** Runs at 6 / 10 / 15 overs */
+  mid: boolean;
+  /** Runs at the end of the innings */
+  full: boolean;
 }
+export const DEFAULT_PREFS: MatchPrefs = { winView: "graph", overWise: true, mid: true, full: true };
+const PREFS_KEY = "innings:match-prefs";
 
-export function readShowOdds(): boolean {
-  if (!oddsAllowed()) return false;
+export function readPrefs(): MatchPrefs {
   try {
-    return localStorage.getItem(ODDS_KEY) === "1"; // off until the viewer turns it on
+    const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") as Partial<MatchPrefs>;
+    const p = { ...DEFAULT_PREFS, ...raw };
+    if (!RATES_ENABLED) p.winView = "graph";
+    return p;
   } catch {
-    return false;
+    return DEFAULT_PREFS;
   }
 }
-export function writeShowOdds(v: boolean): void {
+export function writePrefs(p: MatchPrefs): void {
   try {
-    localStorage.setItem(ODDS_KEY, v ? "1" : "0");
+    localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+    window.dispatchEvent(new Event("innings:prefs"));
   } catch {
     /* ignore */
   }

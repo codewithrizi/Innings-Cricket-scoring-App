@@ -49,6 +49,15 @@ export default function PrivacyPage() {
       </ul>
       <p>We do not sell your personal information.</p>
 
+      <h2>Match predictions and statistics</h2>
+      <p>
+        Innings shows &quot;Who will win&quot;, score projections (over-wise runs, runs at 6 and 10 overs and at the end of an innings), match rates when they are switched on, tournament statistics and fantasy points. These are worked out only from the
+        balls scored in the match and from teams&apos; past results on Innings. They use no personal information about you, and your choices for these views are saved only on your own phone.
+      </p>
+      <p>
+        They are cricket analysis for fans and are for information only. Innings has no betting, wagering or real-money games: we do not take bets, pay out money, offer prizes or link to betting sites, and the figures must not be used for gambling. Fantasy points are for fun and carry no prize.
+      </p>
+
       <h2>What is public</h2>
       <p>Live matches, scorecards, tournament tables, team pages, club pages and player profiles (name, photo, role, Player ID and statistics) can be seen by anyone. Phone numbers, email addresses and passwords are never shown publicly.</p>
 

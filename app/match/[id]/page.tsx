@@ -8,6 +8,7 @@ import BallFx from "@/components/BallFx";
 import BottomSheet from "@/components/BottomSheet";
 import MatchGraphs from "@/components/MatchGraphs";
 import OddsPanel from "@/components/OddsPanel";
+import MatchPrefsPanel from "@/components/MatchPrefsSheet";
 import { BallDot, ScoreBand, ScoreTables, WinMeter } from "@/components/LiveScore";
 import { useMatchChannel, type MatchSnapshot } from "@/hooks/useMatchChannel";
 import { useTeamRecords } from "@/hooks/useTeamRecords";
@@ -16,7 +17,6 @@ import CommentaryFeed from "@/components/CommentaryFeed";
 import TeamLogo from "@/components/TeamLogo";
 import { StickyAdBar } from "@/components/SafeAdSlot";
 import { loadMatch, type StoredMatch } from "@/lib/local-matches";
-import { oddsAllowed, readShowOdds, writeShowOdds } from "@/lib/odds";
 import { economy, formatOvers, replay, strikeRate, type BallRecord, type MatchState } from "@/lib/scoring-engine";
 
 type Tab = "live" | "scorecard" | "commentary" | "graphs";
@@ -34,14 +34,12 @@ export default function LiveMatchPage() {
   const [notFound, setNotFound] = useState(false);
   const [tab, setTab] = useState<Tab>("live");
   const [lang, setLang] = useState<CommentaryLang>("en");
-  const [showOdds, setShowOdds] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [fx, setFx] = useState<{ ball: BallRecord | null; nonce: number }>({ ball: null, nonce: 0 });
   const { snapshot, connected } = useMatchChannel(id, "spectator");
 
   useEffect(() => {
     setLocal(loadMatch(id));
-    setShowOdds(readShowOdds());
     try {
       setLang((localStorage.getItem("innings:commentary-lang") as CommentaryLang) || "en");
     } catch {
@@ -193,7 +191,7 @@ export default function LiveMatchPage() {
           <div className="mt-2">
             <WinMeter state={state} records={records} />
           </div>
-          {showOdds && (
+          {(
             <div className="mt-2">
               <OddsPanel state={state} records={records} />
             </div>
@@ -224,26 +222,8 @@ export default function LiveMatchPage() {
 
       <StickyAdBar />
 
-      <BottomSheet open={settingsOpen} title="Settings" onClose={() => setSettingsOpen(false)}>
-        {oddsAllowed() ? (
-        <label className="flex items-center justify-between rounded-xl border border-black/10 bg-white px-5 py-3.5">
-          <span>
-            <span className="block text-[15px] font-semibold text-ink">Match rates</span>
-            <span className="block text-[12px] text-steel-500">Favourite rate, over-wise runs and runs at 6, 10 overs, worked out from the match</span>
-          </span>
-          <input
-            type="checkbox"
-            className="h-5 w-5 accent-[#1A6FE0]"
-            checked={showOdds}
-            onChange={(e) => {
-              setShowOdds(e.target.checked);
-              writeShowOdds(e.target.checked);
-            }}
-          />
-        </label>
-        ) : (
-          <p className="text-[14px] text-steel-500">No settings available.</p>
-        )}
+      <BottomSheet open={settingsOpen} title="Match preferences" onClose={() => setSettingsOpen(false)}>
+        <MatchPrefsPanel />
       </BottomSheet>
     </div>
   );

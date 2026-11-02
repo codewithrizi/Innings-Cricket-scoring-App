@@ -1,42 +1,31 @@
-import { oddsLine, overLines, sessionLines } from "@/lib/odds";
+"use client";
+
+import { overLines, sessionLines } from "@/lib/odds";
 import type { MatchState } from "@/lib/scoring-engine";
 import type { TeamRecord } from "@/hooks/useTeamRecords";
+import { useMatchPrefs } from "@/components/MatchPrefsSheet";
 
-/** Match rate (favourite, low–high) plus over-by-over and checkpoint run lines. Shown only when switched on. */
-export default function OddsPanel({ state, records }: { state: MatchState; records?: Record<string, TeamRecord> }) {
-  const line = oddsLine(state, records);
-  const totals = sessionLines(state);
-  const overs = overLines(state);
-  if (!line && totals.length === 0) return null;
+/** Score projection: over-wise runs and runs at overs, filtered by the viewer's match preferences. */
+export default function OddsPanel({ state }: { state: MatchState; records?: Record<string, TeamRecord> }) {
+  const prefs = useMatchPrefs();
+  if (state.result) return null;
   const inn = state.innings[state.currentInningsIndex];
+  if (inn.isSuperOver) return null;
   const { teamA, teamB, rules } = state.setup;
   const batting = teamA.id === inn.battingTeamId ? teamA : teamB;
+  const overs = prefs.overWise ? overLines(state) : [];
+  const totals = sessionLines(state).filter((s) => (s.over === rules.oversPerInnings ? prefs.full : prefs.mid));
+  if (overs.length === 0 && totals.length === 0) return null;
   return (
     <div className="bg-white px-4 py-4">
       <div className="flex items-center justify-between">
-        <span className="text-[16px] font-semibold text-ink">Match rates</span>
-        <span className="text-[11px] text-steel-500">Worked out from the match</span>
+        <span className="text-[16px] font-semibold text-ink">Score projection</span>
+        <span className="text-[11px] text-steel-500">{batting.shortName} batting · from the match so far</span>
       </div>
-
-      {line && (
-        <div className="mt-3 flex items-center gap-3">
-          <span className="text-[12px] font-semibold text-steel-500">Favourite</span>
-          <span className="text-[15px] font-bold text-ink">{line.favouriteShort}</span>
-          <span className="flex overflow-hidden rounded-lg tabular">
-            <span className="bg-[#E8F1FF] px-3 py-1.5 text-[17px] font-extrabold text-link">{line.back}</span>
-            <span className="bg-[#FDECEF] px-3 py-1.5 text-[17px] font-extrabold text-leather">{line.lay}</span>
-          </span>
-          <span className="ml-auto text-right text-[11px] leading-tight text-steel-500 tabular">
-            {teamA.shortName} {line.decimal[teamA.id].toFixed(2)}
-            <br />
-            {teamB.shortName} {line.decimal[teamB.id].toFixed(2)}
-          </span>
-        </div>
-      )}
 
       {overs.length > 0 && (
         <>
-          <p className="mt-4 text-[13px] font-semibold text-ink">Over-wise runs · {batting.shortName}</p>
+          <p className="mt-3 text-[13px] font-semibold text-ink">Over-wise runs</p>
           <div className="mt-2 grid grid-cols-3 gap-2">
             {overs.map((o, i) => (
               <div key={o.over} className={`rounded-xl border px-2.5 py-2 text-center ${i === 0 ? "border-pitch/40 bg-pitch/[0.06]" : "border-black/10 bg-white"}`}>
@@ -53,7 +42,7 @@ export default function OddsPanel({ state, records }: { state: MatchState; recor
 
       {totals.length > 0 && (
         <>
-          <p className="mt-4 text-[13px] font-semibold text-ink">Runs at overs · {batting.shortName}</p>
+          <p className="mt-4 text-[13px] font-semibold text-ink">Runs at overs</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {totals.map((s) => (
               <div key={s.over} className={`flex items-center justify-between rounded-xl border px-3 py-2 ${s.actual !== null ? "border-black/[0.06] bg-canvas" : "border-black/10 bg-white"}`}>
