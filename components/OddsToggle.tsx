@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { oddsAllowed, readShowOdds, writeShowOdds } from "@/lib/odds";
 
-/** Website only: show back/lay odds and session runs on match pages. Hidden in the Android app. */
+/** Show match predictions (win chance and projected score) on match pages. */
 export default function OddsToggle() {
   const [allowed, setAllowed] = useState(false);
   const [on, setOn] = useState(false);
@@ -16,8 +16,8 @@ export default function OddsToggle() {
     <section className="metal-card m-4 p-4">
       <label className="flex items-center justify-between gap-4">
         <span>
-          <span className="block text-[16px] font-bold text-ink">Show odds</span>
-          <span className="mt-0.5 block text-[13px] text-steel-500">Back/lay rate and 6 and 10 over session runs on match pages, worked out from the match. For information only.</span>
+          <span className="block text-[16px] font-bold text-ink">Projected score</span>
+          <span className="mt-0.5 block text-[13px] text-steel-500">Projected score after 6, 10 overs and at the end of the innings, worked out from the match.</span>
         </span>
         <input
           type="checkbox"

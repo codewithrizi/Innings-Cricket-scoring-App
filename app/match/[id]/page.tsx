@@ -228,8 +228,8 @@ export default function LiveMatchPage() {
         {oddsAllowed() ? (
         <label className="flex items-center justify-between rounded-xl border border-black/10 bg-white px-5 py-3.5">
           <span>
-            <span className="block text-[15px] font-semibold text-ink">Show odds</span>
-            <span className="block text-[12px] text-steel-500">Back/lay rate and session runs, calculated from the match</span>
+            <span className="block text-[15px] font-semibold text-ink">Projected score</span>
+            <span className="block text-[12px] text-steel-500">Projected score after 6, 10 overs and at the end, worked out from the match</span>
           </span>
           <input
             type="checkbox"

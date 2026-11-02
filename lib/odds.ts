@@ -1,6 +1,7 @@
 /**
- * Informational odds derived from the win-probability model — shown only when the
- * viewer turns on "Show odds" in settings. Nothing here takes or settles bets.
+ * Match predictions (win chance + projected score) derived from the win-probability model.
+ * Plain cricket analytics: no betting terms (no back/lay rates, no "session" lines),
+ * nothing here takes or settles bets.
  */
 import { maxWickets, type BallKind, type MatchState } from "./scoring-engine";
 import { winProbability, type TeamPrior } from "./win-predictor";
@@ -76,20 +77,15 @@ export function sessionLines(state: MatchState): SessionLine[] {
 
 const ODDS_KEY = "innings:show-odds";
 
-/** Odds are web-only: the Play Store app never shows them. */
+/** Predictions use cricket terms only, so they are allowed everywhere (app and website). */
 export function oddsAllowed(): boolean {
-  try {
-    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-    return !cap?.isNativePlatform?.();
-  } catch {
-    return true;
-  }
+  return true;
 }
 
 export function readShowOdds(): boolean {
   if (!oddsAllowed()) return false;
   try {
-    return localStorage.getItem(ODDS_KEY) === "1";
+    return localStorage.getItem(ODDS_KEY) !== "0"; // on unless the viewer turned it off
   } catch {
     return false;
   }
