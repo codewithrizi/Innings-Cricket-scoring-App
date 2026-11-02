@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { BallDot } from "@/components/LiveScore";
 import { commentaryEntry, overHeading, type CommentaryLang, type CommentaryTone } from "@/lib/commentary";
 import type { BallRecord, MatchState } from "@/lib/scoring-engine";
@@ -29,11 +29,16 @@ export default function CommentaryFeed({
   lang: CommentaryLang;
   compact?: boolean;
 }) {
+  // Long matches: draw the latest 30 balls first, more on request (keeps the tab instant).
+  const [limit, setLimit] = useState(30);
+  const shown = items.slice(0, limit);
+  const entries = useMemo(() => shown.map(({ b, idx }) => commentaryEntry(state, idx, b, lang)), [state, lang, shown.length, items]); // eslint-disable-line react-hooks/exhaustive-deps
   if (items.length === 0) return <p className="py-2 text-[14px] text-steel-500">No balls bowled yet.</p>;
   return (
+    <>
     <ol className={compact ? "space-y-1.5" : "divide-y divide-black/[0.06]"}>
-      {items.map(({ b, idx }) => {
-        const e = commentaryEntry(state, idx, b, lang);
+      {shown.map(({ b, idx }, i) => {
+        const e = entries[i];
         const big = e.tone === "wicket" || e.tone === "four" || e.tone === "six";
         return (
           <Fragment key={`${idx}-${b.sequence}`}>
@@ -85,5 +90,11 @@ export default function CommentaryFeed({
         );
       })}
     </ol>
+    {items.length > limit && (
+      <button type="button" onClick={() => setLimit((n) => n + 60)} className="mt-2 w-full rounded-xl py-2.5 text-[14px] font-semibold text-link active:bg-black/[0.04]">
+        Show earlier balls ({items.length - limit} more)
+      </button>
+    )}
+    </>
   );
 }

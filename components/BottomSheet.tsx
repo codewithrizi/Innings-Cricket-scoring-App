@@ -32,7 +32,7 @@ export default function BottomSheet({
     <div className="fixed inset-0 z-[60] flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
       <button
         aria-label="Close"
-        className="absolute inset-0 bg-navy/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-navy/70"
         onClick={() => dismissible && onClose?.()}
         tabIndex={-1}
       />

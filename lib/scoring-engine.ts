@@ -984,11 +984,20 @@ function applyDelivery(state: MatchState, inn: InningsState, ev: DeliveryEvent):
  * (callers should catch and surface `error.message`).
  */
 export function applyEvent(prev: MatchState, ev: ScoringEvent): MatchState {
-  if (prev.phase === "COMPLETED") throw new ScoringError("Match is complete");
-  if (prev.phase === "TIE_DECISION" && ev.kind !== "SUPER_OVER" && ev.kind !== "ACCEPT_TIE") {
+  checkPhase(prev, ev);
+  return applyInPlace(clone(prev), ev);
+}
+
+function checkPhase(state: MatchState, ev: ScoringEvent): void {
+  if (state.phase === "COMPLETED") throw new ScoringError("Match is complete");
+  if (state.phase === "TIE_DECISION" && ev.kind !== "SUPER_OVER" && ev.kind !== "ACCEPT_TIE") {
     throw new ScoringError("The match is tied — choose a super over or end the match");
   }
-  const state = clone(prev);
+}
+
+/** Same as applyEvent but changes `state` directly (no copy). Used by replay for speed. */
+function applyInPlace(state: MatchState, ev: ScoringEvent): MatchState {
+  checkPhase(state, ev);
   state.lastError = null;
   let inn = currentInnings(state);
   const bpo = state.setup.rules.ballsPerOver;
@@ -1092,8 +1101,10 @@ export function applyEvent(prev: MatchState, ev: ScoringEvent): MatchState {
 
 /** Deterministically rebuild state from the setup and the full event log. */
 export function replay(setup: MatchSetup, events: readonly ScoringEvent[]): MatchState {
-  let s = createInitialState(setup);
-  for (const ev of events) s = applyEvent(s, ev);
+  // One working copy updated event by event: linear time, instead of copying the
+  // whole match after every ball (which made long matches slow on phones).
+  const s = createInitialState(setup);
+  for (const ev of events) applyInPlace(s, clone(ev));
   return s;
 }
 

@@ -132,10 +132,12 @@ export default function ScoreMatchPage() {
     setHighContrast(document.documentElement.dataset.contrast === "high");
   }, [matchId]);
 
+  const phaseRef = useRef<string | null>(null);
+  const phaseKey = stored ? `${stored.events.length}` : "";
   // Check now and then whether another phone took over (most likely at the innings break).
-  const phaseNow = stored ? (() => { try { return replay(stored.setup, stored.events).phase; } catch { return null; } })() : null;
   useEffect(() => {
     const key = stored?.scorerKey;
+    const phaseNow = phaseRef.current;
     if (!key || handedOver || phaseNow === "COMPLETED") return;
     let stop = false;
     const check = async () => {
@@ -153,7 +155,7 @@ export default function ScoreMatchPage() {
       stop = true;
       clearInterval(t);
     };
-  }, [matchId, stored?.scorerKey, phaseNow, handedOver]);
+  }, [matchId, stored?.scorerKey, phaseKey, handedOver]);
 
   // Another phone took over scoring → lock this one.
   useEffect(() => {
@@ -174,6 +176,7 @@ export default function ScoreMatchPage() {
   }, [stored]);
 
   const records = useTeamRecords(stored?.setup);
+  phaseRef.current = state?.phase ?? null;
 
   const storedRef = useRef(stored);
   storedRef.current = stored;
@@ -204,7 +207,7 @@ export default function ScoreMatchPage() {
         return;
       }
       setError(null);
-      const prevIdx = replay(stored.setup, stored.events).currentInningsIndex;
+      const prevIdx = state?.currentInningsIndex ?? 0;
       persist({ ...stored, events: res.events, updatedAt: Date.now() });
       navigator.vibrate?.(12);
       if (ev.kind === "DELIVERY") {
@@ -222,7 +225,7 @@ export default function ScoreMatchPage() {
       }
       if (ev.kind === "SUPER_OVER") setBreakAck(true);
     },
-    [stored, persist, speak],
+    [stored, state, persist, speak],
   );
 
   const undo = useCallback(() => {
