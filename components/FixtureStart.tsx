@@ -11,6 +11,8 @@ export interface FixtureTeam {
   id: string;
   name: string;
   shortName: string;
+  logoUrl?: string;
+  color?: string;
   players: { id: string; name: string; isWicketKeeper: boolean; userId?: string }[];
 }
 
@@ -52,6 +54,8 @@ export default function FixtureStart({ fixtureId, tournamentId, title, ball, rul
           id: t.id,
           name: t.name,
           shortName: t.shortName,
+          logoUrl: t.logoUrl,
+          color: t.color,
           players: t.players.filter((p) => l.playing.has(p.id)).map((p) => ({ id: p.id, name: p.name, userId: p.userId, isCaptain: p.id === l.captain, isWicketKeeper: p.id === l.keeper })),
         };
       };

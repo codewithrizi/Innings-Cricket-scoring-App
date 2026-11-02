@@ -1,4 +1,5 @@
 import Link from "next/link";
+import TeamLogo from "@/components/TeamLogo";
 import BallIcon from "@/components/BallIcon";
 import type { LiveSummary } from "@/lib/live-summary";
 import type { BallKind } from "@/lib/scoring-engine";
@@ -38,7 +39,7 @@ export default function LiveMatchCard({ m }: { m: LiveCardData }) {
         {[a, b].map((t) => (
           <div key={t.id} className="flex items-center justify-between">
             <span className={`flex items-center gap-2 text-[15px] ${s.battingTeamId === t.id ? "font-bold text-ink" : "font-medium text-ink-2"}`}>
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-navy text-[10px] font-bold text-white">{t.short}</span>
+              <TeamLogo team={t} size={28} />
               {t.name}
             </span>
             <span className="tabular text-[15px] font-bold text-ink">

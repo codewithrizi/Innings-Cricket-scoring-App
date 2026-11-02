@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import TeamLogo from "@/components/TeamLogo";
 import BallIcon from "@/components/BallIcon";
 import { economy, formatOvers, scoreboard, strikeRate, type BallKind, type BallRecord, type MatchState } from "@/lib/scoring-engine";
 import { winProbability } from "@/lib/win-predictor";
@@ -62,7 +63,11 @@ export function ScoreBand({ state, children }: { state: MatchState; children?: R
       <div className="navy-band relative overflow-hidden px-4 pb-3 pt-3">
         <div className="flex items-center gap-3">
           <div className="relative">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-[13px] font-extrabold ring-2 ring-accent/70">{sb.battingTeam.shortName}</span>
+            {sb.battingTeam.logoUrl ? (
+              <TeamLogo team={sb.battingTeam} size={56} className="ring-2 ring-accent/70" />
+            ) : (
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-[13px] font-extrabold ring-2 ring-accent/70">{sb.battingTeam.shortName}</span>
+            )}
             <BallIcon kind={kind} size={22} className="absolute -bottom-1 -right-1" />
           </div>
           <div className="min-w-0 flex-1">

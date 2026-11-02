@@ -5,7 +5,7 @@ import { winProbability, type TeamPrior } from "./win-predictor";
 export interface LiveSummary {
   status: "LIVE" | "INNINGS_BREAK" | "COMPLETED" | "UPCOMING";
   battingTeamId: string | null;
-  teams: { id: string; name: string; short: string; runs: number | null; wickets: number | null; overs: string | null }[];
+  teams: { id: string; name: string; short: string; logoUrl?: string; color?: string; runs: number | null; wickets: number | null; overs: string | null }[];
   crr: number | null;
   target: number | null;
   need: { runs: number; balls: number } | null;
@@ -21,7 +21,7 @@ export function summarize(state: MatchState, priors?: Record<string, TeamPrior |
   const started = state.innings.some((i) => i.balls.length > 0 || Object.keys(i.batters).length > 0);
   const teams = [teamA, teamB].map((t) => {
     const inn = state.innings.find((i) => i.battingTeamId === t.id && (i.balls.length > 0 || Object.keys(i.batters).length > 0));
-    return { id: t.id, name: t.name, short: t.shortName, runs: inn ? inn.runs : null, wickets: inn ? inn.wickets : null, overs: inn ? formatOvers(inn.legalBalls, bpo) : null };
+    return { id: t.id, name: t.name, short: t.shortName, logoUrl: t.logoUrl, color: t.color, runs: inn ? inn.runs : null, wickets: inn ? inn.wickets : null, overs: inn ? formatOvers(inn.legalBalls, bpo) : null };
   });
   const sb = scoreboard(state);
   const inn = state.innings[state.currentInningsIndex];

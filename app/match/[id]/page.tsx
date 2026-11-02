@@ -13,6 +13,7 @@ import { useMatchChannel, type MatchSnapshot } from "@/hooks/useMatchChannel";
 import { useTeamRecords } from "@/hooks/useTeamRecords";
 import { type CommentaryLang } from "@/lib/commentary";
 import CommentaryFeed from "@/components/CommentaryFeed";
+import TeamLogo from "@/components/TeamLogo";
 import { StickyAdBar } from "@/components/SafeAdSlot";
 import { loadMatch, type StoredMatch } from "@/lib/local-matches";
 import { oddsAllowed, readShowOdds, writeShowOdds } from "@/lib/odds";
@@ -265,9 +266,12 @@ function Scorecard({ state }: { state: MatchState }) {
         return (
           <section key={inn.number} className="bg-white">
             <div className="flex items-center justify-between bg-navy-2 px-4 py-3 text-white">
-              <span className="font-bold">
-                {team.name}
-                {inn.isSuperOver ? " · Super Over" : ""}
+              <span className="flex min-w-0 items-center gap-2 font-bold">
+                <TeamLogo team={team} size={26} />
+                <span className="truncate">
+                  {team.name}
+                  {inn.isSuperOver ? " · Super Over" : ""}
+                </span>
               </span>
               <span className="font-bold tabular">
                 {inn.runs}-{inn.wickets} <span className="font-normal text-white/60">({formatOvers(inn.legalBalls, bpo)})</span>

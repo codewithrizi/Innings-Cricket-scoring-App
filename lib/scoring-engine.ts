@@ -154,6 +154,9 @@ export interface TeamSetup {
   id: string;
   name: string;
   shortName: string;
+  /** Team logo (hosted https URL only, never inline data) and colour, shown on scorecards. */
+  logoUrl?: string;
+  color?: string;
   players: PlayerRef[];
 }
 

@@ -37,6 +37,8 @@ export default async function FixtureStartPage({ params }: { params: Promise<{ i
     id: tm.id,
     name: tm.name,
     shortName: tm.shortName,
+    logoUrl: tm.logoUrl && tm.logoUrl.startsWith("https://") ? tm.logoUrl : undefined,
+    color: tm.primaryColor,
     players: tm.squad.map((p) => ({ id: p.id, name: p.displayName, isWicketKeeper: p.speciality === "WICKET_KEEPER", userId: p.userId ?? undefined })),
   });
   const extras = { ...DEFAULT_EXTRAS, ...((t.extrasConfig as Partial<ExtrasConfig>) ?? {}) };

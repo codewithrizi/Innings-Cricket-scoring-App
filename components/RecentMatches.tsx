@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import TeamLogo from "@/components/TeamLogo";
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { deleteMatch, listMatchIds, loadMatch } from "@/lib/local-matches";
@@ -75,7 +76,10 @@ export default function RecentMatches({ limit, manage = false }: { limit?: numbe
                     const inn = s.innings.find((i) => i.battingTeamId === t.id && (i.balls.length > 0 || Object.keys(i.batters).length > 0));
                     return (
                       <div key={t.id} className="flex justify-between text-[15px] tabular">
-                        <span className={s.result?.winnerTeamId === t.id ? "font-bold text-ink" : "text-steel-300"}>{t.name}</span>
+                        <span className={`flex min-w-0 items-center gap-2 ${s.result?.winnerTeamId === t.id ? "font-bold text-ink" : "text-steel-300"}`}>
+                          <TeamLogo team={t} size={22} />
+                          <span className="truncate">{t.name}</span>
+                        </span>
                         <span className="font-semibold">{inn ? `${inn.runs}/${inn.wickets} (${formatOvers(inn.legalBalls, bpo)})` : "—"}</span>
                       </div>
                     );
