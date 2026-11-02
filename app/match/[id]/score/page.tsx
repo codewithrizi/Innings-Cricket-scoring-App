@@ -558,8 +558,8 @@ export default function ScoreMatchPage() {
           {oddsAllowed() && (
           <label className="flex items-center justify-between rounded-xl border border-black/10 bg-white px-5 py-3.5">
             <span>
-              <span className="block text-[15px] font-semibold text-ink">Projected score</span>
-              <span className="block text-[12px] text-steel-500">Projected score after 6, 10 overs and at the end, worked out from the match</span>
+              <span className="block text-[15px] font-semibold text-ink">Match rates</span>
+              <span className="block text-[12px] text-steel-500">Favourite rate, over-wise runs and runs at 6, 10 overs, worked out from the match</span>
             </span>
             <input
               type="checkbox"

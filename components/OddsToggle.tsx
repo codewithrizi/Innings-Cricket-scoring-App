@@ -16,8 +16,8 @@ export default function OddsToggle() {
     <section className="metal-card m-4 p-4">
       <label className="flex items-center justify-between gap-4">
         <span>
-          <span className="block text-[16px] font-bold text-ink">Projected score</span>
-          <span className="mt-0.5 block text-[13px] text-steel-500">Projected score after 6, 10 overs and at the end of the innings, worked out from the match.</span>
+          <span className="block text-[16px] font-bold text-ink">Match rates</span>
+          <span className="mt-0.5 block text-[13px] text-steel-500">Favourite rate, over-wise runs and runs at 6, 10 overs on match pages, worked out from the match. For information only.</span>
         </span>
         <input
           type="checkbox"

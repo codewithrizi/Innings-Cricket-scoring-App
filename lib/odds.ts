@@ -1,7 +1,6 @@
 /**
- * Match predictions (win chance + projected score) derived from the win-probability model.
- * Plain cricket analytics: no betting terms (no back/lay rates, no "session" lines),
- * nothing here takes or settles bets.
+ * Match rates and run lines derived from the win-probability model, shown with plain
+ * cricket labels. For information only: nothing here takes or settles bets.
  */
 import { maxWickets, type BallKind, type MatchState } from "./scoring-engine";
 import { winProbability, type TeamPrior } from "./win-predictor";
@@ -44,9 +43,9 @@ export interface SessionLine {
   high: number | null;
 }
 
-export function sessionLines(state: MatchState): SessionLine[] {
+/** Expected runs per over from here: blends the current rate with the ball type's usual rate, scaled by wickets in hand. */
+function expectedRpo(state: MatchState): number {
   const inn = state.innings[state.currentInningsIndex];
-  if (inn.isSuperOver) return [];
   const { rules } = state.setup;
   const bpo = rules.ballsPerOver;
   const kind: BallKind = state.setup.ballType ?? (rules.singleBatter ? "PUFF" : "TENNIS");
@@ -54,7 +53,43 @@ export function sessionLines(state: MatchState): SessionLine[] {
   const maxW = maxWickets(state, inn);
   const resource = Math.pow(Math.max(0, maxW - inn.wickets) / Math.max(1, maxW), 0.55);
   const crr = inn.legalBalls ? (inn.runs / inn.legalBalls) * bpo : par;
-  const rate = (inn.legalBalls < bpo ? 0.35 * crr + 0.65 * par : 0.6 * crr + 0.4 * par) * (0.55 + 0.45 * resource);
+  return (inn.legalBalls < bpo ? 0.35 * crr + 0.65 * par : 0.6 * crr + 0.4 * par) * (0.55 + 0.45 * resource);
+}
+
+export interface OverLine {
+  over: number; // 1-based
+  /** Runs so far in this over (current over only) */
+  sofar: number | null;
+  low: number;
+  high: number;
+}
+
+/** Runs expected in the current over and the next two (over-by-over lines). */
+export function overLines(state: MatchState): OverLine[] {
+  const inn = state.innings[state.currentInningsIndex];
+  if (inn.isSuperOver || inn.isComplete || state.result) return [];
+  const { rules } = state.setup;
+  const bpo = rules.ballsPerOver;
+  const rpo = expectedRpo(state);
+  const cur = Math.floor(inn.legalBalls / bpo); // 0-based over in progress
+  const inOver = inn.legalBalls % bpo;
+  const sofar = inn.balls.filter((b) => b.overNumber === cur).reduce((a, b) => a + b.totalRuns, 0);
+  const out: OverLine[] = [];
+  for (let o = cur; o < Math.min(rules.oversPerInnings, cur + 3); o++) {
+    const left = o === cur ? (bpo - inOver) / bpo : 1;
+    const base = (o === cur ? sofar : 0) + rpo * left;
+    const spread = Math.max(1, Math.round(1 + left * 1.2));
+    out.push({ over: o + 1, sofar: o === cur && inOver > 0 ? sofar : null, low: Math.max(o === cur ? sofar : 0, Math.round(base) - spread), high: Math.round(base) + spread });
+  }
+  return out;
+}
+
+export function sessionLines(state: MatchState): SessionLine[] {
+  const inn = state.innings[state.currentInningsIndex];
+  if (inn.isSuperOver) return [];
+  const { rules } = state.setup;
+  const bpo = rules.ballsPerOver;
+  const rate = expectedRpo(state);
 
   // Running total at the end of each completed over
   const totals: number[] = [];
@@ -71,7 +106,8 @@ export function sessionLines(state: MatchState): SessionLine[] {
     if (inn.isComplete) return { over, actual: inn.runs, low: null, high: null };
     const projected = inn.runs + ((ballsAt - inn.legalBalls) / bpo) * rate;
     const spread = Math.max(1, Math.round(((ballsAt - inn.legalBalls) / bpo) * 0.6));
-    return { over, actual: null, low: Math.round(projected) - spread, high: Math.round(projected) + spread };
+    const cap = inn.target ?? Infinity; // a chase stops at the target
+    return { over, actual: null, low: Math.min(cap, Math.round(projected) - spread), high: Math.min(cap, Math.round(projected) + spread) };
   });
 }
 
@@ -85,7 +121,7 @@ export function oddsAllowed(): boolean {
 export function readShowOdds(): boolean {
   if (!oddsAllowed()) return false;
   try {
-    return localStorage.getItem(ODDS_KEY) !== "0"; // on unless the viewer turned it off
+    return localStorage.getItem(ODDS_KEY) === "1"; // off until the viewer turns it on
   } catch {
     return false;
   }
