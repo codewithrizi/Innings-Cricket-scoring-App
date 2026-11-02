@@ -105,6 +105,27 @@ for perm in ["android.permission.ACCESS_NETWORK_STATE", "android.permission.VIBR
         s = s.replace('<uses-permission android:name="android.permission.INTERNET" />', f'<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="{perm}" />')
 write(man, s)
 
+# ── Deep link for Google sign-in (innings://auth) ──
+if 'android:scheme="innings"' not in s:
+    s = s.replace(
+        """                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+""",
+        """                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Google sign-in returns here from the Chrome tab -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="innings" android:host="auth" />
+            </intent-filter>
+""",
+        1,
+    )
+write(man, s)
+
 # ── app/build.gradle: version from CI + signing configs ──
 bg_path = os.path.join(APP, "build.gradle")
 s = read(bg_path)

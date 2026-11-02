@@ -8,6 +8,7 @@ import IOSBottomNav from "@/components/IOSBottomNav";
 import ContrastBoot from "@/components/ContrastBoot";
 import SplashIntro from "@/components/SplashIntro";
 import ErrorReporter from "@/components/ErrorReporter";
+import AppAuthBridge from "@/components/AppAuthBridge";
 
 export const metadata: Metadata = {
   title: { default: "Innings — Cricket Scoring", template: "%s · Innings" },
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="font-sans">
         <ErrorReporter />
+        <AppAuthBridge />
         <SplashIntro />
         <main className="mx-auto min-h-[100dvh] w-full max-w-md pb-[calc(96px+env(safe-area-inset-bottom))]">{children}</main>
         <IOSBottomNav />

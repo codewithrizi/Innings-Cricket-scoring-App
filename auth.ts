@@ -12,6 +12,7 @@ const credentialsSchema = z.object({
   password: z.string().min(6).max(128),
 });
 
+export const authSecret = process.env.AUTH_SECRET || process.env.SUPABASE_JWT_SECRET;
 export const googleEnabled = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
 
 const providers: NextAuthConfig["providers"] = [
@@ -40,7 +41,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   // Credentials provider requires JWT sessions.
   session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 60 },
   // Falls back to the server-only JWT secret synced by the Supabase ↔ Vercel integration.
-  secret: process.env.AUTH_SECRET || process.env.SUPABASE_JWT_SECRET,
+  secret: authSecret,
   trustHost: true,
   pages: { signIn: "/login" },
   providers,
