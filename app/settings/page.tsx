@@ -1,5 +1,6 @@
 import PageHeader from "@/components/PageHeader";
 import ThemePicker from "@/components/ThemePicker";
+import OddsToggle from "@/components/OddsToggle";
 
 export const metadata = { title: "Settings" };
 
@@ -12,6 +13,7 @@ export default function SettingsPage() {
         <p className="mb-3 mt-0.5 text-[13px] text-steel-500">Pick the look you like. It changes straight away.</p>
         <ThemePicker />
       </section>
+      <OddsToggle />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import "./globals.css";
 import IOSBottomNav from "@/components/IOSBottomNav";
 import ContrastBoot from "@/components/ContrastBoot";
 import SplashIntro from "@/components/SplashIntro";
+import ErrorReporter from "@/components/ErrorReporter";
 
 export const metadata: Metadata = {
   title: { default: "Innings — Cricket Scoring", template: "%s · Innings" },
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ContrastBoot />
       </head>
       <body className="font-sans">
+        <ErrorReporter />
         <SplashIntro />
         <main className="mx-auto min-h-[100dvh] w-full max-w-md pb-[calc(96px+env(safe-area-inset-bottom))]">{children}</main>
         <IOSBottomNav />

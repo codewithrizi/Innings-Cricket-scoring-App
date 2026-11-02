@@ -753,3 +753,17 @@ model PlayerStat {
 
   @@map("player_stats")
 }
+
+/// Crash reports sent by the app (message + where it happened); no personal data
+model ClientError {
+  id        String   @id @default(cuid())
+  message   String
+  stack     String?
+  url       String?
+  userAgent String?
+  buildId   String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("client_errors")
+}
