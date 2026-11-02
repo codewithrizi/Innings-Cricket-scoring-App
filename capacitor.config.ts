@@ -35,8 +35,8 @@ const config: CapacitorConfig = {
       androidScaleType: "CENTER_INSIDE",
     },
     AdMob: {
-      // Google's official sample App ID. Replace with your own before publishing to Play.
-      appId: "ca-app-pub-3940256099942544~3347511713",
+      // Innings AdMob App ID (public, ships inside the APK).
+      appId: "ca-app-pub-3849983574472084~6047054006",
     },
   },
 };

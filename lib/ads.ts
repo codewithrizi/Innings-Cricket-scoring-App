@@ -12,9 +12,9 @@
  */
 
 export const ADMOB_IDS = {
-  banner: process.env.NEXT_PUBLIC_ADMOB_BANNER_ID || "ca-app-pub-3940256099942544/6300978111",
-  interstitial: process.env.NEXT_PUBLIC_ADMOB_INTERSTITIAL_ID || "ca-app-pub-3940256099942544/1033173712",
-  testing: (process.env.NEXT_PUBLIC_ADMOB_TESTING ?? "true") !== "false",
+  banner: process.env.NEXT_PUBLIC_ADMOB_BANNER_ID || "ca-app-pub-3849983574472084/9973644544",
+  interstitial: process.env.NEXT_PUBLIC_ADMOB_INTERSTITIAL_ID || "ca-app-pub-3849983574472084/5379793410",
+  testing: process.env.NEXT_PUBLIC_ADMOB_TESTING === "true",
 };
 
 const MIN_INTERSTITIAL_GAP_MS = 4 * 60 * 1000;

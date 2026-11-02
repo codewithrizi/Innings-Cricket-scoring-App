@@ -13,7 +13,7 @@ A = os.path.join(ROOT, "android")
 APP = os.path.join(A, "app")
 RES = os.path.join(APP, "src", "main", "res")
 BR = os.path.join(ROOT, "assets", "branding")
-ADMOB_APP_ID = os.environ.get("ADMOB_APP_ID", "ca-app-pub-3940256099942544~3347511713")
+ADMOB_APP_ID = os.environ.get("ADMOB_APP_ID", "ca-app-pub-3849983574472084~6047054006")
 
 
 def read(p):
