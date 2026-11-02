@@ -63,12 +63,15 @@ export default function IOSBottomNav() {
   if (pathname.endsWith("/score") && pathname.startsWith("/match/")) return null;
   if (pathname === "/get-app") return null;
   const scoreActive = pending ? pending === "/score" : pathname === "/score";
+  // Watching a match: no floating Score button over the scorecard
+  const watching = pathname.startsWith("/match/");
   return (
     <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-50 border-t border-black/10 bg-white" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
       <div className="mx-auto flex h-[62px] max-w-md items-stretch px-2">
         {LEFT.map((t) => (
           <TabItem key={t.href} tab={t} active={isActive(t)} live={t.href === "/matches" && live} onTap={setPending} />
         ))}
+        {!watching && (
         <div className="relative flex flex-1 justify-center">
           <Link
             href="/score"
@@ -80,6 +83,7 @@ export default function IOSBottomNav() {
           </Link>
           <span className={`absolute bottom-[7px] text-[10px] font-bold ${scoreActive ? "text-pitch" : "text-steel-500"}`}>Score</span>
         </div>
+        )}
         {RIGHT.map((t) => (
           <TabItem key={t.href} tab={t} active={isActive(t)} onTap={setPending} />
         ))}
