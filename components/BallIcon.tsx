@@ -32,9 +32,9 @@ export default function BallIcon({ kind, size = 56, className = "" }: { kind: Ba
           )}
           {kind === "TAPE" && (
             <>
-              <stop offset="0%" stopColor="#8FD0FF" />
-              <stop offset="45%" stopColor="#2A7DF0" />
-              <stop offset="100%" stopColor="#082F78" />
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="50%" stopColor="#EEF1F4" />
+              <stop offset="100%" stopColor="#9EA6B0" />
             </>
           )}
           {kind === "PUFF" && (
@@ -66,21 +66,25 @@ export default function BallIcon({ kind, size = 56, className = "" }: { kind: Ba
           </>
         )}
         {kind === "TAPE" && (
-          // A tennis ball wound in electrical tape: wide overlapping strips in two directions, shiny plastic
-          <>
-            {[-24, 62].map((angle, a) => (
-              <g key={angle} transform={`rotate(${angle} 32 32)`}>
-                {[-13, -1, 11].map((y, i) => (
-                  <g key={y}>
-                    <path d={`M0 ${32 + y} Q32 ${32 + y + 6} 64 ${32 + y} L64 ${32 + y + 12} Q32 ${32 + y + 18} 0 ${32 + y + 12} Z`} fill="#0B3F9A" opacity={a === 0 ? (i % 2 ? 0.16 : 0.08) : 0.1} />
-                    <path d={`M0 ${32 + y} Q32 ${32 + y + 6} 64 ${32 + y}`} stroke="#05245F" strokeWidth="0.9" fill="none" opacity={a === 0 ? 0.45 : 0.3} />
-                    <path d={`M0 ${32 + y + 0.9} Q32 ${32 + y + 6.9} 64 ${32 + y + 0.9}`} stroke="#DDEEFF" strokeWidth="0.6" fill="none" opacity={a === 0 ? 0.5 : 0.35} />
-                  </g>
-                ))}
+          // White tape ball: tape strips run pole to pole like orange segments, one band wraps round the lower half
+          <g transform="translate(32 32) rotate(-38)">
+            {[9, 18, 24].flatMap((rx) => [1, 0].map((sweep) => (
+              <g key={`${rx}-${sweep}`}>
+                <path d={`M0 -26 A${rx} 26 0 0 ${sweep} 0 26`} stroke="#8C949E" strokeWidth="0.8" fill="none" opacity="0.55" />
+                <path d={`M0 -26 A${rx + 0.9} 26 0 0 ${sweep} 0 26`} stroke="#FFFFFF" strokeWidth="0.7" fill="none" opacity="0.9" />
               </g>
-            ))}
-            <path d="M20 40 l2.2 0.8 M42 22 l1.8 1.8 M40 46 l2.4 -0.6" stroke="#EAF4FF" strokeWidth="0.7" strokeLinecap="round" opacity="0.5" />
-          </>
+            )))}
+            {[8, 15].map((h) => {
+              const r = Math.sqrt(26 * 26 - h * h);
+              return (
+                <g key={h}>
+                  <path d={`M${-r} ${h} A${r} 5 0 0 0 ${r} ${h}`} stroke="#7F8892" strokeWidth="0.9" fill="none" opacity="0.65" />
+                  <path d={`M${-r} ${h - 1} A${r} 5 0 0 0 ${r} ${h - 1}`} stroke="#FFFFFF" strokeWidth="0.8" fill="none" opacity="0.9" />
+                </g>
+              );
+            })}
+            <path d="M-24.7 8 A24.7 5 0 0 0 24.7 8 L21.3 15 A21.3 5 0 0 1 -21.3 15 Z" fill="#E4E8EC" opacity="0.9" />
+          </g>
         )}
         {kind === "PUFF" && (
           <>
@@ -102,7 +106,9 @@ export default function BallIcon({ kind, size = 56, className = "" }: { kind: Ba
       {kind === "TAPE" && (
         <>
           <path d="M14 28 Q17 15 30 10" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" fill="none" opacity="0.8" />
-          <path d="M44 50 Q50 45 53 38" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" fill="none" opacity="0.35" />
+          {[[22, 22], [25, 25], [20, 27], [24, 19]].map(([x, y], i) => (
+            <circle key={i} cx={x} cy={y} r={i % 2 ? 0.7 : 0.5} fill="#8A6A4A" opacity="0.45" />
+          ))}
         </>
       )}
     </svg>
