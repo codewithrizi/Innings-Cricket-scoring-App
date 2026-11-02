@@ -1142,7 +1142,8 @@ export function tryApply(
 // ── Quick-keypad event builders ──────────────────────────────────────────────
 
 export const Keypad = {
-  runs: (n: 0 | 1 | 2 | 3 | 4 | 6): DeliveryEvent => ({ kind: "DELIVERY", batRuns: n, extra: "NONE" }),
+  /** 5 and 7 = runs including overthrows (not boundaries) */
+  runs: (n: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7): DeliveryEvent => ({ kind: "DELIVERY", batRuns: n, extra: "NONE" }),
   wide: (ran = 0): DeliveryEvent => ({ kind: "DELIVERY", batRuns: 0, extra: "WIDE", extraRuns: ran }),
   noBall: (batRuns = 0): DeliveryEvent => ({ kind: "DELIVERY", batRuns, extra: "NO_BALL" }),
   bye: (n: number): DeliveryEvent => ({ kind: "DELIVERY", batRuns: 0, extra: "BYE", extraRuns: n }),

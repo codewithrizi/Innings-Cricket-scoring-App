@@ -107,6 +107,7 @@ export default function ScoreMatchPage() {
   const [wdOpen, setWdOpen] = useState(false);
   const [sixOutOpen, setSixOutOpen] = useState(false);
   const [byeOpen, setByeOpen] = useState<null | "BYE" | "LEG_BYE">(null);
+  const [moreRunsOpen, setMoreRunsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [graphOpen, setGraphOpen] = useState(false);
   const [endConfirm, setEndConfirm] = useState(false);
@@ -400,7 +401,10 @@ export default function ScoreMatchPage() {
           </div>
         ) : (
           <>
-            <div className="mb-2 grid grid-cols-3 gap-2">
+            <div className="mb-2 grid grid-cols-4 gap-2">
+              <button disabled={!canScore} onClick={() => setMoreRunsOpen(true)} className="btn-ghost !px-2 !py-2 text-[13px] font-bold disabled:opacity-40" title="5 or 7 runs, overthrows">
+                5 / 7
+              </button>
               <button disabled={!canScore} onClick={() => commit({ kind: "SWAP_STRIKE" })} className="btn-ghost !py-2 text-[13px] disabled:opacity-40">
                 <ArrowLeftRight size={15} /> Swap
               </button>
@@ -479,9 +483,27 @@ export default function ScoreMatchPage() {
           commit(e);
         }}
       />
+      <BottomSheet open={moreRunsOpen} title="More runs" subtitle="Runs off the bat including overthrows. These are not boundaries." onClose={() => setMoreRunsOpen(false)}>
+        <div className="grid grid-cols-2 gap-2">
+          {([5, 7] as const).map((n) => (
+            <KeyBtn
+              key={n}
+              onClick={() => {
+                setMoreRunsOpen(false);
+                commit(Keypad.runs(n));
+              }}
+            >
+              <span className="flex flex-col items-center leading-none">
+                {n}
+                <span className="mt-1 font-sans text-[11px] font-bold text-steel-500">{n === 5 ? "e.g. 1 + 4 overthrow" : "e.g. 3 + 4 overthrow"}</span>
+              </span>
+            </KeyBtn>
+          ))}
+        </div>
+      </BottomSheet>
       <BottomSheet open={nbOpen} title="No ball" subtitle="Runs off the bat (no-ball penalty is added automatically)" onClose={() => setNbOpen(false)}>
-        <div className="grid grid-cols-3 gap-2">
-          {[0, 1, 2, 3, 4, 6].map((n) => (
+        <div className="grid grid-cols-4 gap-2">
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => (
             <KeyBtn
               key={n}
               tone={n === 4 ? "four" : n === 6 ? "six" : undefined}
@@ -496,8 +518,8 @@ export default function ScoreMatchPage() {
         </div>
       </BottomSheet>
       <BottomSheet open={wdOpen} title="Wide + runs" subtitle="Runs completed by the batters on the wide" onClose={() => setWdOpen(false)}>
-        <div className="grid grid-cols-5 gap-2">
-          {[0, 1, 2, 3, 4].map((n) => (
+        <div className="grid grid-cols-3 gap-2">
+          {[0, 1, 2, 3, 4, 5].map((n) => (
             <KeyBtn
               key={n}
               tone="extra"
@@ -512,8 +534,8 @@ export default function ScoreMatchPage() {
         </div>
       </BottomSheet>
       <BottomSheet open={byeOpen !== null} title={byeOpen === "LEG_BYE" ? "Leg byes" : "Byes"} subtitle="Runs completed" onClose={() => setByeOpen(null)}>
-        <div className="grid grid-cols-4 gap-2">
-          {[1, 2, 3, 4].map((n) => (
+        <div className="grid grid-cols-3 gap-2">
+          {[1, 2, 3, 4, 5, 7].map((n) => (
             <KeyBtn
               key={n}
               onClick={() => {

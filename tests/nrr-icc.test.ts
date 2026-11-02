@@ -62,3 +62,15 @@ console.log("nrr-icc: all assertions passed ✔");
   assert.equal(ab.result?.type, "NO_RESULT");
   console.log("abandon: ok ✔");
 }
+
+// 5 and 7 runs (overthrows): count to the batter, not boundaries, odd runs swap strike
+{
+  const st = replay(setup, [...ev.slice(0, 1), Keypad.runs(5), Keypad.runs(7)]);
+  const inn = st.innings[0];
+  assert.equal(inn.runs, 12);
+  assert.equal(inn.balls[0].isBoundary, false);
+  assert.equal(inn.batters["a1"].runs, 5);
+  assert.equal(inn.batters["a2"].runs, 7);
+  assert.equal(inn.strikerId, "a1"); // swapped twice
+  console.log("overthrows: ok ✔");
+}
