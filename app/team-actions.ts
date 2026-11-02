@@ -1,5 +1,7 @@
 "use server";
 
+import { isTournamentAdmin } from "@/lib/tournament-admin";
+
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -86,7 +88,7 @@ export async function reviewTeam(teamId: string, decision: "APPROVE" | "REJECT",
   if (!hasDatabase) return { error: "Database is not connected yet." };
   const userId = await requireUserId();
   const team = await prisma.tournamentTeam.findUnique({ where: { id: teamId }, include: { tournament: { select: { organizerId: true, id: true } } } });
-  if (!team || team.tournament.organizerId !== userId) return { error: "Only the tournament admin can review teams." };
+  if (!team || !(await isTournamentAdmin(userId, team.tournamentId))) return { error: "Only the tournament admin can review teams." };
   const note = String(form.get("note") ?? "").trim().slice(0, 600);
   if (decision === "REJECT" && note.length < 3) return { error: "Write what the captain needs to change." };
   await prisma.tournamentTeam.update({
@@ -103,7 +105,7 @@ export async function reviewTeam(teamId: string, decision: "APPROVE" | "REJECT",
 export async function setTeamPool(teamId: string, form: FormData): Promise<void> {
   const userId = await requireUserId();
   const team = await prisma.tournamentTeam.findUnique({ where: { id: teamId }, include: { tournament: { select: { organizerId: true, id: true } } } });
-  if (!team || team.tournament.organizerId !== userId) return;
+  if (!team || !(await isTournamentAdmin(userId, team.tournament.id))) return;
   const groupId = String(form.get("groupId") ?? "") || null;
   await prisma.tournamentTeam.update({ where: { id: teamId }, data: { groupId } });
   revalidatePath(`/leagues/${team.tournament.id}`);
@@ -112,7 +114,7 @@ export async function setTeamPool(teamId: string, form: FormData): Promise<void>
 export async function addPool(tournamentId: string): Promise<void> {
   const userId = await requireUserId();
   const t = await prisma.tournament.findUnique({ where: { id: tournamentId }, include: { groups: true } });
-  if (!t || t.organizerId !== userId) return;
+  if (!t || !(await isTournamentAdmin(userId, t.id))) return;
   const name = `Pool ${String.fromCharCode(65 + t.groups.length)}`;
   await prisma.tournamentGroup.create({ data: { tournamentId, name, order: t.groups.length } });
   await prisma.tournament.update({ where: { id: tournamentId }, data: { groupCount: t.groups.length + 1 } });

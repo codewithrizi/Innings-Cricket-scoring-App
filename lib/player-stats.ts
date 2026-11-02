@@ -24,7 +24,7 @@ const empty = (): Line => ({ batted: false, out: false, runs: 0, balls: 0, fours
  * Only players with a userId in the match setup (linked accounts) are counted.
  * Super overs are excluded, as in official records.
  */
-export async function applyPlayerStats(state: MatchState): Promise<void> {
+export async function applyPlayerStats(state: MatchState, sign: 1 | -1 = 1): Promise<void> {
   if (!state.result) return;
   const players = [...state.setup.teamA.players.map((p) => ({ ...p, teamId: state.setup.teamA.id })), ...state.setup.teamB.players.map((p) => ({ ...p, teamId: state.setup.teamB.id }))].filter((p) => p.userId);
   if (players.length === 0) return;
@@ -78,25 +78,30 @@ export async function applyPlayerStats(state: MatchState): Promise<void> {
     const better = l.wickets > (current?.bestWickets ?? 0) || (l.wickets === (current?.bestWickets ?? 0) && l.wickets > 0 && l.runsConceded < (current?.bestRuns ?? Infinity));
     const won = state.result.winnerTeamId === p.teamId ? 1 : 0;
     const inc = {
-      matches: { increment: 1 },
-      innings: { increment: l.batted ? 1 : 0 },
-      notOuts: { increment: l.batted && !l.out ? 1 : 0 },
-      runs: { increment: l.runs },
-      ballsFaced: { increment: l.balls },
-      fours: { increment: l.fours },
-      sixes: { increment: l.sixes },
-      fifties: { increment: l.runs >= 50 && l.runs < 100 ? 1 : 0 },
-      hundreds: { increment: l.runs >= 100 ? 1 : 0 },
-      ducks: { increment: l.batted && l.out && l.runs === 0 ? 1 : 0 },
-      ballsBowled: { increment: l.ballsBowled },
-      runsConceded: { increment: l.runsConceded },
-      wickets: { increment: l.wickets },
-      maidens: { increment: l.maidens },
-      catches: { increment: l.catches },
-      runOuts: { increment: l.runOuts },
-      stumpings: { increment: l.stumpings },
-      wins: { increment: won },
+      matches: { increment: sign * (1) },
+      innings: { increment: sign * (l.batted ? 1 : 0) },
+      notOuts: { increment: sign * (l.batted && !l.out ? 1 : 0) },
+      runs: { increment: sign * (l.runs) },
+      ballsFaced: { increment: sign * (l.balls) },
+      fours: { increment: sign * (l.fours) },
+      sixes: { increment: sign * (l.sixes) },
+      fifties: { increment: sign * (l.runs >= 50 && l.runs < 100 ? 1 : 0) },
+      hundreds: { increment: sign * (l.runs >= 100 ? 1 : 0) },
+      ducks: { increment: sign * (l.batted && l.out && l.runs === 0 ? 1 : 0) },
+      ballsBowled: { increment: sign * (l.ballsBowled) },
+      runsConceded: { increment: sign * (l.runsConceded) },
+      wickets: { increment: sign * (l.wickets) },
+      maidens: { increment: sign * (l.maidens) },
+      catches: { increment: sign * (l.catches) },
+      runOuts: { increment: sign * (l.runOuts) },
+      stumpings: { increment: sign * (l.stumpings) },
+      wins: { increment: sign * (won) },
     };
+    if (sign === -1) {
+      // Taking a reset match back out: counts go down; best figures stay as they were.
+      if (current) await prisma.playerStat.update({ where: { userId }, data: inc });
+      continue;
+    }
     await prisma.playerStat.upsert({
       where: { userId },
       create: {

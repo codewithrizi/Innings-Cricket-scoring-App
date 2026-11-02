@@ -1,5 +1,7 @@
 "use server";
 
+import { isTournamentAdmin } from "@/lib/tournament-admin";
+
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { AuthError } from "next-auth";
@@ -99,6 +101,7 @@ const tournamentSchema = z.object({
   playersPerSide: z.coerce.number().int().min(2).max(15),
   powerplayOvers: z.coerce.number().int().min(0).max(20),
   groupCount: z.coerce.number().int().min(1).max(8),
+  teamCount: z.coerce.number().int().min(2).max(64).optional(),
   teamsAdvancingPerGroup: z.coerce.number().int().min(1).max(8),
   wideRuns: z.coerce.number().int().min(0).max(5),
   noBallRuns: z.coerce.number().int().min(0).max(5),
@@ -113,9 +116,20 @@ export async function createTournament(_: ActionState, form: FormData): Promise<
   const parsed = tournamentSchema.safeParse(raw);
   if (!parsed.success) return { error: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`)[0] };
   const d = parsed.data;
+  const clubId = await ownedClubId(String(raw.clubId ?? ""), user.id);
+  if (!clubId) return { error: "Choose your club first. Tournaments are created in a club's name." };
   const overs = d.matchFormat === "T10" ? 10 : d.matchFormat === "T20" ? 20 : d.matchFormat === "ODI" ? 50 : d.oversPerInnings;
   const slug = `${slugify(d.title)}-${secureToken(3).toLowerCase()}`;
-  const groupNames = d.format === "GROUP_STAGE_KNOCKOUT" ? Array.from({ length: d.groupCount }, (_, i) => `Pool ${String.fromCharCode(65 + i)}`) : [];
+  const groupNames =
+    d.format === "GROUP_STAGE_KNOCKOUT" ? (d.groupCount <= 1 ? ["League"] : Array.from({ length: d.groupCount }, (_, i) => `Pool ${String.fromCharCode(65 + i)}`)) : [];
+
+  // Teams typed on the form (blank rows skipped, duplicates dropped)
+  const names = form.getAll("teamName").map((v) => String(v).trim().slice(0, 60));
+  const poolPicks = form.getAll("teamPool").map((v) => String(v));
+  const seen = new Set<string>();
+  const teams = names
+    .map((name, i) => ({ name, pick: poolPicks[i] === "" || poolPicks[i] === undefined ? null : Number(poolPicks[i]) }))
+    .filter((t) => t.name.length >= 2 && !seen.has(t.name.toLowerCase()) && seen.add(t.name.toLowerCase()));
 
   const t = await prisma.tournament.create({
     data: {
@@ -141,10 +155,54 @@ export async function createTournament(_: ActionState, form: FormData): Promise<
         retireAtRuns: null,
       },
       organizerId: user.id,
-      clubId: await ownedClubId(String(raw.clubId ?? ""), user.id),
+      clubId,
       groups: groupNames.length ? { create: groupNames.map((name, order) => ({ name, order })) } : undefined,
     },
+    include: { groups: { orderBy: { order: "asc" } } },
   });
+
+  if (teams.length) {
+    // Pools: manual picks first, everyone else spread evenly at random (snake seeding over a shuffle)
+    const groups = t.groups;
+    const poolOf: (string | null)[] = teams.map(() => null);
+    if (groups.length > 0) {
+      const manual = String(raw.poolAssign ?? "AUTO") === "MANUAL";
+      const load = groups.map(() => 0);
+      if (manual) {
+        teams.forEach((tm, i) => {
+          if (tm.pick !== null && tm.pick >= 0 && tm.pick < groups.length) {
+            poolOf[i] = groups[tm.pick].id;
+            load[tm.pick]++;
+          }
+        });
+      }
+      const rest = teams.map((_, i) => i).filter((i) => poolOf[i] === null);
+      for (let k = rest.length - 1; k > 0; k--) {
+        const j = Math.floor(Math.random() * (k + 1));
+        [rest[k], rest[j]] = [rest[j], rest[k]];
+      }
+      for (const i of rest) {
+        const g = load.indexOf(Math.min(...load));
+        poolOf[i] = groups[g].id;
+        load[g]++;
+      }
+    }
+    await prisma.tournamentTeam.createMany({
+      data: teams.map((tm, i) => ({
+        tournamentId: t.id,
+        name: tm.name,
+        shortName: shortCode(tm.name),
+        primaryColor: TEAM_COLORS[i % TEAM_COLORS.length],
+        captainInviteToken: secureToken(18),
+        squadJoinToken: secureToken(12),
+        seed: i + 1,
+        groupId: poolOf[i],
+        // Added by the admin: ready to play; a captain can still claim it to add players
+        registrationStatus: "APPROVED" as const,
+        reviewedAt: new Date(),
+      })),
+    });
+  }
   await prisma.user.update({ where: { id: user.id }, data: { role: "ORGANIZER" } }).catch(() => undefined);
   redirect(`/leagues/${t.id}`);
 }
@@ -153,7 +211,7 @@ export async function addTeam(tournamentId: string, _: ActionState, form: FormDa
   requireDb();
   const user = await requireUser();
   const t = await prisma.tournament.findUnique({ where: { id: tournamentId }, include: { _count: { select: { teams: true } } } });
-  if (!t || t.organizerId !== user.id) return { error: "Only the tournament head can add teams." };
+  if (!t || !(await isTournamentAdmin(user.id, t.id))) return { error: "Only the tournament admin can add teams." };
   const name = String(form.get("name") ?? "").trim();
   if (name.length < 2) return { error: "Enter a team name" };
   const shortName = (String(form.get("shortName") ?? "").trim() || name.split(/\s+/).map((w) => w[0]).join("").slice(0, 3)).toUpperCase().slice(0, 4);
@@ -184,7 +242,7 @@ export async function generateFixtures(tournamentId: string): Promise<void> {
     where: { id: tournamentId },
     include: { teams: { where: { registrationStatus: "APPROVED" }, orderBy: { seed: "asc" } }, groups: { orderBy: { order: "asc" } }, matches: { select: { id: true } } },
   });
-  if (!t || t.organizerId !== user.id) throw new Error("Not allowed");
+  if (!t || !(await isTournamentAdmin(user.id, t.id))) throw new Error("Not allowed");
   if (t.matches.length > 0 || t.teams.length < 2) return;
 
   const base = { tournamentId, oversPerInnings: t.oversPerInnings, ballsPerOver: t.ballsPerOver, maxOversPerBowler: t.maxOversPerBowler, playersPerSide: t.playersPerSide, matchFormat: t.matchFormat };
@@ -276,7 +334,7 @@ export async function addGuestPlayer(teamId: string, _: ActionState, form: FormD
   requireDb();
   const user = await requireUser();
   const team = await prisma.tournamentTeam.findUnique({ where: { id: teamId }, include: { tournament: { select: { organizerId: true } } } });
-  if (!team || (team.captainId !== user.id && team.tournament.organizerId !== user.id)) return { error: "Only the captain can add players." };
+  if (!team || (team.captainId !== user.id && !(await isTournamentAdmin(user.id, team.tournamentId)))) return { error: "Only the captain can add players." };
   const name = String(form.get("name") ?? "").trim();
   if (name.length < 2) return { error: "Enter the player's name" };
   const phoneRaw = String(form.get("phone") ?? "").trim();
@@ -308,7 +366,7 @@ export async function fillPlayoffs(tournamentId: string): Promise<void> {
       matches: { include: { innings: { orderBy: { number: "asc" } } } },
     },
   });
-  if (!t || t.organizerId !== user.id || t.format !== "GROUP_STAGE_KNOCKOUT") return;
+  if (!t || !(await isTournamentAdmin(user.id, t.id)) || t.format !== "GROUP_STAGE_KNOCKOUT") return;
   const done = t.matches.filter((m) => m.stage === "GROUP" && m.status === "COMPLETED" && m.resultType && m.homeTeamId && m.awayTeamId);
   const pts = { win: t.pointsForWin, tie: t.pointsForTie, noResult: t.pointsForNoResult, loss: t.pointsForLoss };
   const standings = t.groups.map((g) => {
@@ -336,6 +394,59 @@ export async function fillPlayoffs(tournamentId: string): Promise<void> {
     await prisma.match.updateMany({ where: { tournamentId, bracketSlot: sl.slot }, data: { homeTeamId: sl.homeTeamId, awayTeamId: sl.awayTeamId } });
   }
   revalidatePath(`/leagues/${tournamentId}`);
+}
+
+const TEAM_COLORS = ["#006A4E", "#1A6FE0", "#C81E3A", "#F5B700", "#7C3AED", "#E0479E", "#0E9AA7", "#EA580C", "#16A34A", "#111827"];
+
+function shortCode(name: string): string {
+  const words = name.split(/\s+/).filter(Boolean);
+  const s = words.length > 1 ? words.map((w) => w[0]).join("") : name.slice(0, 3);
+  return s.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) || "TM";
+}
+
+/** Auto-spread teams over the pools again (before fixtures are made). */
+export async function autoAssignPools(tournamentId: string): Promise<void> {
+  requireDb();
+  const user = await requireUser();
+  if (!(await isTournamentAdmin(user.id, tournamentId))) return;
+  const t = await prisma.tournament.findUnique({ where: { id: tournamentId }, include: { groups: { orderBy: { order: "asc" } }, teams: { where: { registrationStatus: "APPROVED" } }, _count: { select: { matches: true } } } });
+  if (!t || t.groups.length === 0 || t._count.matches > 0) return;
+  const ids = t.teams.map((x) => x.id);
+  for (let k = ids.length - 1; k > 0; k--) {
+    const j = Math.floor(Math.random() * (k + 1));
+    [ids[k], ids[j]] = [ids[j], ids[k]];
+  }
+  const pools = assignGroups(ids, t.groups.length);
+  await prisma.$transaction(pools.flatMap((list, gi) => (list.length ? [prisma.tournamentTeam.updateMany({ where: { id: { in: list } }, data: { groupId: t.groups[gi].id } })] : [])));
+  revalidatePath(`/leagues/${tournamentId}`);
+}
+
+/** Add many teams at once (one name per line). */
+export async function addTeamsBulk(tournamentId: string, _: ActionState, form: FormData): Promise<ActionState> {
+  requireDb();
+  const user = await requireUser();
+  if (!(await isTournamentAdmin(user.id, tournamentId))) return { error: "Only the tournament admin can add teams." };
+  const t = await prisma.tournament.findUnique({ where: { id: tournamentId }, include: { teams: { select: { name: true } }, _count: { select: { matches: true } } } });
+  if (!t) return { error: "Tournament not found" };
+  const have = new Set(t.teams.map((x) => x.name.toLowerCase()));
+  const lines = String(form.get("names") ?? "").split(/\n|,/).map((x) => x.trim().slice(0, 60)).filter((x) => x.length >= 2);
+  const fresh = lines.filter((x) => !have.has(x.toLowerCase()) && have.add(x.toLowerCase()));
+  if (fresh.length === 0) return { error: "Type at least one new team name (one per line)." };
+  await prisma.tournamentTeam.createMany({
+    data: fresh.map((name, i) => ({
+      tournamentId,
+      name,
+      shortName: shortCode(name),
+      primaryColor: TEAM_COLORS[(t.teams.length + i) % TEAM_COLORS.length],
+      captainInviteToken: secureToken(18),
+      squadJoinToken: secureToken(12),
+      seed: t.teams.length + i + 1,
+      registrationStatus: "APPROVED" as const,
+      reviewedAt: new Date(),
+    })),
+  });
+  revalidatePath(`/leagues/${tournamentId}`);
+  return { ok: `${fresh.length} team${fresh.length === 1 ? "" : "s"} added. Use Auto pools or pick a pool for each.` };
 }
 
 async function ownedClubId(clubId: string, userId: string): Promise<string | null> {

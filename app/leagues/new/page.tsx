@@ -20,12 +20,12 @@ export default async function NewLeaguePage({ searchParams }: { searchParams: Pr
   }
   const user = await getSessionUser();
   if (!user) redirect("/login?next=/leagues/new");
-  const host = club ? await prisma.club.findUnique({ where: { id: club }, select: { id: true, name: true, ownerId: true } }) : null;
-  const ownClub = host && host.ownerId === user.id ? host : null;
+  const clubs = await prisma.club.findMany({ where: { ownerId: user.id }, orderBy: { createdAt: "desc" }, select: { id: true, name: true, city: true } });
+  const picked = club && clubs.some((c) => c.id === club) ? club : null;
   return (
     <div>
-      <PageHeader title="New tournament" subtitle="You'll be the tournament admin" back={ownClub ? `/clubs/${ownClub.id}` : "/leagues"} />
-      <NewTournamentForm clubId={ownClub?.id ?? null} clubName={ownClub?.name ?? null} />
+      <PageHeader title="New tournament" subtitle="You'll be the tournament admin" back={picked ? `/clubs/${picked}` : "/leagues"} />
+      <NewTournamentForm clubs={clubs} defaultClubId={picked} />
     </div>
   );
 }

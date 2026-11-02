@@ -28,17 +28,18 @@ export async function getPriors(names: string[]): Promise<Record<string, TeamPri
 }
 
 /** Fold a completed match into both teams' Elo rating and run-rate totals (main innings only). */
-export async function applyResult(state: MatchState): Promise<void> {
-  if (!state.result) return;
+export async function applyResult(state: MatchState, undo?: { delta: number }): Promise<number | null> {
+  if (!state.result) return null;
+  const sign = undo ? -1 : 1;
   const { teamA, teamB, rules } = state.setup;
   const fullBalls = rules.oversPerInnings * rules.ballsPerOver;
   const [ka, kb] = [teamKey(teamA.name), teamKey(teamB.name)];
-  if (ka === kb) return;
+  if (ka === kb) return null;
   const [ra, rb] = await Promise.all([ka, kb].map((key, i) => prisma.teamRating.upsert({ where: { key }, create: { key, displayName: i === 0 ? teamA.name : teamB.name }, update: {} })));
 
   const expectedA = 1 / (1 + Math.pow(10, (rb.rating - ra.rating) / 400));
   const scoreA = state.result.type === "TIE" || state.result.type === "NO_RESULT" ? 0.5 : state.result.winnerTeamId === teamA.id ? 1 : 0;
-  const delta = K * (scoreA - expectedA);
+  const delta = undo ? -undo.delta : K * (scoreA - expectedA);
 
   const stats = (teamId: string) => {
     let runsFor = 0, ballsFaced = 0, runsAgainst = 0, ballsBowled = 0;
@@ -47,12 +48,13 @@ export async function applyResult(state: MatchState): Promise<void> {
       if (inn.battingTeamId === teamId) { runsFor += inn.runs; ballsFaced += balls; }
       else { runsAgainst += inn.runs; ballsBowled += balls; }
     }
-    return { runsFor: { increment: runsFor }, ballsFaced: { increment: ballsFaced }, runsAgainst: { increment: runsAgainst }, ballsBowled: { increment: ballsBowled } };
+    return { runsFor: { increment: sign * runsFor }, ballsFaced: { increment: sign * ballsFaced }, runsAgainst: { increment: sign * runsAgainst }, ballsBowled: { increment: sign * ballsBowled } };
   };
-  const outcome = (s: number) => (s === 1 ? { won: { increment: 1 } } : s === 0 ? { lost: { increment: 1 } } : { tied: { increment: 1 } });
+  const outcome = (s: number) => (s === 1 ? { won: { increment: sign } } : s === 0 ? { lost: { increment: sign } } : { tied: { increment: sign } });
 
   await prisma.$transaction([
-    prisma.teamRating.update({ where: { key: ka }, data: { rating: ra.rating + delta, played: { increment: 1 }, displayName: teamA.name, ...outcome(scoreA), ...stats(teamA.id) } }),
-    prisma.teamRating.update({ where: { key: kb }, data: { rating: rb.rating - delta, played: { increment: 1 }, displayName: teamB.name, ...outcome(1 - scoreA), ...stats(teamB.id) } }),
+    prisma.teamRating.update({ where: { key: ka }, data: { rating: ra.rating + delta, played: { increment: sign }, displayName: teamA.name, ...outcome(scoreA), ...stats(teamA.id) } }),
+    prisma.teamRating.update({ where: { key: kb }, data: { rating: rb.rating - delta, played: { increment: sign }, displayName: teamB.name, ...outcome(1 - scoreA), ...stats(teamB.id) } }),
   ]);
+  return undo ? null : delta;
 }

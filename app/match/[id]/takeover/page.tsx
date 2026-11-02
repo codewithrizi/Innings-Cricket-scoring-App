@@ -76,7 +76,8 @@ export default function TakeoverPage() {
   };
 
   const atBreak = state?.phase === "INNINGS_BREAK";
-  const action = atBreak ? "Score 2nd innings on this phone" : "Score on this phone";
+  const finished = state?.phase === "COMPLETED";
+  const action = finished ? "Correct this match on this phone" : atBreak ? "Score 2nd innings on this phone" : "Score on this phone";
   return (
     <div className="pb-10">
       <PageHeader title={atBreak ? "Score 2nd innings" : "Score this match"} subtitle={state?.setup.title} back={`/match/${id}`} />
@@ -101,8 +102,8 @@ export default function TakeoverPage() {
             ) : (
               <>
                 <div className="metal-card p-4 text-[14px] leading-relaxed text-ink-2">
-                  <p className="font-semibold text-ink">{atBreak ? "Your team can score the 2nd innings on this phone." : "Scoring will move to this phone."}</p>
-                  <p className="mt-1">You continue from the latest ball. The other phone stops scoring and can still watch live.</p>
+                  <p className="font-semibold text-ink">{finished ? "Admin: reopen this finished match to fix it." : atBreak ? "Your team can score the 2nd innings on this phone." : "Scoring will move to this phone."}</p>
+                  <p className="mt-1">{finished ? "Use Undo to go back to the wrong ball, then score it again. The points table and stats update when the match finishes again." : "You continue from the latest ball. The other phone stops scoring and can still watch live."}</p>
                 </div>
                 {error && (
                   <div className="rounded-xl bg-leather/10 px-4 py-3 text-[14px] text-leather">
@@ -114,7 +115,7 @@ export default function TakeoverPage() {
                     )}
                   </div>
                 )}
-                <button onClick={takeOver} disabled={status === "working" || state.phase === "COMPLETED"} className="btn-primary w-full disabled:opacity-50">
+                <button onClick={takeOver} disabled={status === "working"} className="btn-primary w-full disabled:opacity-50">
                   <PenLine size={17} /> {status === "working" ? "Starting…" : action}
                 </button>
                 <Link href={`/match/${id}`} className="btn-ghost w-full">

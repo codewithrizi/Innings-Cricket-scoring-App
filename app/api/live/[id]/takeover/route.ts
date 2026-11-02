@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { prisma, hasDatabase } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/session";
 import { canScoreFixture } from "@/lib/scoring-access";
+import { isTournamentAdmin } from "@/lib/tournament-admin";
+import { unrateLiveMatch } from "@/lib/match-undo";
 
 export const dynamic = "force-dynamic";
 
@@ -43,10 +45,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (body.checkOnly) return NextResponse.json({ isScorer: myHash === m.scorerKeyHash, status: m.status });
 
   if (typeof body.newKey !== "string" || body.newKey.length < 16) return NextResponse.json({ error: "Missing key" }, { status: 400 });
-  if (m.status === "COMPLETED") return NextResponse.json({ error: "This match is already finished." }, { status: 409 });
-
   const user = await getSessionUser();
-  let allowed = !!myHash && (myHash === m.scorerKeyHash || m.scorerHistory.includes(myHash));
+  // A finished match can only be reopened by the tournament admin or club owner (to correct it).
+  const admin = !!m.tournamentId && (await isTournamentAdmin(user?.id, m.tournamentId));
+  if (m.status === "COMPLETED" && !admin) return NextResponse.json({ error: "This match is already finished. Only the tournament admin or club owner can correct it." }, { status: 409 });
+  if (m.status === "RESET") return NextResponse.json({ error: "This match was reset by the admin." }, { status: 409 });
+  let allowed = admin || (!!myHash && (myHash === m.scorerKeyHash || m.scorerHistory.includes(myHash)));
   let reason = "";
   if (!allowed && m.fixtureId) {
     const fx = await prisma.match.findUnique({ where: { id: m.fixtureId }, select: { tournamentId: true, homeTeamId: true, awayTeamId: true } });
@@ -58,6 +62,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
   if (!allowed) return NextResponse.json({ error: reason, signIn: !!m.fixtureId && !user }, { status: 403 });
 
+  // Correcting a finished match: take its result out of ratings and stats; it is added back when finished again.
+  if (m.status === "COMPLETED") await unrateLiveMatch(id);
   await prisma.liveMatch.update({
     where: { id },
     data: {

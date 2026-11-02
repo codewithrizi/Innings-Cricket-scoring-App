@@ -1,7 +1,8 @@
+import { adminOf } from "@/lib/tournament-admin";
 import { scoringTeamIds } from "@/lib/scoring-access";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, MapPin, Play, Plus, Trophy } from "lucide-react";
+import { CalendarDays, MapPin, Pencil, Play, Plus, Shuffle, Trophy } from "lucide-react";
 import DbNotice from "@/components/DbNotice";
 import AddTeamForm from "@/components/AddTeamForm";
 import EnrollByCode from "@/components/EnrollByCode";
@@ -9,11 +10,12 @@ import CopyLink from "@/components/CopyLink";
 import ReviewPanel from "@/components/ReviewPanel";
 import RosterList from "@/components/RosterList";
 import AutoRefresh from "@/components/AutoRefresh";
-import { fillPlayoffs, generateFixtures } from "@/app/actions";
+import { autoAssignPools, fillPlayoffs, generateFixtures } from "@/app/actions";
+import BulkTeamsForm from "@/components/BulkTeamsForm";
 import { addPool, setTeamPool } from "@/app/team-actions";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
-import { computePointsTable, formatNrr, type CompletedMatch } from "@/lib/points-table";
+import { computePointsTable, formatNrr, runsOverOvers, type CompletedMatch } from "@/lib/points-table";
 import type { LiveSummary } from "@/lib/live-summary";
 
 export const dynamic = "force-dynamic";
@@ -52,11 +54,12 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
       teams: { orderBy: { seed: "asc" }, include: { captain: { select: { name: true } }, squad: { where: { isActive: true }, orderBy: { joinedAt: "asc" } } } },
       matches: { orderBy: { matchNumber: "asc" }, include: { innings: { orderBy: { number: "asc" } } } },
       liveMatches: { select: { id: true, fixtureId: true, status: true, summary: true } },
+      club: { select: { id: true, name: true, ownerId: true } },
     },
   });
   if (!t) notFound();
 
-  const isHead = user?.id === t.organizerId;
+  const isHead = adminOf(user?.id, t);
   const { teamIds: myTeamIds } = await scoringTeamIds(user?.id, t.id);
   const tab: Tab = tabParam === "table" || tabParam === "teams" || (tabParam === "manage" && isHead) ? (tabParam as Tab) : "matches";
   const team = (tid: string | null) => t.teams.find((x) => x.id === tid);
@@ -189,7 +192,7 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                           {(m.resultSummary || sum?.need) && (
                             <p className={`mt-2 text-[13px] font-semibold ${m.resultSummary ? "text-pitch" : "text-amberx-soft"}`}>{m.resultSummary ?? `Need ${sum!.need!.runs} in ${sum!.need!.balls} balls`}</p>
                           )}
-                          {(live || canScore || canTakeOver) && (
+                          {(live || canScore || canTakeOver || isHead) && (
                             <div className="mt-3 flex gap-2">
                               {live && (
                                 <Link href={`/match/${live.id}`} className="btn-ghost flex-1 !py-2.5 text-[14px]">
@@ -199,6 +202,11 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                               {canTakeOver && (
                                 <Link href={`/match/${live!.id}/takeover`} className="btn-primary flex-1 !py-2.5 text-[14px]">
                                   <Play size={15} /> Score
+                                </Link>
+                              )}
+                              {isHead && (
+                                <Link href={`/leagues/${id}/fixtures/${m.id}/edit`} aria-label={`Edit match ${m.matchNumber ?? ""}`} className="btn-ghost !px-3.5 !py-2.5 text-[14px]">
+                                  <Pencil size={15} /> Edit
                                 </Link>
                               )}
                               {canScore && (
@@ -289,6 +297,34 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                 </tbody>
               </table>
               {advancing > 0 && <p className="px-4 py-2 text-[11px] text-steel-500">Top {advancing} go to the playoffs.</p>}
+              {tbl.rows.some((r) => r.oversFaced > 0) && (
+                <details className="border-t border-black/[0.06]">
+                  <summary className="cursor-pointer px-4 py-2.5 text-[12px] font-semibold text-link">How NRR is worked out</summary>
+                  <table className="w-full text-[12px] tabular">
+                    <thead className="bg-canvas text-[11px] text-steel-500">
+                      <tr>
+                        <th className="py-1.5 pl-4 text-left font-semibold">Team</th>
+                        <th className="text-right font-semibold">For</th>
+                        <th className="text-right font-semibold">Against</th>
+                        <th className="pr-4 text-right font-semibold">NRR</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {tbl.rows.map((r) => (
+                        <tr key={r.teamId} className="border-t border-black/[0.05]">
+                          <td className="py-1.5 pl-4 font-medium text-ink">{team(r.teamId)?.shortName ?? r.name}</td>
+                          <td className="text-right">{runsOverOvers(r.runsFor, r.oversFaced, t.ballsPerOver)}</td>
+                          <td className="text-right">{runsOverOvers(r.runsAgainst, r.oversBowled, t.ballsPerOver)}</td>
+                          <td className={`pr-4 text-right font-semibold ${r.nrr >= 0 ? "text-pitch" : "text-leather"}`}>{formatNrr(r.nrr)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="px-4 pb-3 pt-2 text-[11px] leading-relaxed text-steel-500">
+                    ICC method: runs scored ÷ overs faced, minus runs conceded ÷ overs bowled. Overs count balls (15.4 = 15⅔ overs). A side bowled out is charged its full {t.oversPerInnings} overs. No-results and super overs are left out. Level on points: NRR, then head-to-head, then wins.
+                  </p>
+                </details>
+              )}
             </section>
           ))}
         </div>
@@ -344,11 +380,20 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-[15px] font-bold text-ink">All teams</h2>
               {t.format === "GROUP_STAGE_KNOCKOUT" && (
-                <form action={addPool.bind(null, id)}>
-                  <button className="flex items-center gap-1 text-[13px] font-semibold text-link">
-                    <Plus size={14} /> Add pool
-                  </button>
-                </form>
+                <div className="flex items-center gap-3">
+                  {t.matches.length === 0 && t.groups.length > 1 && (
+                    <form action={autoAssignPools.bind(null, id)}>
+                      <button className="flex items-center gap-1 text-[13px] font-semibold text-link">
+                        <Shuffle size={14} /> Auto pools
+                      </button>
+                    </form>
+                  )}
+                  <form action={addPool.bind(null, id)}>
+                    <button className="flex items-center gap-1 text-[13px] font-semibold text-link">
+                      <Plus size={14} /> Add pool
+                    </button>
+                  </form>
+                </div>
               )}
             </div>
             <div className="space-y-2">
@@ -380,6 +425,7 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                 </div>
               ))}
             </div>
+            <BulkTeamsForm tournamentId={id} />
             <EnrollByCode tournamentId={id} />
             <AddTeamForm tournamentId={id} />
           </section>

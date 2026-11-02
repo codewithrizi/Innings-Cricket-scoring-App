@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 export async function scoringTeamIds(userId: string | null | undefined, tournamentId: string): Promise<{ isHead: boolean; teamIds: Set<string> }> {
   if (!userId) return { isHead: false, teamIds: new Set() };
   const [t, teams] = await Promise.all([
-    prisma.tournament.findUnique({ where: { id: tournamentId }, select: { organizerId: true } }),
+    prisma.tournament.findUnique({ where: { id: tournamentId }, select: { organizerId: true, club: { select: { ownerId: true } } } }),
     prisma.tournamentTeam.findMany({
       where: {
         tournamentId,
@@ -18,7 +18,7 @@ export async function scoringTeamIds(userId: string | null | undefined, tourname
       select: { id: true },
     }),
   ]);
-  return { isHead: t?.organizerId === userId, teamIds: new Set(teams.map((x) => x.id)) };
+  return { isHead: t?.organizerId === userId || t?.club?.ownerId === userId, teamIds: new Set(teams.map((x) => x.id)) };
 }
 
 export async function canScoreFixture(userId: string | null | undefined, fixture: { tournamentId: string | null; homeTeamId: string | null; awayTeamId: string | null }): Promise<boolean> {
@@ -30,6 +30,6 @@ export async function canScoreFixture(userId: string | null | undefined, fixture
 /** Captain of the team or the tournament admin may change who can score. */
 export async function canManageScorers(userId: string | null | undefined, tournamentTeamId: string): Promise<boolean> {
   if (!userId) return false;
-  const tm = await prisma.tournamentTeam.findUnique({ where: { id: tournamentTeamId }, select: { captainId: true, tournament: { select: { organizerId: true } } } });
-  return !!tm && (tm.captainId === userId || tm.tournament.organizerId === userId);
+  const tm = await prisma.tournamentTeam.findUnique({ where: { id: tournamentTeamId }, select: { captainId: true, tournament: { select: { organizerId: true, club: { select: { ownerId: true } } } } } });
+  return !!tm && (tm.captainId === userId || tm.tournament.organizerId === userId || tm.tournament.club?.ownerId === userId);
 }

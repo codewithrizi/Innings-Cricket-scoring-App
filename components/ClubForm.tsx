@@ -18,7 +18,7 @@ export interface ClubInitial {
   players: PlayerDraft[];
 }
 
-export default function ClubForm({ clubId, initial }: { clubId: string | null; initial: ClubInitial }) {
+export default function ClubForm({ clubId, initial, next }: { clubId: string | null; initial: ClubInitial; next?: "tournament" | null }) {
   const router = useRouter();
   const [f, setF] = useState(initial);
   const [msg, setMsg] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export default function ClubForm({ clubId, initial }: { clubId: string | null; i
     start(async () => {
       const res = await saveClub(clubId, JSON.stringify({ ...f, players: f.players.map(({ key: _k, ...p }) => p) }));
       if (res?.error) return setMsg(res.error);
-      if (res?.id) router.push(`/clubs/${res.id}`);
+      if (res?.id) router.push(next === "tournament" ? `/leagues/new?club=${res.id}` : `/clubs/${res.id}`);
     });
   return (
     <div className="space-y-4 p-4 pb-10">

@@ -18,7 +18,7 @@ export async function getLiveFeed(opts: { completedHours?: number; take?: number
   const staleLive = new Date(Date.now() - 12 * 3600_000);
   try {
     const rows = await prisma.liveMatch.findMany({
-      where: { OR: [{ status: { not: "COMPLETED" }, updatedAt: { gte: staleLive } }, { status: "COMPLETED", updatedAt: { gte: since } }] },
+      where: { OR: [{ status: { notIn: ["COMPLETED", "RESET"] }, updatedAt: { gte: staleLive } }, { status: "COMPLETED", updatedAt: { gte: since } }] },
       orderBy: [{ updatedAt: "desc" }],
       take: opts.take ?? 40,
       select: { id: true, title: true, ballType: true, status: true, summary: true, updatedAt: true, tournament: { select: { id: true, title: true } } },

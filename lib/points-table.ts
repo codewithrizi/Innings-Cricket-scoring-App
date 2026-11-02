@@ -47,6 +47,9 @@ export interface PointsRow {
   ballsFaced: number;
   runsAgainst: number;
   ballsBowled: number;
+  /** True overs (balls ÷ balls-per-over, all-out sides charged the full quota) used for NRR */
+  oversFaced: number;
+  oversBowled: number;
   nrr: number;
   form: ("W" | "L" | "T" | "N")[];
 }
@@ -63,7 +66,7 @@ export function computePointsTable(
 ): PointsRow[] {
   const rows = new Map<string, PointsRow>();
   for (const t of teams) {
-    rows.set(t.id, { teamId: t.id, name: t.name, played: 0, won: 0, lost: 0, tied: 0, noResult: 0, points: 0, runsFor: 0, ballsFaced: 0, runsAgainst: 0, ballsBowled: 0, nrr: 0, form: [] });
+    rows.set(t.id, { teamId: t.id, name: t.name, played: 0, won: 0, lost: 0, tied: 0, noResult: 0, points: 0, runsFor: 0, ballsFaced: 0, runsAgainst: 0, ballsBowled: 0, oversFaced: 0, oversBowled: 0, nrr: 0, form: [] });
   }
 
   for (const m of matches) {
@@ -102,7 +105,8 @@ export function computePointsTable(
 
     if (m.resultType === "WALKOVER") continue; // walkovers don't affect NRR
 
-    const fullBalls = m.oversPerInnings * m.ballsPerOver;
+    // ICC: an all-out side is charged its full quota (the revised quota in a reduced match).
+    const fullBalls = (m.revisedOvers ?? m.oversPerInnings) * m.ballsPerOver;
     for (const inn of m.innings) {
       const batting = rows.get(inn.teamId);
       const bowlingId = inn.teamId === m.homeTeamId ? m.awayTeamId : m.homeTeamId;
@@ -111,24 +115,45 @@ export function computePointsTable(
       const balls = inn.allOut ? fullBalls : inn.legalBalls;
       batting.runsFor += inn.runs;
       batting.ballsFaced += balls;
+      batting.oversFaced += balls / m.ballsPerOver;
       bowling.runsAgainst += inn.runs;
       bowling.ballsBowled += balls;
+      bowling.oversBowled += balls / m.ballsPerOver;
     }
   }
 
-  const bpo = matches[0]?.ballsPerOver ?? 6;
   for (const r of rows.values()) {
-    const forRate = r.ballsFaced > 0 ? r.runsFor / (r.ballsFaced / bpo) : 0;
-    const agRate = r.ballsBowled > 0 ? r.runsAgainst / (r.ballsBowled / bpo) : 0;
+    const forRate = r.oversFaced > 0 ? r.runsFor / r.oversFaced : 0;
+    const agRate = r.oversBowled > 0 ? r.runsAgainst / r.oversBowled : 0;
     r.nrr = Math.round((forRate - agRate) * 1000) / 1000;
     r.form = r.form.slice(-5);
   }
 
-  return [...rows.values()].sort((a, b) => b.points - a.points || b.nrr - a.nrr || b.won - a.won || a.name.localeCompare(b.name));
+  // Head-to-head winner between two teams (for two-way ties on points and NRR)
+  const h2h = (a: string, b: string): number => {
+    let score = 0;
+    for (const m of matches) {
+      if (!((m.homeTeamId === a && m.awayTeamId === b) || (m.homeTeamId === b && m.awayTeamId === a))) continue;
+      if (m.resultType !== "WIN" && m.resultType !== "WALKOVER") continue;
+      if (m.winnerTeamId === a) score -= 1;
+      else if (m.winnerTeamId === b) score += 1;
+    }
+    return score;
+  };
+
+  // Order: points, net run rate, head-to-head, wins, name
+  return [...rows.values()].sort((a, b) => b.points - a.points || b.nrr - a.nrr || h2h(a.teamId, b.teamId) || b.won - a.won || a.name.localeCompare(b.name));
 }
 
 export function formatNrr(n: number): string {
-  return (n >= 0 ? "+" : "") + n.toFixed(3);
+  const v = Math.abs(n) < 0.0005 ? 0 : n;
+  return (v >= 0 ? "+" : "") + v.toFixed(3);
+}
+
+/** "345/40.0" style figure for the NRR breakdown (true overs shown as overs.balls). */
+export function runsOverOvers(runs: number, overs: number, ballsPerOver = 6): string {
+  const balls = Math.round(overs * ballsPerOver);
+  return `${runs}/${Math.floor(balls / ballsPerOver)}.${balls % ballsPerOver}`;
 }
 
 // ── Fixture generation ───────────────────────────────────────────────────────

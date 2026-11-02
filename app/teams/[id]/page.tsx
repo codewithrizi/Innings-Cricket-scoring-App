@@ -1,3 +1,4 @@
+import { adminOf } from "@/lib/tournament-admin";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
@@ -27,14 +28,14 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
   const team = await prisma.tournamentTeam.findUnique({
     where: { id },
     include: {
-      tournament: { select: { id: true, title: true, organizerId: true } },
+      tournament: { select: { id: true, title: true, organizerId: true, club: { select: { ownerId: true } } } },
       captain: { select: { name: true } },
       squad: { where: { isActive: true }, orderBy: [{ role: "asc" }, { joinedAt: "asc" }] },
     },
   });
   if (!team) notFound();
   const isCaptain = user?.id === team.captainId;
-  const isHead = user?.id === team.tournament.organizerId;
+  const isHead = adminOf(user?.id, team.tournament);
   const st = STATUS[team.registrationStatus];
 
   return (

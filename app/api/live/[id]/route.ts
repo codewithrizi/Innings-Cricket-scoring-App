@@ -17,9 +17,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!hasDatabase) return NextResponse.json({ error: "Database not connected" }, { status: 503 });
   const m = await prisma.liveMatch.findUnique({
     where: { id },
-    select: { id: true, setup: true, events: true, updatedAt: true, tournament: { select: { id: true, title: true } } },
+    select: { id: true, setup: true, events: true, status: true, updatedAt: true, tournament: { select: { id: true, title: true } } },
   });
-  if (!m) return NextResponse.json({ error: "Match not found" }, { status: 404 });
+  if (!m || m.status === "RESET") return NextResponse.json({ error: "Match not found" }, { status: 404 });
   return NextResponse.json({ setup: m.setup, events: m.events, sentAt: m.updatedAt.getTime(), tournament: m.tournament }, { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -97,9 +97,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
   if (fixtureId) await syncFixture(fixtureId, state, body.setup);
   if (data.status === "COMPLETED" && !existing?.ratedAt) {
-    await applyResult(state);
+    const ratingDelta = await applyResult(state);
     await applyPlayerStats(state);
-    await prisma.liveMatch.update({ where: { id }, data: { ratedAt: new Date() } });
+    await prisma.liveMatch.update({ where: { id }, data: { ratedAt: new Date(), ratingDelta } });
   }
   return NextResponse.json({ ok: true, status: data.status });
 }

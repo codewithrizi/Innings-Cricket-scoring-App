@@ -447,7 +447,7 @@ export default function ScoreMatchPage() {
         onContinue={() => setBreakAck(true)}
         onUndo={undo}
       />
-      <BottomSheet open={handedOver} dismissible={false} title="Scoring moved to another phone" subtitle="Someone took over scoring for this match. This phone can't add balls any more.">
+      <BottomSheet open={handedOver} dismissible={false} title="This phone is no longer scoring" subtitle="Another phone took over, or the admin reset this match. This phone can't add balls any more.">
         <div className="space-y-2">
           <Link href={`/match/${matchId}`} className="btn-primary w-full">
             <Eye size={17} /> Watch live

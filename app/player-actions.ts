@@ -1,5 +1,7 @@
 "use server";
 
+import { isTournamentAdmin } from "@/lib/tournament-admin";
+
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -188,7 +190,7 @@ export async function enrollTeamByCode(tournamentId: string, _: ActionResult, fo
   if (!hasDatabase) return { error: "Database is not connected yet." };
   const me = await userId();
   const t = await prisma.tournament.findUnique({ where: { id: tournamentId }, include: { _count: { select: { teams: true } } } });
-  if (!t || t.organizerId !== me) return { error: "Only the tournament admin can add teams." };
+  if (!t || !(await isTournamentAdmin(me, t.id))) return { error: "Only the tournament admin can add teams." };
   const code = normaliseCode(String(form.get("code") ?? ""), "T");
   if (!code) return { error: "Team IDs look like T-4F8K2Q." };
   const team = await prisma.team.findUnique({ where: { code }, include: { players: { orderBy: { joinedAt: "asc" } } } });

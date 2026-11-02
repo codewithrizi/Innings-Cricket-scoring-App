@@ -26,7 +26,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       prisma.tournament.findMany({ where: { OR: [{ title: contains }, { city: contains }] }, take: 10, select: { id: true, title: true, city: true, _count: { select: { teams: true } } } }),
       prisma.tournamentTeam.findMany({ where: { name: contains, registrationStatus: "APPROVED" }, take: 10, select: { id: true, name: true, shortName: true, primaryColor: true, logoUrl: true, tournament: { select: { title: true } } } }),
       prisma.club.findMany({ where: { OR: [{ name: contains }, { city: contains }] }, take: 10, select: { id: true, name: true, city: true, logoUrl: true, primaryColor: true, _count: { select: { members: true } } } }),
-      prisma.liveMatch.findMany({ where: { OR: [{ teamAName: contains }, { teamBName: contains }, { title: contains }] }, orderBy: { updatedAt: "desc" }, take: 6, select: { id: true, title: true, ballType: true, status: true, summary: true, updatedAt: true } }),
+      prisma.liveMatch.findMany({ where: { status: { not: "RESET" }, OR: [{ teamAName: contains }, { teamBName: contains }, { title: contains }] }, orderBy: { updatedAt: "desc" }, take: 6, select: { id: true, title: true, ballType: true, status: true, summary: true, updatedAt: true } }),
     ]);
     const codeTerm = term.toUpperCase().replace(/\s/g, "");
     [squads, players] = await Promise.all([

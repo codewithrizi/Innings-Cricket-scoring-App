@@ -633,6 +633,8 @@ model LiveMatch {
   resultSummary String?
   /// Set once the result has been folded into team ratings
   ratedAt       DateTime?
+  /// Elo change applied when rated (reset takes it back)
+  ratingDelta   Float?
   /// sha256 of the scorer's secret key — only that device can update the match
   scorerKeyHash String
   /// Hashes of keys from phones that scored earlier — they may take scoring back
