@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+html {
+  /* No double-tap-zoom wait: taps register immediately */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 :root {
   --bg: #eef1f5;
   --panel: #ffffff;

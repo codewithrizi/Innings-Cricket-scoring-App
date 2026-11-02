@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { House, Radio, Shield, Trophy, Plus } from "lucide-react";
 import { listMatchIds, loadMatch } from "@/lib/local-matches";
@@ -29,10 +29,10 @@ function useHasLiveMatch(pathname: string): boolean {
   return live;
 }
 
-function TabItem({ tab, active, live }: { tab: Tab; active: boolean; live?: boolean }) {
+function TabItem({ tab, active, live, onTap }: { tab: Tab; active: boolean; live?: boolean; onTap: (href: string) => void }) {
   const Icon = tab.icon;
   return (
-    <Link href={tab.href} aria-current={active ? "page" : undefined} className="relative flex min-w-[56px] flex-1 flex-col items-center justify-center gap-[3px] pt-2">
+    <Link href={tab.href} onPointerDown={() => onTap(tab.href)} onClick={() => onTap(tab.href)} aria-current={active ? "page" : undefined} className="relative flex min-w-[56px] flex-1 flex-col items-center justify-center gap-[3px] pt-2">
       <span className="relative">
         <Icon size={23} strokeWidth={active ? 2.4 : 1.8} className={active ? "text-navy" : "text-steel-500"} />
         {live && (
@@ -50,18 +50,28 @@ function TabItem({ tab, active, live }: { tab: Tab; active: boolean; live?: bool
 
 export default function IOSBottomNav() {
   const pathname = usePathname() ?? "/";
+  const router = useRouter();
   const live = useHasLiveMatch(pathname);
+  // Highlight the tapped tab instantly, before the page arrives.
+  const [pending, setPending] = useState<string | null>(null);
+  useEffect(() => setPending(null), [pathname]);
+  // Warm up every tab so switching feels instant.
+  useEffect(() => {
+    for (const href of ["/", "/matches", "/score", "/leagues", "/clubs"]) router.prefetch(href);
+  }, [router]);
+  const isActive = (t: Tab) => (pending ? pending === t.href : t.match(pathname));
   if (pathname.endsWith("/score") && pathname.startsWith("/match/")) return null;
-  const scoreActive = pathname === "/score";
+  const scoreActive = pending ? pending === "/score" : pathname === "/score";
   return (
-    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-50 border-t border-black/10 bg-white/95 backdrop-blur-xl" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-50 border-t border-black/10 bg-white" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
       <div className="mx-auto flex h-[62px] max-w-md items-stretch px-2">
         {LEFT.map((t) => (
-          <TabItem key={t.href} tab={t} active={t.match(pathname)} live={t.href === "/matches" && live} />
+          <TabItem key={t.href} tab={t} active={isActive(t)} live={t.href === "/matches" && live} onTap={setPending} />
         ))}
         <div className="relative flex flex-1 justify-center">
           <Link
             href="/score"
+            onPointerDown={() => setPending("/score")}
             aria-label="Score a match"
             className={`absolute -top-6 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-gradient-to-b from-pitch-glow to-pitch text-white shadow-pill ring-[5px] ring-white transition active:scale-95 ${scoreActive ? "brightness-110" : ""}`}
           >
@@ -70,7 +80,7 @@ export default function IOSBottomNav() {
           <span className={`absolute bottom-[7px] text-[10px] font-bold ${scoreActive ? "text-pitch" : "text-steel-500"}`}>Score</span>
         </div>
         {RIGHT.map((t) => (
-          <TabItem key={t.href} tab={t} active={t.match(pathname)} />
+          <TabItem key={t.href} tab={t} active={isActive(t)} onTap={setPending} />
         ))}
       </div>
     </nav>

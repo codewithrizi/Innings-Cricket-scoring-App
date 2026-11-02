@@ -13,6 +13,8 @@ import { useEffect, useRef, useState } from "react";
  */
 export default function SplashIntro() {
   const [phase, setPhase] = useState<"wait" | "play" | "leaving" | "gone">("wait");
+  // Low-end phones get a lighter version: fewer particles, no floodlights or shake.
+  const [lite, setLite] = useState(true);
   const stage = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -35,6 +37,9 @@ export default function SplashIntro() {
     }
 
     // Fit the 320px scene to the screen once (no per-frame layout work).
+    const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+    const weak = (nav.hardwareConcurrency ?? 4) <= 4 || (nav.deviceMemory ?? 4) <= 4 || !!nav.connection?.saveData;
+    setLite(weak);
     const k = Math.min(window.innerWidth * 0.86, 380) / 320;
     stage.current?.style.setProperty("--k", String(k));
 
@@ -65,15 +70,19 @@ export default function SplashIntro() {
 
   return (
     <div
-      className={`innings-splash ${phase === "play" ? "play" : ""} ${phase === "leaving" ? "play is-leaving" : ""}`}
+      className={`innings-splash ${lite ? "lite" : ""} ${phase === "play" ? "play" : ""} ${phase === "leaving" ? "play is-leaving" : ""}`}
       role="presentation"
       onClick={() => setPhase("leaving")}
       onAnimationEnd={(e) => {
         if (e.animationName === "splash-out") setPhase("gone");
       }}
     >
-      <div className="sf sf-l" />
-      <div className="sf sf-r" />
+      {!lite && (
+        <>
+          <div className="sf sf-l" />
+          <div className="sf sf-r" />
+        </>
+      )}
 
       <div className="sp-stage" ref={stage} aria-hidden>
         <div className="sp-shake">
@@ -89,7 +98,7 @@ export default function SplashIntro() {
           <div className="sp-glow" />
           <div className="sp-burst" />
           <div className="sp-burst sp-burst-2" />
-          {chips.map(([dx, dy, d], i) => (
+          {(lite ? chips.filter((_, i) => i % 2 === 0) : chips).map(([dx, dy, d], i) => (
             <div
               key={i}
               className="sp-chip"
@@ -103,7 +112,7 @@ export default function SplashIntro() {
               }}
             />
           ))}
-          {[-46, -24, 0, 24, 46].map((dx, i) => (
+          {(lite ? [-30, 30] : [-46, -24, 0, 24, 46]).map((dx, i) => (
             <div key={`d${i}`} className="sp-dust" style={{ left: 160 + dx - 9, ["--dx" as string]: `${dx * 0.8}px` }} />
           ))}
 
@@ -136,7 +145,11 @@ export default function SplashIntro() {
           background: radial-gradient(80% 60% at 50% 40%, #1F3A61 0%, #0E1E33 72%);
           overflow: hidden; contain: strict; touch-action: none;
         }
-        .sp-stage div, .sf, .splash-brand > *, .splash-owner { will-change: transform, opacity; backface-visibility: hidden; }
+        .sp-ball-path, .sp-ball, .sp-pivot, .sp-bail, .sp-shake, .splash-logo { will-change: transform, opacity; }
+        /* Lite: no screen shake, no second ring, no glow layer */
+        .lite.play .sp-shake { animation: scene-away 520ms ease-in 3.35s forwards; }
+        .lite .sp-burst-2, .lite .sp-glow { display: none; }
+        .lite .splash-logo { box-shadow: none; }
         .innings-splash.is-leaving { animation: splash-out 400ms ease-in forwards !important; }
         @keyframes splash-out { to { opacity: 0; transform: scale(1.04); visibility: hidden } }
 
