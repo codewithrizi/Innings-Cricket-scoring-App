@@ -7,6 +7,8 @@ import { newTokenCode, normaliseToken, overlayKey, OVERLAY_LOCKED } from "@/lib/
 
 export interface OverlayInfo {
   unlocked: boolean;
+  /** The signed-in user's fixed link: shows whichever of their unlocked matches is on */
+  personalPath: string | null;
   /** Path of the overlay page (with its secret key) when unlocked */
   path: string | null;
   scope: "MATCH" | "EVENT" | null;
@@ -19,7 +21,17 @@ async function isAdmin(userId: string | undefined): Promise<boolean> {
   return u?.role === "ADMIN";
 }
 
-async function info(matchId: string): Promise<OverlayInfo | null> {
+async function personalPath(userId: string): Promise<string> {
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { overlayKey: true } });
+  let key = u?.overlayKey;
+  if (!key) {
+    key = overlayKey();
+    await prisma.user.update({ where: { id: userId }, data: { overlayKey: key } });
+  }
+  return `/overlay/u/${key}`;
+}
+
+async function info(matchId: string, userId?: string): Promise<OverlayInfo | null> {
   const m = await prisma.liveMatch.findUnique({ where: { id: matchId }, select: { id: true, overlayKey: true, overlayUnlocked: true, tournamentId: true, tournament: { select: { overlayUnlocked: true } } } });
   if (!m) return null;
   const unlocked = !OVERLAY_LOCKED || m.overlayUnlocked || !!m.tournament?.overlayUnlocked;
@@ -28,7 +40,7 @@ async function info(matchId: string): Promise<OverlayInfo | null> {
     key = overlayKey();
     await prisma.liveMatch.update({ where: { id: m.id }, data: { overlayKey: key } });
   }
-  return { unlocked, path: unlocked ? `/overlay/${m.id}?k=${key}` : null, scope: m.tournament?.overlayUnlocked ? "EVENT" : m.overlayUnlocked ? "MATCH" : null, inEvent: !!m.tournamentId };
+  return { unlocked, personalPath: unlocked && userId ? await personalPath(userId) : null, path: unlocked ? `/overlay/${m.id}?k=${key}` : null, scope: m.tournament?.overlayUnlocked ? "EVENT" : m.overlayUnlocked ? "MATCH" : null, inEvent: !!m.tournamentId };
 }
 
 /** Overlay state for the match (and its link when unlocked). Signed-in users only. */
@@ -36,7 +48,7 @@ export async function getOverlayInfo(matchId: string): Promise<OverlayInfo | { e
   if (!hasDatabase) return { error: "Database is not connected yet." };
   const me = await getSessionUser();
   if (!me) return { error: "Sign in to use the live-stream overlay." };
-  const i = await info(matchId);
+  const i = await info(matchId, me.id);
   if (!i) return { error: "Start the match first (score the first ball), then open the overlay." };
   return i;
 }
@@ -63,7 +75,7 @@ export async function redeemStreamToken(matchId: string, raw: string): Promise<O
   if (t.scope === "EVENT") await prisma.tournament.update({ where: { id: m.tournamentId! }, data: { overlayUnlocked: true } });
   else await prisma.liveMatch.update({ where: { id: m.id }, data: { overlayUnlocked: true } });
   revalidatePath(`/match/${m.id}`);
-  return (await info(m.id))!;
+  return (await info(m.id, me.id))!;
 }
 
 // ── Admin ────────────────────────────────────────────────────────────────────

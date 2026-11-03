@@ -72,36 +72,43 @@ export default function StreamPanel({ matchId }: { matchId: string }) {
     );
   }
 
-  const url = typeof window !== "undefined" ? `${window.location.origin}${data.path}` : data.path ?? "";
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const fixed = data.personalPath ? `${origin}${data.personalPath}` : null;
+  const url = `${origin}${data.path ?? ""}`;
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {}
+  };
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3 rounded-2xl bg-pitch/10 p-3">
         <MonitorPlay className="shrink-0 text-pitch-deep" />
         <p className="text-[13px] font-semibold text-ink">{data.scope === "EVENT" ? "Unlocked for every match of this tournament." : "Unlocked for this match."}</p>
       </div>
-      <div className="rounded-2xl border border-black/[0.08] bg-canvas p-3">
-        <p className="text-[12px] font-semibold text-steel-500">Overlay link</p>
-        <p className="mt-1 break-all font-mono text-[12px] text-ink">{url}</p>
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(url);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            } catch {}
-          }}
-          className="btn-primary mt-3 w-full"
-        >
-          {copied ? <Check size={17} /> : <Copy size={17} />} {copied ? "Copied" : "Copy link"}
-        </button>
-      </div>
+      {fixed && (
+        <div className="rounded-2xl border-2 border-amberx bg-amberx/10 p-3">
+          <p className="text-[14px] font-bold text-ink">Your scoreboard link</p>
+          <p className="mt-0.5 text-[12px] text-steel-700">Same link for every match. Add it to your streaming app once; it switches to your new match by itself.</p>
+          <p className="mt-2 break-all font-mono text-[12px] text-ink">{fixed}</p>
+          <button type="button" onClick={() => copy(fixed)} className="btn-primary mt-3 w-full">
+            {copied ? <Check size={17} /> : <Copy size={17} />} {copied ? "Copied" : "Copy link"}
+          </button>
+        </div>
+      )}
       <ol className="list-decimal space-y-1.5 pl-5 text-[13px] text-steel-700">
-        <li>Send this link to the phone that will stream (the camera phone).</li>
-        <li>In your streaming app (Larix Broadcaster, PRISM or OBS), add it as a web / browser overlay.</li>
-        <li>Go live. The scoreboard updates by itself after every ball.</li>
+        <li>First time only: in Larix (or OBS / PRISM) add this link as a web overlay.</li>
+        <li>Every match: unlock here, then press Start in your streaming app.</li>
       </ol>
-      <p className="text-[11px] text-steel-500">Keep the link private: anyone with it can show this scoreboard.</p>
+      <details className="text-[12px] text-steel-500">
+        <summary className="cursor-pointer font-semibold">Link for this match only</summary>
+        <p className="mt-1 break-all font-mono">{url}</p>
+        <button type="button" onClick={() => copy(url)} className="mt-1 font-semibold text-link">
+          Copy
+        </button>
+      </details>
     </div>
   );
 }

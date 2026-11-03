@@ -186,6 +186,8 @@ model User {
   battingStyle  BattingStyle?
   bowlingStyle  BowlingStyle?
   photoUrl      String?
+  /// Secret for the user's fixed live-stream scoreboard link (/overlay/u/<key>)
+  overlayKey    String?   @unique
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
