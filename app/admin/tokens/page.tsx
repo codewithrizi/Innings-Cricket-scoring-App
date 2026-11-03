@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import TokenAdmin, { type TokenRow } from "@/components/TokenAdmin";
+import { adminFor } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
 
@@ -13,8 +14,7 @@ export default async function TokensPage() {
   if (!hasDatabase) return <DbNotice />;
   const s = await getSessionUser();
   if (!s) redirect("/login?next=/admin/tokens");
-  const me = await prisma.user.findUnique({ where: { id: s.id }, select: { role: true } });
-  if (me?.role !== "ADMIN") notFound();
+  if (!(await adminFor(s.id))) notFound();
   const rows = await prisma.streamToken.findMany({
     orderBy: { createdAt: "desc" },
     take: 300,

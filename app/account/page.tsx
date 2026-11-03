@@ -1,13 +1,14 @@
 import { SITE } from "@/lib/site";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronRight, KeyRound, LogOut, Pencil, Plus, Shield, Trophy, Users, Palette } from "lucide-react";
+import { ChevronRight, KeyRound, LogOut, Pencil, Plus, Shield, Trophy, Users, Palette, ShieldCheck } from "lucide-react";
 import { logout } from "@/app/actions";
 import ShareCode from "@/components/ShareCode";
 import { displayPlayerId, isLegacyCode } from "@/lib/username";
 import PlayerStats from "@/components/PlayerStats";
 import DbNotice from "@/components/DbNotice";
 import { BATTING_LABEL, BOWLING_LABEL, SPECIALITY_LABEL } from "@/lib/player-labels";
+import { adminFor } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 import { ensurePlayerCode } from "@/lib/profile";
 import { getSessionUser, hasDatabase } from "@/lib/session";
@@ -23,6 +24,7 @@ export default async function AccountPage() {
   const u = await prisma.user.findUnique({ where: { id: s.id }, include: { stats: true } });
   if (!u) redirect("/login");
   const photo = u.photoUrl ?? u.image;
+  const isAdmin = !!(await adminFor(u.id));
   return (
     <div className="pb-8">
       <header className="navy-band px-4 pb-5 pt-4">
@@ -78,7 +80,7 @@ export default async function AccountPage() {
           { href: "/clubs?mine=1", label: "My clubs", icon: Shield },
           { href: "/leagues?mine=1", label: "My tournaments", icon: Trophy },
           { href: "/settings", label: "Settings and app colours", icon: Palette },
-          ...(u.role === "ADMIN" ? [{ href: "/admin/tokens", label: "Access codes (admin)", icon: KeyRound }] : []),
+          ...(isAdmin ? [{ href: "/admin", label: "Super admin", icon: ShieldCheck }, { href: "/admin/tokens", label: "Live stream access codes", icon: KeyRound }] : []),
         ].map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} className="metal-card flex items-center gap-3 px-4 py-3.5 text-[15px] font-semibold text-ink">
             <Icon size={19} className="text-link" /> <span className="flex-1">{label}</span> <ChevronRight size={18} className="text-steel-700" />

@@ -208,6 +208,21 @@ model User {
   clubFollows   ClubFollow[]
   streamTokensMade     StreamToken[] @relation("TokenCreator")
   streamTokensUsed     StreamToken[] @relation("TokenRedeemer")
+  adminLogs            AdminLog[]
+}
+
+/// Every super-admin action (delete / edit / grant), so nothing happens silently
+model AdminLog {
+  id        String   @id @default(cuid())
+  adminId   String
+  action    String
+  target    String
+  detail    String?
+  createdAt DateTime @default(now())
+  admin     User     @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt(sort: Desc)])
+  @@map("admin_logs")
 }
 
 /// Access code that unlocks the live-stream overlay (MATCH = one match, EVENT = a whole tournament / series)

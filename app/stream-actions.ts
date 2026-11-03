@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { adminFor } from "@/lib/admin";
 import { prisma, hasDatabase } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/session";
 import { newTokenCode, normaliseToken, overlayKey, OVERLAY_LOCKED } from "@/lib/stream";
@@ -16,9 +17,7 @@ export interface OverlayInfo {
 }
 
 async function isAdmin(userId: string | undefined): Promise<boolean> {
-  if (!userId) return false;
-  const u = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
-  return u?.role === "ADMIN";
+  return !!(await adminFor(userId));
 }
 
 async function personalPath(userId: string): Promise<string> {

@@ -233,7 +233,8 @@ export async function createTournament(_: ActionState, form: FormData): Promise<
       })),
     });
   }
-  await prisma.user.update({ where: { id: user.id }, data: { role: "ORGANIZER" } }).catch(() => undefined);
+  // Never downgrade an app admin
+  await prisma.user.updateMany({ where: { id: user.id, role: "USER" }, data: { role: "ORGANIZER" } }).catch(() => undefined);
   redirect(`/leagues/${t.id}?tab=manage#teams`);
 }
 
