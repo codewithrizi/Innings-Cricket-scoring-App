@@ -7,6 +7,8 @@ import ShareCode from "@/components/ShareCode";
 import CopyLink from "@/components/CopyLink";
 import { BOWLING_LABEL, BATTING_LABEL, SPECIALITY_LABEL } from "@/lib/player-labels";
 import { prisma } from "@/lib/prisma";
+import TeamRecordView from "@/components/TeamRecordView";
+import { getTeamRecord } from "@/lib/team-record-db";
 import { getSessionUser, hasDatabase } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -21,11 +23,11 @@ export default async function SquadPage({ params }: { params: Promise<{ id: stri
       owner: { select: { name: true } },
       club: { select: { id: true, name: true } },
       players: { orderBy: { joinedAt: "asc" }, include: { user: { select: { playerCode: true } } } },
-      entries: { select: { tournament: { select: { id: true, title: true } } } },
     },
   });
   if (!team) notFound();
   const isCaptain = user?.id === team.ownerId;
+  const record = await getTeamRecord(team.id);
   const unlinked = team.players.filter((p) => !p.userId);
 
   return (
@@ -91,20 +93,7 @@ export default async function SquadPage({ params }: { params: Promise<{ id: stri
         </ul>
       </section>
 
-      {team.entries.length > 0 && (
-        <section className="metal-card m-4">
-          <h2 className="px-4 pt-4 text-[16px] font-bold text-ink">Tournaments</h2>
-          <ul className="divide-y divide-black/[0.06]">
-            {team.entries.map(({ tournament }) => (
-              <li key={tournament.id}>
-                <Link href={`/leagues/${tournament.id}`} className="block px-4 py-3 font-semibold text-link">
-                  {tournament.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <TeamRecordView r={record} />
     </div>
   );
 }

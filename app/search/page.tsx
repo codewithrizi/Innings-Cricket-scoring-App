@@ -18,7 +18,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   let teams: { id: string; name: string; shortName: string; primaryColor: string; logoUrl: string | null; tournament: { title: string } }[] = [];
   let clubs: { id: string; name: string; city: string; logoUrl: string | null; primaryColor: string; _count: { members: number } }[] = [];
   let matches: { id: string; title: string; ballType: string; status: string; summary: unknown; updatedAt: Date }[] = [];
-  let squads: { id: string; code: string; name: string; shortName: string; logoUrl: string | null; primaryColor: string; _count: { players: number } }[] = [];
+  let squads: { id: string; code: string; name: string; shortName: string; city: string | null; logoUrl: string | null; primaryColor: string; _count: { players: number } }[] = [];
   let players: PlayerCardData[] = [];
 
   if (hasDatabase && term.length >= 2) {
@@ -30,7 +30,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     ]);
     const codeTerm = term.toUpperCase().replace(/\s/g, "");
     [squads, players] = await Promise.all([
-      prisma.team.findMany({ where: { OR: [{ name: contains }, { code: { contains: codeTerm } }, { city: contains }] }, take: 10, select: { id: true, code: true, name: true, shortName: true, logoUrl: true, primaryColor: true, _count: { select: { players: true } } } }),
+      prisma.team.findMany({ where: { OR: [{ name: contains }, { code: { contains: codeTerm } }, { city: contains }] }, take: 10, select: { id: true, code: true, name: true, shortName: true, city: true, logoUrl: true, primaryColor: true, _count: { select: { players: true } } } }),
       prisma.user
         .findMany({
           where: { playerCode: { not: null }, OR: [{ name: contains }, { playerCode: { contains: term.replace(/^@/, "").replace(/\s/g, ""), mode: "insensitive" } }] },
@@ -91,7 +91,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         {squads.length > 0 && (
           <Section title="Teams">
             {squads.map((t) => (
-              <Row key={t.id} href={`/squads/${t.id}`} icon={t.logoUrl ? <img src={t.logoUrl} alt="" className="h-8 w-8 rounded-full object-cover" /> : <span className="flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ background: t.primaryColor }}>{t.shortName}</span>} title={t.name} sub={<>{t.code} · {t._count.players} players</>} />
+              <Row key={t.id} href={`/squads/${t.id}`} icon={t.logoUrl ? <img src={t.logoUrl} alt="" className="h-8 w-8 rounded-full object-cover" /> : <span className="flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ background: t.primaryColor }}>{t.shortName}</span>} title={t.name} sub={<><b className="font-semibold text-ink-2">{t.code}</b>{t.city ? ` · ${t.city}` : ""} · {t._count.players} players</>} />
             ))}
           </Section>
         )}
