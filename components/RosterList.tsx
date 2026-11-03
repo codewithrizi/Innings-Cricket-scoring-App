@@ -1,4 +1,4 @@
-import { BOWLING_LABEL, BATTING_LABEL, SPECIALITY_LABEL, type BattingStyle, type BowlingStyle, type Speciality } from "@/components/RosterEditor";
+import { BOWLING_LABEL, BATTING_LABEL, SPECIALITY_LABEL, type BattingStyle, type BowlingStyle, type Speciality } from "@/lib/player-labels";
 
 export interface RosterPlayer {
   id: string;

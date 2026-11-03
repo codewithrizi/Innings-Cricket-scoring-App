@@ -7,7 +7,7 @@ import ShareCode from "@/components/ShareCode";
 import { displayPlayerId, isLegacyCode } from "@/lib/username";
 import PlayerStats from "@/components/PlayerStats";
 import DbNotice from "@/components/DbNotice";
-import { BATTING_LABEL, BOWLING_LABEL, SPECIALITY_LABEL } from "@/components/RosterEditor";
+import { BATTING_LABEL, BOWLING_LABEL, SPECIALITY_LABEL } from "@/lib/player-labels";
 import { prisma } from "@/lib/prisma";
 import { ensurePlayerCode } from "@/lib/profile";
 import { getSessionUser, hasDatabase } from "@/lib/session";

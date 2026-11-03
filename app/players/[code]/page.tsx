@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import PageHeader from "@/components/PageHeader";
 import PlayerStats from "@/components/PlayerStats";
 import DbNotice from "@/components/DbNotice";
-import { BATTING_LABEL, BOWLING_LABEL, SPECIALITY_LABEL } from "@/components/RosterEditor";
+import { BATTING_LABEL, BOWLING_LABEL, SPECIALITY_LABEL } from "@/lib/player-labels";
 import { prisma, hasDatabase } from "@/lib/prisma";
 import { displayPlayerId, playerIdKeys } from "@/lib/username";
 

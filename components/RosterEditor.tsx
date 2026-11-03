@@ -1,5 +1,8 @@
 "use client";
 
+import { BATTING_LABEL, BOWLING_LABEL, SPECIALITY_LABEL } from "@/lib/player-labels";
+export { BATTING_LABEL, BOWLING_LABEL, SPECIALITY_LABEL };
+
 import { useState, useTransition } from "react";
 import { BadgeCheck, MessageCircle, Plus, Trash2 } from "lucide-react";
 import ImagePick from "@/components/ImagePick";
@@ -23,9 +26,6 @@ export interface PlayerDraft {
   bowlingStyle: BowlingStyle;
 }
 
-export const SPECIALITY_LABEL: Record<Speciality, string> = { BATTER: "Batter", BOWLER: "Bowler", ALL_ROUNDER: "All-rounder", WICKET_KEEPER: "Wicket-keeper" };
-export const BOWLING_LABEL: Record<BowlingStyle, string> = { NONE: "Doesn't bowl", FAST: "Fast", MEDIUM: "Medium", LEG_SPIN: "Leg spin", OFF_SPIN: "Off spin" };
-export const BATTING_LABEL: Record<BattingStyle, string> = { RIGHT_HAND: "Right-hand bat", LEFT_HAND: "Left-hand bat" };
 
 const sel = "rounded-lg border border-black/15 bg-white px-2 py-2 text-[13px] text-ink";
 

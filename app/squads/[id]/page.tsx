@@ -5,7 +5,7 @@ import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import ShareCode from "@/components/ShareCode";
 import CopyLink from "@/components/CopyLink";
-import { BOWLING_LABEL, BATTING_LABEL, SPECIALITY_LABEL } from "@/components/RosterEditor";
+import { BOWLING_LABEL, BATTING_LABEL, SPECIALITY_LABEL } from "@/lib/player-labels";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
 
