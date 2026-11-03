@@ -8,7 +8,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * The app's WebView adds "InningsApp" to its user agent (capacitor.config.ts).
  * Older APKs without it set the `innings-app` cookie from /get-app on first open.
  */
-const WEB_ALLOWED = [/^\/get-app$/, /^\/login$/, /^\/claim-team\//, /^\/join-player\//, /^\/join-squad\//, /^\/privacy$/, /^\/terms$/, /^\/delete-account$/, /^\/account\/delete$/, /^\/overlay\//];
+const WEB_ALLOWED = [/^\/get-app$/, /^\/login$/, /^\/claim-team\//, /^\/join-player\//, /^\/join-squad\//, /^\/privacy$/, /^\/terms$/, /^\/delete-account$/, /^\/account\/delete$/, /^\/account\/profile$/, /^\/overlay\//];
 
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;

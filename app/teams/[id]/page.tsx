@@ -9,6 +9,8 @@ import CopyLink from "@/components/CopyLink";
 import RosterList from "@/components/RosterList";
 import ReviewPanel from "@/components/ReviewPanel";
 import ScoringAccess from "@/components/ScoringAccess";
+import SquadManager from "@/components/SquadManager";
+import { secureToken } from "@/lib/tokens";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
 
@@ -38,6 +40,13 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
   const isCaptain = user?.id === team.captainId;
   const isHead = adminOf(user?.id, team.tournament);
   const st = STATUS[team.registrationStatus];
+  // Captain / admin: make sure every player who hasn't joined has a personal link
+  if (isCaptain || isHead) {
+    const missing = team.squad.filter((p) => !p.userId && !p.inviteToken);
+    if (missing.length) {
+      await Promise.all(missing.map((p) => prisma.teamSquadMember.update({ where: { id: p.id }, data: { inviteToken: secureToken(12) } }).then((r) => (p.inviteToken = r.inviteToken)).catch(() => undefined)));
+    }
+  }
 
   return (
     <div className="pb-8">
@@ -79,6 +88,14 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
         </div>
       )}
 
+      {(isCaptain || isHead) && team.squad.length > 0 && (
+        <SquadManager
+          teamId={team.id}
+          teamName={team.name}
+          rows={team.squad.map((p) => ({ id: p.id, name: p.displayName, photo: p.photoUrl, linked: !!p.userId, role: p.role, invite: p.inviteToken }))}
+        />
+      )}
+
       {(isCaptain || isHead) && team.registrationStatus === "APPROVED" && (
         <ScoringAccess
           teamId={team.id}
@@ -93,7 +110,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
           <span className="text-[13px] text-steel-500">{team.squad.length} players</span>
         </div>
         <RosterList
-          players={team.squad.map((p) => ({ id: p.id, name: p.displayName, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, tag: [p.role === "TEAM_CAPTAIN" ? "(C)" : p.speciality === "WICKET_KEEPER" ? "(WK)" : null, p.userId && (p.canScore || team.squadCanScore) && p.role !== "TEAM_CAPTAIN" ? "Scorer" : null].filter(Boolean).join(" ") || null }))}
+          players={team.squad.map((p) => ({ id: p.id, name: p.displayName, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, tag: [p.role === "TEAM_CAPTAIN" ? "(C)" : p.role === "VICE_CAPTAIN" ? "(VC)" : null, p.speciality === "WICKET_KEEPER" ? "(WK)" : null, p.userId && (p.canScore || team.squadCanScore) && p.role !== "TEAM_CAPTAIN" ? "Scorer" : null].filter(Boolean).join(" ") || null }))}
         />
       </section>
     </div>

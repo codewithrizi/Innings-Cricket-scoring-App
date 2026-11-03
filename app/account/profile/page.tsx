@@ -9,8 +9,8 @@ import { getSessionUser, hasDatabase } from "@/lib/session";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Player profile" };
 
-export default async function ProfileEditPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
-  const { welcome } = await searchParams;
+export default async function ProfileEditPage({ searchParams }: { searchParams: Promise<{ welcome?: string; next?: string }> }) {
+  const { welcome, next } = await searchParams;
   if (!hasDatabase) return <DbNotice />;
   const s = await getSessionUser();
   if (!s) redirect("/login?next=/account/profile");
@@ -20,6 +20,7 @@ export default async function ProfileEditPage({ searchParams }: { searchParams: 
       <PageHeader title="Player profile" back="/account" />
       <ProfileForm
         welcome={!!welcome}
+        next={next ?? null}
         initial={{
           username: u?.playerCode && !isLegacyCode(u.playerCode) ? u.playerCode : "",
           name: u?.name ?? "",

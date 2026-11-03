@@ -307,6 +307,20 @@ export async function setPlayerScoring(teamId: string, memberId: string, on: boo
   revalidatePath(`/teams/${teamId}`);
 }
 
+/** Captain picks the vice-captain (one per team). Pass null to clear. */
+export async function setViceCaptain(teamId: string, memberId: string | null): Promise<void> {
+  await requireScorerManager(teamId);
+  if (memberId) {
+    const row = await prisma.teamSquadMember.findUnique({ where: { id: memberId }, select: { teamId: true, role: true } });
+    if (!row || row.teamId !== teamId || row.role === "TEAM_CAPTAIN") throw new Error("Pick a player from this squad.");
+  }
+  await prisma.$transaction([
+    prisma.teamSquadMember.updateMany({ where: { teamId, role: "VICE_CAPTAIN" }, data: { role: "PLAYER" } }),
+    ...(memberId ? [prisma.teamSquadMember.update({ where: { id: memberId }, data: { role: "VICE_CAPTAIN" } })] : []),
+  ]);
+  revalidatePath(`/teams/${teamId}`);
+}
+
 export async function setPlayerStreaming(teamId: string, memberId: string, on: boolean): Promise<void> {
   await requireScorerManager(teamId);
   const row = await prisma.teamSquadMember.findUnique({ where: { id: memberId }, select: { teamId: true } });

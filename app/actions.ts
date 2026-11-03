@@ -57,7 +57,7 @@ export async function registerWithPhone(_: ActionState, form: FormData): Promise
   }
   const next = safeNext(parsed.data.next);
   try {
-    await signIn("phone", { phone, password: parsed.data.password, redirectTo: next === "/" ? "/account/profile?welcome=1" : next });
+    await signIn("phone", { phone, password: parsed.data.password, redirectTo: next === "/" ? "/account/profile?welcome=1" : `/account/profile?welcome=1&next=${encodeURIComponent(next)}` });
   } catch (e) {
     if (e instanceof AuthError) return { error: "Account created — please sign in." };
     throw e;
@@ -341,12 +341,44 @@ export async function joinSquad(token: string): Promise<void> {
   const user = await requireUser();
   const team = await prisma.tournamentTeam.findUnique({ where: { squadJoinToken: token } });
   if (!team || !team.squadJoinOpen) throw new Error("This squad link is closed");
+  const me = await prisma.user.findUnique({ where: { id: user.id }, select: { name: true, photoUrl: true, image: true, playingRole: true, battingStyle: true, bowlingStyle: true } });
+  // Role, batting and bowling come from the player's own profile
+  const fromProfile = {
+    ...(me?.playingRole ? { speciality: me.playingRole } : {}),
+    ...(me?.battingStyle ? { battingStyle: me.battingStyle } : {}),
+    ...(me?.bowlingStyle ? { bowlingStyle: me.bowlingStyle } : {}),
+    ...(me?.photoUrl || me?.image ? { photoUrl: me.photoUrl ?? me.image } : {}),
+  };
   await prisma.teamSquadMember.upsert({
     where: { teamId_userId: { teamId: team.id, userId: user.id } },
-    create: { teamId: team.id, userId: user.id, displayName: user.name ?? "Player" },
-    update: { isActive: true },
+    create: { teamId: team.id, userId: user.id, displayName: me?.name ?? user.name ?? "Player", ...fromProfile },
+    update: { isActive: true, ...fromProfile },
   });
   redirect(`/teams/${team.id}`);
+}
+
+/** A player opens their personal squad link: claim the spot the captain typed in for them. */
+export async function claimSquadSpot(token: string): Promise<void> {
+  requireDb();
+  const user = await requireUser();
+  const spot = await prisma.teamSquadMember.findUnique({ where: { inviteToken: token }, select: { id: true, teamId: true, userId: true, role: true } });
+  if (!spot) throw new Error("This player link is not valid any more. Ask your captain for a new one.");
+  if (spot.userId && spot.userId !== user.id) throw new Error("Someone has already joined with this link.");
+  const me = await prisma.user.findUnique({ where: { id: user.id }, select: { name: true, photoUrl: true, image: true, playingRole: true, battingStyle: true, bowlingStyle: true } });
+  const fromProfile = {
+    ...(me?.playingRole ? { speciality: me.playingRole } : {}),
+    ...(me?.battingStyle ? { battingStyle: me.battingStyle } : {}),
+    ...(me?.bowlingStyle ? { bowlingStyle: me.bowlingStyle } : {}),
+    ...(me?.photoUrl || me?.image ? { photoUrl: me.photoUrl ?? me.image } : {}),
+  };
+  const existing = await prisma.teamSquadMember.findFirst({ where: { teamId: spot.teamId, userId: user.id, NOT: { id: spot.id } }, select: { id: true } });
+  await prisma.$transaction([
+    // Already in the squad through the team link: drop the duplicate entry
+    ...(existing ? [prisma.teamSquadMember.delete({ where: { id: existing.id } })] : []),
+    prisma.teamSquadMember.update({ where: { id: spot.id }, data: { userId: user.id, isGuest: false, isActive: true, inviteToken: null, ...(me?.name ? { displayName: me.name } : {}), ...fromProfile } }),
+  ]);
+  revalidatePath(`/teams/${spot.teamId}`);
+  redirect(`/teams/${spot.teamId}`);
 }
 
 export async function addGuestPlayer(teamId: string, _: ActionState, form: FormData): Promise<ActionState> {

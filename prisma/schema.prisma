@@ -424,6 +424,8 @@ model TeamSquadMember {
   canScore     Boolean           @default(false)
   /// Captain lets this player live-stream the team's matches (their fixed scoreboard link follows them)
   canStream    Boolean           @default(false)
+  /// Personal join link for a player the captain typed in (claims this spot)
+  inviteToken  String?           @unique
 
   team TournamentTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
   user User?          @relation(fields: [userId], references: [id], onDelete: SetNull)

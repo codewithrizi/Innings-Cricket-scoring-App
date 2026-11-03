@@ -33,7 +33,7 @@ function Choice<T extends string>({ label, options, value, onChange }: { label: 
   );
 }
 
-export default function ProfileForm({ initial, welcome }: { initial: ProfileInitial; welcome?: boolean }) {
+export default function ProfileForm({ initial, welcome, next }: { initial: ProfileInitial; welcome?: boolean; next?: string | null }) {
   const router = useRouter();
   const [f, setF] = useState(initial);
   const [msg, setMsg] = useState<{ error?: string; ok?: string } | null>(null);
@@ -69,7 +69,7 @@ export default function ProfileForm({ initial, welcome }: { initial: ProfileInit
           start(async () => {
             const res = await saveProfile(JSON.stringify(f));
             setMsg(res ?? null);
-            if (res?.ok) router.push("/account");
+            if (res?.ok) router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/account");
           })
         }
       >
