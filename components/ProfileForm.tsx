@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Save } from "lucide-react";
 import ImagePick from "@/components/ImagePick";
@@ -38,6 +38,8 @@ export default function ProfileForm({ initial, welcome, next }: { initial: Profi
   const [f, setF] = useState(initial);
   const [msg, setMsg] = useState<{ error?: string; ok?: string } | null>(null);
   const [pending, start] = useTransition();
+  const cut = useRef<Promise<string | null> | null>(null);
+  const [preparing, setPreparing] = useState(false);
   return (
     <div className="space-y-4 p-4 pb-10">
       {welcome && <p className="rounded-xl bg-[#E8F1FF] px-4 py-3 text-[14px] text-link">Welcome! Tell us how you play — captains use this when they add you to a team.</p>}
@@ -48,7 +50,7 @@ export default function ProfileForm({ initial, welcome, next }: { initial: Profi
       </section>
       <section className="metal-card space-y-3 p-4">
         <div className="flex items-center gap-3">
-          <ImagePick value={f.photo} onChange={(photo) => setF({ ...f, photo })} label="Your photo" size={76} />
+          <ImagePick value={f.photo} onChange={(photo) => setF({ ...f, photo })} onCut={(p) => (cut.current = p)} label="Your photo" size={76} />
           <div className="flex-1 space-y-2">
             <input className="field" placeholder="Your name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-label="Name" />
             <input className="field" placeholder="City" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} aria-label="City" />
@@ -67,13 +69,21 @@ export default function ProfileForm({ initial, welcome, next }: { initial: Profi
         className="btn-primary w-full"
         onClick={() =>
           start(async () => {
-            const res = await saveProfile(JSON.stringify(f));
+            // The no-background copy is usually ready by now; wait a little if not
+            let photoCut: string | null = null;
+            if (cut.current) {
+              setPreparing(true);
+              photoCut = await Promise.race([cut.current, new Promise<null>((r) => setTimeout(() => r(null), 12000))]);
+              setPreparing(false);
+            }
+            const res = await saveProfile(JSON.stringify({ ...f, photoCut }));
+            if (res?.ok) cut.current = null;
             setMsg(res ?? null);
             if (res?.ok) router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/account");
           })
         }
       >
-        <Save size={17} /> {pending ? "Saving…" : "Save profile"}
+        <Save size={17} /> {preparing ? "Preparing photo…" : pending ? "Saving…" : "Save profile"}
       </button>
     </div>
   );

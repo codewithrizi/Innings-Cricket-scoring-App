@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ChevronRight, KeyRound, LogOut, Pencil, Plus, Shield, Trophy, Users, Palette, ShieldCheck } from "lucide-react";
 import { logout } from "@/app/actions";
 import ShareCode from "@/components/ShareCode";
+import CutoutBackfill from "@/components/CutoutBackfill";
 import { displayPlayerId, isLegacyCode } from "@/lib/username";
 import PlayerStats from "@/components/PlayerStats";
 import DbNotice from "@/components/DbNotice";
@@ -27,6 +28,7 @@ export default async function AccountPage() {
   const isAdmin = !!(await adminFor(u.id));
   return (
     <div className="pb-8">
+      {photo && !u.photoCutUrl && <CutoutBackfill photo={photo} />}
       <header className="navy-band px-4 pb-5 pt-4">
         <div className="flex items-center gap-4">
           {photo ? (

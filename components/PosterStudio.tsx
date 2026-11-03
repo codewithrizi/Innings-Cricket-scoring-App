@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, ImagePlus, Loader2, Scissors, Share2, X } from "lucide-react";
 import { drawEvent, SIZES, TEMPLATES, type EventPoster, type PosterSize, type TemplateId } from "@/lib/poster-studio";
 import type { Pic } from "@/lib/poster-bg";
+import type { Art } from "@/lib/poster-themes";
 import { cutout } from "@/lib/cutout";
 import { downloadPoster, isCancel, loadImg, posterFonts, sharePoster } from "@/lib/poster-share";
 
@@ -13,6 +14,8 @@ export interface StudioTeam {
   color: string;
   logo: string | null;
   captainPhoto: string | null;
+  /** Saved no-background copy of the captain's photo */
+  captainCut?: string | null;
 }
 
 export interface StudioInput {
@@ -42,11 +45,13 @@ export default function PosterStudio({ input }: { input: StudioInput }) {
   const [tpl, setTpl] = useState<TemplateId>(templates[0].id);
   const [size, setSize] = useState<PosterSize>("post");
   const [f, setF] = useState(input.fields);
-  const [pics, setPics] = useState<{ logo: Pic | null; glyph: Pic | null; teamLogos: (Pic | null)[]; caps: (Pic | null)[] } | null>(null);
+  const [pics, setPics] = useState<{ logo: Pic | null; glyph: Pic | null; teamLogos: (Pic | null)[]; caps: (Pic | null)[]; capCuts: (Pic | null)[] } | null>(null);
   const [heroRaw, setHeroRaw] = useState<HTMLCanvasElement | null>(null);
   const [heroCut, setHeroCut] = useState<HTMLCanvasElement | null>(null);
   const [wantCut, setWantCut] = useState(true);
-  const [showCaps, setShowCaps] = useState(false);
+  const canCapsInit = !!input.teams?.[0].captainPhoto && !!input.teams?.[1].captainPhoto;
+  const [showCaps, setShowCaps] = useState(canCapsInit && !!input.teams?.[0].captainCut && !!input.teams?.[1].captainCut);
+  const [heroArt, setHeroArt] = useState<Art>("trophy");
   const [capCut, setCapCut] = useState<(Pic | null)[] | null>(null);
   const [working, setWorking] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,13 +63,16 @@ export default function PosterStudio({ input }: { input: StudioInput }) {
     let live = true;
     (async () => {
       await posterFonts();
-      const [logo, glyph, teamLogos, caps] = await Promise.all([
+      const [logo, glyph, teamLogos, caps, capCuts] = await Promise.all([
         input.logo ? loadImg(input.logo) : null,
         loadImg("/brand/glyph-gold.png"),
         Promise.all((input.teams ?? []).map((t) => (t.logo ? loadImg(t.logo) : null))),
         Promise.all((input.teams ?? []).map((t) => (t.captainPhoto ? loadImg(t.captainPhoto) : null))),
+        Promise.all((input.teams ?? []).map((t) => (t.captainCut ? loadImg(t.captainCut) : null))),
       ]);
-      if (live) setPics({ logo, glyph, teamLogos, caps });
+      if (!live) return;
+      setPics({ logo, glyph, teamLogos, caps, capCuts });
+      if (capCuts.length === 2 && capCuts[0] && capCuts[1]) setCapCut(capCuts);
     })();
     return () => {
       live = false;
@@ -90,7 +98,7 @@ export default function PosterStudio({ input }: { input: StudioInput }) {
     if (!showCaps || capCut || !pics) return;
     let live = true;
     setWorking("Cutting out the captains…");
-    Promise.all(pics.caps.map((p) => (p ? cutout(p as HTMLImageElement) : null)))
+    Promise.all(pics.caps.map((p, i) => pics.capCuts[i] ?? (p ? cutout(p as HTMLImageElement) : null)))
       .then((c) => live && setCapCut(c))
       .catch(() => live && (setMsg("Couldn't cut out the captains on this phone."), setShowCaps(false)))
       .finally(() => live && setWorking(null));
@@ -109,6 +117,7 @@ export default function PosterStudio({ input }: { input: StudioInput }) {
       glyph: pics.glyph,
       hero: useHeroCut ? heroCut : heroRaw,
       heroCut: useHeroCut,
+      heroArt,
       capCut: showCaps && !!capCut && !!capCut[0] && !!capCut[1],
       teams: input.teams
         ? [
@@ -117,7 +126,7 @@ export default function PosterStudio({ input }: { input: StudioInput }) {
           ]
         : undefined,
     };
-  }, [pics, f, heroRaw, heroCut, wantCut, showCaps, capCut, input]);
+  }, [pics, f, heroRaw, heroCut, wantCut, showCaps, capCut, input, heroArt]);
 
   useEffect(() => {
     if (data && canvas.current) drawEvent(canvas.current, data, tpl, size);
@@ -131,7 +140,7 @@ export default function PosterStudio({ input }: { input: StudioInput }) {
   return (
     <div className="px-4 pb-10 pt-4">
       <p className="mb-2 text-[13px] font-bold text-steel-500">Template</p>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4">
+      <div className="-mx-4 grid auto-cols-max grid-flow-col grid-rows-2 gap-2 overflow-x-auto px-4 pb-1">
         {templates.map((t) => (
           <button key={t.id} type="button" onClick={() => setTpl(t.id)} className={`shrink-0 rounded-xl border px-4 py-2.5 text-[14px] font-semibold ${tpl === t.id ? "border-pitch bg-pitch/10 text-pitch-deep" : "border-black/10 bg-white text-ink"}`}>
             {t.label}
@@ -197,11 +206,25 @@ export default function PosterStudio({ input }: { input: StudioInput }) {
 
       {input.kind === "tournament" ? (
         <section className="metal-card mt-4 p-4">
-          <h2 className="text-[16px] font-bold text-ink">Main photo</h2>
-          <p className="text-[13px] text-steel-500">A player or trophy photo. Without one, a gold trophy is used.</p>
+          <h2 className="text-[16px] font-bold text-ink">Main picture</h2>
+          <p className="text-[13px] text-steel-500">Pick artwork, or add a player or trophy photo.</p>
+          <div className="mt-3 grid grid-cols-4 gap-2">
+            {(
+              [
+                ["trophy", "Trophy"],
+                ["bats", "Bats"],
+                ["stumps", "Stumps"],
+                ["ball", "Ball"],
+              ] as [Art, string][]
+            ).map(([k, l]) => (
+              <button key={k} type="button" onClick={() => (setHeroArt(k), setHeroRaw(null), setHeroCut(null))} className={`rounded-xl border py-2 text-[13px] font-semibold ${!heroRaw && heroArt === k ? "border-pitch bg-pitch/10 text-pitch-deep" : "border-black/10 bg-white text-ink"}`}>
+                {l}
+              </button>
+            ))}
+          </div>
           <div className="mt-3 flex gap-2">
             <button type="button" onClick={() => fileIn.current?.click()} className="btn-ghost flex-1 !py-2.5">
-              <ImagePlus size={17} /> {heroRaw ? "Change photo" : "Add photo"}
+              <ImagePlus size={17} /> {heroRaw ? "Change photo" : "Use my photo"}
             </button>
             {heroRaw && (
               <button type="button" aria-label="Remove photo" onClick={() => (setHeroRaw(null), setHeroCut(null))} className="rounded-xl border border-black/10 px-3">

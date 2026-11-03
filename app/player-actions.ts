@@ -1,7 +1,7 @@
 "use server";
 
 import { CLUB_STAFF_SELECT, clubHas } from "@/lib/club-roles";
-import { isTournamentAdmin } from "@/lib/tournament-admin";
+import { adminOf, isTournamentAdmin } from "@/lib/tournament-admin";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -32,7 +32,7 @@ export async function saveProfile(payload: string): Promise<ActionResult> {
   if (!hasDatabase) return { error: "Database is not connected yet." };
   const id = await userId();
   const parsed = z
-    .object({ username: z.string().optional().default(""), name: z.string().trim().min(2, "Enter your name").max(60), city: z.string().trim().max(60).optional().default(""), photo: z.string().nullable(), playingRole: roles, battingStyle: bat, bowlingStyle: bowl })
+    .object({ username: z.string().optional().default(""), name: z.string().trim().min(2, "Enter your name").max(60), city: z.string().trim().max(60).optional().default(""), photo: z.string().nullable(), photoCut: z.string().nullable().optional(), playingRole: roles, battingStyle: bat, bowlingStyle: bowl })
     .safeParse(JSON.parse(payload));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form" };
   const d = parsed.data;
@@ -48,11 +48,17 @@ export async function saveProfile(payload: string): Promise<ActionResult> {
     if (taken) return { error: `@${username} is already taken. Try another.` };
   }
   const photoUrl = await storeImage(d.photo, "players");
-  await prisma.user.update({ where: { id }, data: { ...(username ? { playerCode: username } : {}), name: d.name, city: d.city || null, photoUrl, playingRole: d.playingRole, battingStyle: d.battingStyle, bowlingStyle: d.bowlingStyle } });
+  const before = await prisma.user.findUnique({ where: { id }, select: { photoUrl: true, image: true, photoCutUrl: true } });
+  // New photo → new cut-out (or none yet); same photo → keep the old cut-out
+  const samePhoto = !!photoUrl && photoUrl === (before?.photoUrl ?? before?.image);
+  const newCut = d.photoCut ? await storeImage(d.photoCut, "players") : null;
+  const photoCutUrl = !photoUrl ? null : newCut ?? (samePhoto ? before?.photoCutUrl ?? null : null);
+  await prisma.user.update({ where: { id }, data: { ...(username ? { playerCode: username } : {}), name: d.name, city: d.city || null, photoUrl, photoCutUrl, playingRole: d.playingRole, battingStyle: d.battingStyle, bowlingStyle: d.bowlingStyle } });
   await ensurePlayerCode(id);
   // Keep linked team rows in sync with the player's own profile
   await prisma.teamPlayer.updateMany({ where: { userId: id }, data: { displayName: d.name, speciality: d.playingRole, battingStyle: d.battingStyle, bowlingStyle: d.bowlingStyle, ...(photoUrl ? { photoUrl } : {}) } });
   if (photoUrl) await prisma.teamSquadMember.updateMany({ where: { userId: id }, data: { photoUrl } });
+  revalidatePath("/account/profile");
   revalidatePath("/account");
   return { ok: "Profile saved." };
 }
@@ -89,6 +95,7 @@ const teamPlayer = z.object({
   userId: z.string().optional().nullable(),
   name: z.string().trim().min(1).max(60),
   photo: z.string().nullable(),
+  photoCut: z.string().nullable().optional(),
   speciality: roles,
   battingStyle: bat,
   bowlingStyle: bowl,
@@ -135,7 +142,14 @@ export async function saveSquad(teamId: string | null, payload: string): Promise
   const linkedIds = d.players.map((p) => p.userId).filter((x): x is string => !!x);
   const owners = linkedIds.length ? await prisma.user.findMany({ where: { id: { in: linkedIds } }, select: { id: true, photoUrl: true, image: true } }) : [];
   const ownPhoto = new Map(owners.map((u) => [u.id, u.photoUrl ?? u.image ?? null]));
-  const players = await Promise.all(d.players.map(async (p) => ({ ...p, photoUrl: p.userId ? ownPhoto.get(p.userId) ?? null : await storeImage(p.photo, "players") })));
+  const players = await Promise.all(
+    d.players.map(async (p) => ({
+      ...p,
+      photoUrl: p.userId ? ownPhoto.get(p.userId) ?? null : await storeImage(p.photo, "players"),
+      // undefined = photo unchanged, keep the saved cut-out
+      photoCutUrl: p.userId ? undefined : p.photoCut ? await storeImage(p.photoCut, "players") : p.photo && /^https?:/.test(p.photo) ? undefined : null,
+    })),
+  );
 
   let id = teamId;
   if (!id) {
@@ -156,8 +170,8 @@ export async function saveSquad(teamId: string | null, payload: string): Promise
     prisma.teamPlayer.deleteMany({ where: { id: { in: existing.map((e) => e.id).filter((x) => !keep.has(x)) } } }),
     ...players.map((p) =>
       p.id && keep.has(p.id)
-        ? prisma.teamPlayer.update({ where: { id: p.id }, data: { displayName: p.name, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, ...(p.userId ? { userId: p.userId } : {}) } })
-        : prisma.teamPlayer.create({ data: { teamId: id!, userId: p.userId ?? null, displayName: p.name, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, inviteToken: secureToken(12) } }),
+        ? prisma.teamPlayer.update({ where: { id: p.id }, data: { displayName: p.name, photoUrl: p.photoUrl, photoCutUrl: p.photoCutUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, ...(p.userId ? { userId: p.userId } : {}) } })
+        : prisma.teamPlayer.create({ data: { teamId: id!, userId: p.userId ?? null, displayName: p.name, photoUrl: p.photoUrl, photoCutUrl: p.photoCutUrl ?? null, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, inviteToken: secureToken(12) } }),
     ),
   ]);
   revalidatePath(`/squads/${id}`);
@@ -254,4 +268,42 @@ export async function deleteAccount(_: ActionResult, form: FormData): Promise<Ac
   const { signOut } = await import("@/auth");
   await signOut({ redirectTo: "/?deleted=1" });
   return undefined;
+}
+
+// ── Poster cut-outs (made on the phone, saved so posters are instant next time) ──
+
+/** Save the no-background copy of your own current photo. */
+export async function saveMyCutout(src: string, dataUrl: string): Promise<void> {
+  if (!hasDatabase) return;
+  const id = await userId();
+  const u = await prisma.user.findUnique({ where: { id }, select: { photoUrl: true, image: true } });
+  if (!u || (u.photoUrl ?? u.image) !== src || !/^data:image\/(png|webp);base64,/.test(dataUrl)) return;
+  const url = await storeImage(dataUrl, "players");
+  if (url) await prisma.user.update({ where: { id }, data: { photoCutUrl: url } });
+}
+
+/** Captain / admin: save cut-outs for players without an account (only for the photo they still have). */
+export async function saveRowCutouts(kind: "club" | "event", teamId: string, items: { rowId: string; src: string; dataUrl: string }[]): Promise<void> {
+  if (!hasDatabase || !items.length) return;
+  const me = await userId();
+  const list = items.slice(0, 40).filter((i) => /^data:image\/(png|webp);base64,/.test(i.dataUrl));
+  if (kind === "club") {
+    const t = await prisma.team.findUnique({ where: { id: teamId }, select: { ownerId: true } });
+    if (t?.ownerId !== me) return;
+    for (const i of list) {
+      const row = await prisma.teamPlayer.findFirst({ where: { id: i.rowId, teamId, userId: null }, select: { photoUrl: true } });
+      if (!row || row.photoUrl !== i.src) continue;
+      const url = await storeImage(i.dataUrl, "players");
+      if (url) await prisma.teamPlayer.update({ where: { id: i.rowId }, data: { photoCutUrl: url } });
+    }
+  } else {
+    const t = await prisma.tournamentTeam.findUnique({ where: { id: teamId }, select: { captainId: true, tournament: { select: { organizerId: true, club: { select: CLUB_STAFF_SELECT } } } } });
+    if (!t || (t.captainId !== me && !adminOf(me, { organizerId: t.tournament.organizerId, club: t.tournament.club ?? undefined }))) return;
+    for (const i of list) {
+      const row = await prisma.teamSquadMember.findFirst({ where: { id: i.rowId, teamId, userId: null }, select: { photoUrl: true } });
+      if (!row || row.photoUrl !== i.src) continue;
+      const url = await storeImage(i.dataUrl, "players");
+      if (url) await prisma.teamSquadMember.update({ where: { id: i.rowId }, data: { photoCutUrl: url } });
+    }
+  }
 }

@@ -3,7 +3,7 @@
 import { BATTING_LABEL, BOWLING_LABEL, SPECIALITY_LABEL } from "@/lib/player-labels";
 export { BATTING_LABEL, BOWLING_LABEL, SPECIALITY_LABEL };
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { BadgeCheck, MessageCircle, Plus, Trash2 } from "lucide-react";
 import ImagePick from "@/components/ImagePick";
 import { lookupPlayer } from "@/app/player-actions";
@@ -21,6 +21,8 @@ export interface PlayerDraft {
   code?: string | null;
   name: string;
   photo: string | null;
+  /** No-background copy of a new photo (for posters) */
+  photoCut?: string | null;
   speciality: Speciality;
   battingStyle: BattingStyle;
   bowlingStyle: BowlingStyle;
@@ -50,6 +52,8 @@ export default function RosterEditor({
   teamName?: string;
 }) {
   const [quick, setQuick] = useState("");
+  const latest = useRef(players);
+  latest.current = players;
   const [mode, setMode] = useState<"name" | "id">("name");
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [looking, startLookup] = useTransition();
@@ -130,7 +134,11 @@ export default function RosterEditor({
                   </span>
                 )
               ) : (
-                <ImagePick value={p.photo} onChange={(v) => update(p.key, { photo: v })} label={`Photo for ${p.name || `player ${i + 1}`}`} size={48} />
+                <ImagePick
+                  value={p.photo}
+                  onChange={(v) => update(p.key, { photo: v, photoCut: null })}
+                  onCut={(cut) => void cut.then((c) => c && onChange(latest.current.map((x) => (x.key === p.key ? { ...x, photoCut: c } : x))))}
+                  label={`Photo for ${p.name || `player ${i + 1}`}`} size={48} />
               )}
               <div className="min-w-0 flex-1">
                 <input className="field !py-2.5" value={p.name} placeholder={`Player ${i + 1}`} onChange={(e) => update(p.key, { name: e.target.value })} aria-label={`Player ${i + 1} name`} />

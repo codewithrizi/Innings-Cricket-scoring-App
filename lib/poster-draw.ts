@@ -1,14 +1,32 @@
 /** Squad poster renderer (canvas). Layout fits any squad size automatically. */
 import { badge, metalText, sparkles, stadium, alpha as al } from "@/lib/poster-bg";
+import { lightBg, paintBg, shapePath, shapedPic, type Bg, type Shape } from "@/lib/poster-themes";
 
 export type Pic = HTMLImageElement | HTMLCanvasElement;
-export type Design = "board" | "spotlight" | "floodlit" | "gold";
+export type Design = string;
+
+export const POSTER_DESIGNS: { id: Design; label: string }[] = [
+  { id: "board", label: "Team sheet" },
+  { id: "spotlight", label: "Captain spotlight" },
+  { id: "floodlit", label: "Floodlights" },
+  { id: "gold", label: "Gold frame" },
+  { id: "neon", label: "Neon night" },
+  { id: "champions", label: "Champions" },
+  { id: "carbon", label: "Carbon" },
+  { id: "pop", label: "Pop burst" },
+  { id: "white", label: "Clean white" },
+  { id: "stars", label: "Starry shields" },
+  { id: "split", label: "Two-tone" },
+  { id: "roster", label: "Roster list" },
+];
 export type PosterSize = "post" | "story";
 
 export interface PosterPlayer {
   name: string;
   tag: string | null; // "C", "VC", "WK", "C, WK"
   captain: boolean;
+  /** "Batter", "All-rounder"… (roster list) */
+  role?: string | null;
   photo: Pic | null;
 }
 
@@ -523,7 +541,7 @@ function gridFit(n: number, w: number, h: number, ar: number, gap: number) {
   return { ...best, s: Math.min(best.s, 280) };
 }
 
-function header(ctx: CanvasRenderingContext2D, d: PosterData, W: number, tint: string | undefined, glow: string, top: number) {
+function header(ctx: CanvasRenderingContext2D, d: PosterData, W: number, tint: string | undefined, glow: string, top: number, style: "metal" | "neon" | "dark" = "metal") {
   ctx.textAlign = "center";
   let y = top;
   if (d.logo) {
@@ -535,7 +553,21 @@ function header(ctx: CanvasRenderingContext2D, d: PosterData, W: number, tint: s
   for (const l of lines) {
     const sz = fit(ctx, l, W - 140, lines.length > 1 ? 96 : 120);
     y += sz * 0.86;
-    metalText(ctx, l, W / 2, y, sz, { tint, glow });
+    if (style === "metal") metalText(ctx, l, W / 2, y, sz, { tint, glow });
+    else {
+      ctx.save();
+      ctx.font = `800 ${sz}px ${COND}`;
+      if (style === "neon") {
+        ctx.shadowColor = glow;
+        ctx.shadowBlur = sz * 0.3;
+        ctx.lineWidth = sz * 0.035;
+        ctx.strokeStyle = glow;
+        ctx.strokeText(l, W / 2, y);
+        ctx.fillStyle = "#fff";
+      } else ctx.fillStyle = "#ffffff";
+      ctx.fillText(l, W / 2, y);
+      ctx.restore();
+    }
     y += 4;
   }
   ctx.fillStyle = GOLD;
@@ -546,7 +578,7 @@ function header(ctx: CanvasRenderingContext2D, d: PosterData, W: number, tint: s
   y += 70;
   const strip = [d.event, d.city].filter(Boolean).join(" · ").toUpperCase();
   if (strip) {
-    ctx.fillStyle = "rgba(255,255,255,.85)";
+    ctx.fillStyle = "rgba(255,255,255,.88)";
     spaced(ctx, 3);
     fit(ctx, strip, W - 160, 26, BODY, 800);
     ctx.fillText(strip, W / 2, y + 26);
@@ -715,5 +747,201 @@ export function drawPoster(canvas: HTMLCanvasElement, d: PosterData, design: Des
   if (design === "board") board(ctx, d, W, H);
   else if (design === "spotlight") spotlight(ctx, d, W, H);
   else if (design === "floodlit") floodlit(ctx, d, W, H);
-  else goldFrame(ctx, d, W, H);
+  else if (design === "gold") goldFrame(ctx, d, W, H);
+  else if (design === "roster") roster(ctx, d, W, H);
+  else gridTheme(ctx, d, W, H, SQ_THEMES[design] ?? SQ_THEMES.neon);
+}
+
+// ── Themed grid family ─────────────────────────────────────────────────────
+interface SqTheme {
+  bg: Bg;
+  shape: Shape;
+  head: "metal" | "neon" | "dark";
+  tint?: string;
+  glow: string;
+  names: "below" | "ribbon";
+  ring: string | "team";
+  ring2?: string;
+  ar: number; // frame height / width
+}
+const SQ_THEMES: Record<string, SqTheme> = {
+  neon: { bg: "neon", shape: "hex", head: "neon", glow: "#ff2bd6", names: "below", ring: "#00e5ff", ring2: "#ff2bd6", ar: 1 },
+  champions: { bg: "stadium-warm", shape: "rounded", head: "metal", glow: "rgba(255,170,80,.8)", names: "ribbon", ring: GOLD, ar: 1.2 },
+  carbon: { bg: "carbon", shape: "skew", head: "metal", tint: "#f7d67a", glow: "rgba(0,0,0,.6)", names: "ribbon", ring: "team", ar: 1.15 },
+  pop: { bg: "pop", shape: "circle", head: "metal", glow: "rgba(0,0,0,.45)", names: "below", ring: "#ffffff", ar: 1 },
+  white: { bg: "white", shape: "rounded", head: "dark", glow: "rgba(0,0,0,0)", names: "below", ring: "team", ar: 1.1 },
+  stars: { bg: "stars", shape: "shield", head: "metal", tint: "#f7d67a", glow: "rgba(242,201,76,.5)", names: "below", ring: GOLD, ar: 1.15 },
+  split: { bg: "split", shape: "square", head: "metal", glow: "rgba(0,0,0,.5)", names: "ribbon", ring: "#ffffff", ar: 1.1 },
+};
+
+function gridTheme(ctx: CanvasRenderingContext2D, d: PosterData, W: number, H: number, th: SqTheme) {
+  const light = lightBg(th.bg);
+  // measure the header first so a light design's colour band covers it
+  let band: number | undefined;
+  if (light) {
+    const m = document.createElement("canvas");
+    m.width = W;
+    m.height = H;
+    band = header(m.getContext("2d")!, d, W, th.tint, th.glow, 40, th.head) + 20;
+  }
+  paintBg(ctx, W, H, th.bg, d.color, darken(d.color, 0.5), 21, band);
+  const team = deep(d.color);
+  const y0 = header(ctx, d, W, th.tint, th.glow, light ? 40 : 50, th.head);
+  const N = d.players.length;
+  const nameH = th.names === "below" ? 0.36 : 0.06;
+  const top = y0 + 30, bottom = H - 80, gap = 18;
+  const g = gridFit(N, W - 90, bottom - top, th.ar + nameH, gap);
+  const s = Math.min(g.s, 250), fh = s * th.ar, ch = fh + s * nameH;
+  const usedH = g.rows * ch + (g.rows - 1) * gap;
+  d.players.forEach((p, i) => {
+    const r = Math.floor(i / g.cols), c = i % g.cols;
+    const inRow = r === g.rows - 1 ? N - r * g.cols : g.cols;
+    const x = (W - (inRow * s + (inRow - 1) * gap)) / 2 + c * (s + gap);
+    const y = top + Math.max(0, (bottom - top - usedH) / 2) + r * (ch + gap);
+    const ring = th.ring === "team" ? team : th.ring2 && i % 2 ? th.ring2 : th.ring;
+    // glow / shadow under the frame
+    ctx.save();
+    ctx.shadowColor = th.bg === "neon" ? ring : "rgba(0,0,0,.45)";
+    ctx.shadowBlur = th.bg === "neon" ? 30 : 18;
+    ctx.fillStyle = light ? "#fff" : "rgba(0,0,0,.35)";
+    ctx.fill(shapePath(th.shape, x, y, s, fh));
+    ctx.restore();
+    if (p.photo) shapedPic(ctx, p.photo, th.shape, x, y, s, fh, d.cut, d.cut ? (light ? lighten(d.color, 0.2) : team) : null);
+    else {
+      ctx.save();
+      ctx.clip(shapePath(th.shape, x, y, s, fh));
+      ctx.fillStyle = light ? lighten(d.color, 0.75) : al(lighten(d.color, 0.4), 0.35);
+      ctx.fillRect(x, y, s, fh);
+      silhouette(ctx, x, y + fh * 0.1, s, fh * 0.9, team, i);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.lineWidth = p.captain ? s * 0.045 : s * 0.025;
+    ctx.strokeStyle = p.captain && th.ring !== GOLD ? GOLD : ring;
+    if (th.bg === "neon") {
+      ctx.shadowColor = ring;
+      ctx.shadowBlur = 20;
+    }
+    ctx.stroke(shapePath(th.shape, x, y, s, fh));
+    ctx.restore();
+    if (p.tag) {
+      ctx.font = `800 ${Math.max(14, s * 0.1)}px ${BODY}`;
+      const tw = ctx.measureText(p.tag).width + 16, tH = s * 0.14;
+      const ty = th.names === "ribbon" ? y + s * 0.05 : y + fh - tH * 0.6;
+      const tx = th.names === "ribbon" ? x + s - tw - s * 0.06 : x + s / 2 - tw / 2;
+      rr(ctx, tx, ty, tw, tH, tH / 2);
+      ctx.fillStyle = GOLD;
+      ctx.fill();
+      ctx.fillStyle = "#1a1405";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(p.tag, tx + tw / 2, ty + tH / 2 + 1);
+      ctx.textBaseline = "alphabetic";
+    }
+    if (th.names === "ribbon") {
+      const rh = s * 0.17, ry = y + fh - rh * 0.75;
+      const rb = new Path2D();
+      rb.moveTo(x - s * 0.04, ry);
+      rb.lineTo(x + s * 1.04, ry);
+      rb.lineTo(x + s * 0.98, ry + rh);
+      rb.lineTo(x + s * 0.02, ry + rh);
+      rb.closePath();
+      ctx.fillStyle = th.bg === "carbon" ? GOLD : team;
+      ctx.fill(rb);
+      const nm = p.name.toUpperCase();
+      ctx.fillStyle = th.bg === "carbon" ? "#1a1405" : "#fff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      fit(ctx, nm, s * 0.92, s * 0.115);
+      ctx.fillText(nm, x + s / 2, ry + rh / 2 + 1);
+      ctx.textBaseline = "alphabetic";
+    } else {
+      const [l1, l2] = nameLines({ ...p, tag: null });
+      ctx.fillStyle = light ? "#0f172a" : "#fff";
+      ctx.textAlign = "center";
+      const fs = Math.min(fit(ctx, l1, s * 1.05, s * 0.14), l2 ? fit(ctx, l2, s * 1.05, s * 0.14) : 999);
+      ctx.font = `800 ${fs}px ${COND}`;
+      ctx.fillText(l1, x + s / 2, y + fh + fs * 1.15);
+      if (l2) {
+        ctx.fillStyle = light ? team : th.bg === "neon" ? "#9fe8ff" : GOLD;
+        ctx.fillText(l2, x + s / 2, y + fh + fs * 2.2);
+      }
+    }
+  });
+  if (light) {
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = "rgba(15,23,42,.6)";
+    ctx.font = `800 22px ${COND}`;
+    spaced(ctx, 3);
+    ctx.textAlign = "center";
+    ctx.fillText("MADE WITH INNINGS", W / 2, H - 44);
+    spaced(ctx, 0);
+    ctx.restore();
+  } else brandLine(ctx, d, W, H - 40);
+}
+
+// ── Roster list: two columns of rows ───────────────────────────────────────
+function roster(ctx: CanvasRenderingContext2D, d: PosterData, W: number, H: number) {
+  stadium(ctx, W, H, { sky: luminance(d.color) > 0.4 ? darken(d.color, 0.55) : darken(d.color, 0.2), glow: GOLD, seed: 33, horizon: 0.3, lights: 2 });
+  ctx.fillStyle = "rgba(4,8,20,.55)";
+  ctx.fillRect(0, 0, W, H);
+  const y0 = header(ctx, d, W, undefined, al(GOLD, 0.5), 50);
+  const N = d.players.length;
+  const cols = N > 8 ? 2 : 1;
+  const rows = Math.ceil(N / cols);
+  const top = y0 + 30, bottom = H - 80, gap = 12;
+  const rh = Math.min(120, (bottom - top - (rows - 1) * gap) / rows);
+  const cw = cols === 2 ? (W - 100 - 20) / 2 : W - 200;
+  const x0 = cols === 2 ? 50 : 100;
+  const used = rows * rh + (rows - 1) * gap;
+  const team = deep(d.color);
+  d.players.forEach((p, i) => {
+    const c = cols === 2 ? Math.floor(i / rows) : 0, r = cols === 2 ? i % rows : i;
+    const x = x0 + c * (cw + 20), y = top + (bottom - top - used) / 2 + r * (rh + gap);
+    rr(ctx, x, y, cw, rh, rh / 2);
+    const g = ctx.createLinearGradient(x, 0, x + cw, 0);
+    g.addColorStop(0, al(GOLD, p.captain ? 0.35 : 0.16));
+    g.addColorStop(1, "rgba(255,255,255,.04)");
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = al(GOLD, p.captain ? 0.9 : 0.35);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    const pr = rh * 0.42, pcx = x + rh / 2, pcy = y + rh / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(pcx, pcy, pr, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = lighten(d.color, 0.5);
+    ctx.fillRect(pcx - pr, pcy - pr, pr * 2, pr * 2);
+    if (p.photo) cover(ctx, p.photo, pcx - pr, pcy - pr, pr * 2, pr * 2, d.cut ? 1 : 0.25);
+    else silhouette(ctx, pcx - pr, pcy - pr, pr * 2, pr * 2, team, i);
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(pcx, pcy, pr, 0, Math.PI * 2);
+    ctx.strokeStyle = GOLD;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // number
+    ctx.fillStyle = al(GOLD, 0.9);
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.font = `800 ${rh * 0.34}px ${COND}`;
+    ctx.fillText(String(i + 1).padStart(2, "0"), x + cw - 22, pcy + 2);
+    // name + role
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#fff";
+    const nx = x + rh + 8, nw = cw - rh - 90;
+    const nm = p.name.toUpperCase() + (p.tag ? ` (${p.tag})` : "");
+    fit(ctx, nm, nw, rh * 0.32);
+    ctx.fillText(nm, nx, pcy - (p.role ? rh * 0.12 : 0));
+    if (p.role) {
+      ctx.fillStyle = "rgba(255,255,255,.7)";
+      fit(ctx, p.role, nw, rh * 0.2, BODY, 700);
+      ctx.fillText(p.role, nx, pcy + rh * 0.22);
+    }
+    ctx.textBaseline = "alphabetic";
+  });
+  brandLine(ctx, d, W, H - 40);
 }

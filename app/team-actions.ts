@@ -24,6 +24,7 @@ const playerSchema = z.object({
   id: z.string().optional(),
   name: z.string().trim().min(1).max(60),
   photo: z.string().nullable(),
+  photoCut: z.string().nullable().optional(),
   speciality: z.enum(["BATTER", "BOWLER", "ALL_ROUNDER", "WICKET_KEEPER"]),
   battingStyle: z.enum(["RIGHT_HAND", "LEFT_HAND"]),
   bowlingStyle: z.enum(["NONE", "FAST", "MEDIUM", "LEG_SPIN", "OFF_SPIN"]),
@@ -54,7 +55,13 @@ export async function saveTeamRegistration(teamId: string, payload: string, subm
   if (submit && data.players.length < 2) return { error: "Add at least 2 players before submitting." };
 
   const logoUrl = await storeImage(data.logo, "teams");
-  const players = await Promise.all(data.players.map(async (p) => ({ ...p, photoUrl: await storeImage(p.photo, "players") })));
+  const players = await Promise.all(
+    data.players.map(async (p) => ({
+      ...p,
+      photoUrl: await storeImage(p.photo, "players"),
+      photoCutUrl: p.photoCut ? await storeImage(p.photoCut, "players") : p.photo && /^https?:/.test(p.photo) ? undefined : null,
+    })),
+  );
 
   const existing = await prisma.teamSquadMember.findMany({ where: { teamId, userId: null }, select: { id: true } });
   const keepIds = new Set(players.filter((p) => p.id).map((p) => p.id!));
@@ -76,8 +83,8 @@ export async function saveTeamRegistration(teamId: string, payload: string, subm
     ...players.map((p) =>
       p.id && keepIds.has(p.id)
         ? // Only players without an account; linked players edit their own details
-          prisma.teamSquadMember.updateMany({ where: { id: p.id, teamId, userId: null }, data: { displayName: p.name, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle } })
-        : prisma.teamSquadMember.create({ data: { teamId, displayName: p.name, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, isGuest: true } }),
+          prisma.teamSquadMember.updateMany({ where: { id: p.id, teamId, userId: null }, data: { displayName: p.name, photoUrl: p.photoUrl, photoCutUrl: p.photoCutUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle } })
+        : prisma.teamSquadMember.create({ data: { teamId, displayName: p.name, photoUrl: p.photoUrl, photoCutUrl: p.photoCutUrl ?? null, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, isGuest: true } }),
     ),
   ]);
   revalidatePath(`/teams/${teamId}`);

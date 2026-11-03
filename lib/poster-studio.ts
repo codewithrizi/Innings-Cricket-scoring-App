@@ -1,5 +1,6 @@
 /** Tournament and match poster templates (canvas). */
-import { BODY, COND, GOLD, alpha, badge, cover, darken, fit, hero, lighten, luminance, metalText, sparkles, spaced, stadium, trophy, vignette, type Pic } from "@/lib/poster-bg";
+import { BODY, COND, GOLD, alpha, badge, cover, darken, fit, hero, lighten, luminance, metalText, sparkles, spaced, stadium, vignette, type Pic } from "@/lib/poster-bg";
+import { art, ball, lightBg, paintBg, shapePath, type Art, type Bg, type Shape } from "@/lib/poster-themes";
 
 export type PosterSize = "post" | "story" | "square";
 export const SIZES: Record<PosterSize, [number, number]> = { post: [1080, 1350], story: [1080, 1920], square: [1080, 1080] };
@@ -26,11 +27,13 @@ export interface EventPoster {
   glyph: Pic | null;
   hero: Pic | null;
   heroCut: boolean;
+  /** Artwork used when there is no photo */
+  heroArt: Art;
   teams?: [MatchSide, MatchSide];
   capCut: boolean;
 }
 
-export type TemplateId = "t-floodlit" | "t-bold" | "t-gold" | "m-faceoff" | "m-night" | "m-classic";
+export type TemplateId = string;
 
 export const TEMPLATES: { id: TemplateId; kind: "tournament" | "match"; label: string }[] = [
   { id: "t-floodlit", kind: "tournament", label: "Floodlights" },
@@ -39,6 +42,23 @@ export const TEMPLATES: { id: TemplateId; kind: "tournament" | "match"; label: s
   { id: "m-faceoff", kind: "match", label: "Face-off" },
   { id: "m-night", kind: "match", label: "Night match" },
   { id: "m-classic", kind: "match", label: "Match card" },
+  { id: "t-neon", kind: "tournament", label: "Neon night" },
+  { id: "t-sunset", kind: "tournament", label: "Sunset stadium" },
+  { id: "t-carbon", kind: "tournament", label: "Carbon gold" },
+  { id: "t-pop", kind: "tournament", label: "Pop burst" },
+  { id: "t-white", kind: "tournament", label: "Clean white" },
+  { id: "t-stars", kind: "tournament", label: "Starry night" },
+  { id: "t-register", kind: "tournament", label: "Registration open" },
+  { id: "t-countdown", kind: "tournament", label: "Big date" },
+  { id: "m-neon", kind: "match", label: "Neon VS" },
+  { id: "m-sunset", kind: "match", label: "Sunset clash" },
+  { id: "m-carbon", kind: "match", label: "Carbon shields" },
+  { id: "m-pop", kind: "match", label: "Pop burst" },
+  { id: "m-white", kind: "match", label: "Clean white" },
+  { id: "m-stars", kind: "match", label: "Starry hex" },
+  { id: "m-ticket", kind: "match", label: "Match ticket" },
+  { id: "m-today", kind: "match", label: "Today" },
+  { id: "m-final", kind: "match", label: "Big final" },
 ];
 
 const MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
@@ -134,7 +154,7 @@ function tFloodlit(ctx: CanvasRenderingContext2D, d: EventPoster, W: number, H: 
   const footerH = 70 + infoLines(d).length * 46;
   const hy = y + 10, hh = H - footerH - hy - 20;
   if (d.hero) hero(ctx, d.hero, W * 0.18, hy, W * 0.64, hh, "rgba(127,211,255,.9)", d.heroCut);
-  else trophy(ctx, W / 2, hy + hh * 0.08, hh * 0.85);
+  else art(ctx, d.heroArt, W / 2, hy + hh * 0.08, hh * 0.85);
   // date + time
   const dp = dateParts(d.date);
   const midY = hy + hh * 0.5;
@@ -226,7 +246,7 @@ function tBold(ctx: CanvasRenderingContext2D, d: EventPoster, W: number, H: numb
   const footerH = 150 + Math.max(0, infoLines(d).length - 1) * 40;
   const hy = H * 0.2, hh = H - footerH - hy;
   if (d.hero) hero(ctx, d.hero, W * 0.1, hy, W * 0.8, hh, "rgba(255,140,80,.8)", d.heroCut);
-  else trophy(ctx, W / 2, ty + 30, Math.min(hh * 0.75, H - footerH - ty - 60));
+  else art(ctx, d.heroArt, W / 2, ty + 30, Math.min(hh * 0.75, H - footerH - ty - 60));
   // date badge
   const dp = dateParts(d.date);
   if (dp) {
@@ -340,7 +360,7 @@ function tGold(ctx: CanvasRenderingContext2D, d: EventPoster, W: number, H: numb
   const listH = rows.length * 64 + 60;
   const th = Math.min(H - y - listH - 110, H * 0.42);
   if (d.hero) hero(ctx, d.hero, W * 0.2, y + 20, W * 0.6, th, "rgba(242,201,76,.7)", d.heroCut);
-  else trophy(ctx, W / 2, y + 30, th);
+  else art(ctx, d.heroArt, W / 2, y + 30, th);
   let ly = H - listH - 60;
   rows.forEach((r) => {
     ctx.fillStyle = "rgba(0,0,0,.35)";
@@ -632,7 +652,591 @@ export function drawEvent(canvas: HTMLCanvasElement, d: EventPoster, tpl: Templa
   const ctx = canvas.getContext("2d")!;
   ctx.imageSmoothingQuality = "high";
   ctx.clearRect(0, 0, W, H);
-  const f = { "t-floodlit": tFloodlit, "t-bold": tBold, "t-gold": tGold, "m-faceoff": mFaceoff, "m-night": mNight, "m-classic": mClassic }[tpl];
-  f(ctx, d, W, H);
+  const fixed: Record<string, (c: CanvasRenderingContext2D, d: EventPoster, W: number, H: number) => void> = { "t-floodlit": tFloodlit, "t-bold": tBold, "t-gold": tGold, "m-faceoff": mFaceoff, "m-night": mNight, "m-classic": mClassic, "t-register": tRegister, "t-countdown": tCountdown, "m-ticket": mTicket, "m-today": mToday, "m-final": mFinal };
+  if (fixed[tpl]) fixed[tpl](ctx, d, W, H);
+  else if (T_THEMES[tpl]) tTheme(ctx, d, W, H, T_THEMES[tpl]);
+  else if (M_THEMES[tpl]) mTheme(ctx, d, W, H, M_THEMES[tpl]);
+  else tFloodlit(ctx, d, W, H);
   void cover;
+}
+
+// ── Themed families ─────────────────────────────────────────────────────────
+type TitleStyle = "metal" | "gold" | "neon" | "dark";
+interface TTheme {
+  bg: Bg;
+  title: TitleStyle;
+  glow: string;
+  seed: number;
+}
+const T_THEMES: Record<string, TTheme> = {
+  "t-neon": { bg: "neon", title: "neon", glow: "#ff2bd6", seed: 4 },
+  "t-sunset": { bg: "stadium-warm", title: "metal", glow: "rgba(255,170,80,.8)", seed: 8 },
+  "t-carbon": { bg: "carbon", title: "gold", glow: "rgba(0,0,0,.6)", seed: 2 },
+  "t-pop": { bg: "pop", title: "metal", glow: "rgba(0,0,0,.45)", seed: 6 },
+  "t-white": { bg: "white", title: "dark", glow: "rgba(0,0,0,0)", seed: 1 },
+  "t-stars": { bg: "stars", title: "gold", glow: "rgba(242,201,76,.5)", seed: 9 },
+};
+
+function styledText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, style: TitleStyle, glow: string, accent: string) {
+  if (style === "metal") return metalText(ctx, text, x, y, size, { glow });
+  if (style === "gold") return metalText(ctx, text, x, y, size, { tint: "#f7d67a", glow });
+  ctx.save();
+  ctx.font = `800 ${size}px ${COND}`;
+  ctx.textAlign = "center";
+  if (style === "neon") {
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = size * 0.3;
+    ctx.lineWidth = size * 0.035;
+    ctx.strokeStyle = glow;
+    ctx.strokeText(text, x, y);
+    ctx.shadowColor = "#00e5ff";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(text, x, y);
+  } else {
+    ctx.fillStyle = accent;
+    ctx.fillText(text, x, y);
+  }
+  ctx.restore();
+}
+
+function chip(ctx: CanvasRenderingContext2D, text: string, cx: number, y: number, fill: string, color: string, size = 30) {
+  ctx.font = `800 ${size}px ${COND}`;
+  spaced(ctx, 2);
+  const w = ctx.measureText(text).width + 44;
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.roundRect(cx - w / 2, y, w, size + 24, (size + 24) / 2);
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, cx, y + (size + 24) / 2 + 1);
+  ctx.textBaseline = "alphabetic";
+  spaced(ctx, 0);
+  return w;
+}
+
+function tTheme(ctx: CanvasRenderingContext2D, d: EventPoster, W: number, H: number, th: TTheme, measure = false): number {
+  const light = lightBg(th.bg);
+  if (!measure) {
+    let band: number | undefined;
+    if (light) {
+      const m = document.createElement("canvas");
+      m.width = W;
+      m.height = H;
+      band = tTheme(m.getContext("2d")!, d, W, H, th, true) + 20;
+    }
+    paintBg(ctx, W, H, th.bg, d.color, d.color, th.seed, band);
+  }
+  const ink = light ? "#0f172a" : "#ffffff";
+  const accent = luminance(d.color) > 0.6 ? darken(d.color, 0.5) : d.color;
+  const titleInk = light ? accent : "#fff";
+  ctx.textAlign = "center";
+  let y = H * 0.06;
+  if (d.logo) {
+    badge(ctx, d.logo, "", d.color, W / 2, y + 48, 50);
+    y += 110;
+  }
+  if (d.presenter) {
+    ctx.fillStyle = light ? "#ffffff" : "rgba(255,255,255,.85)";
+    spaced(ctx, 5);
+    fit(ctx, `${up(d.presenter)} PRESENTS`, W - 200, 30);
+    ctx.fillText(`${up(d.presenter)} PRESENTS`, W / 2, y + 30);
+    spaced(ctx, 0);
+    y += 46;
+  }
+  y = bigTitle(ctx, d.title, W / 2, y, W - 120, 180, (l, yy, sz) => styledText(ctx, l, W / 2, yy, sz, th.title, th.glow, light ? "#ffffff" : titleInk));
+  if (d.subtitle) {
+    ctx.save();
+    ctx.fillStyle = light ? "#ffffff" : GOLD;
+    fit(ctx, d.subtitle, W - 240, 60, BODY, "italic 800");
+    ctx.fillText(d.subtitle, W / 2, y + 62);
+    ctx.restore();
+    y += 76;
+  }
+  if (measure) return y;
+  const lines = infoLines(d);
+  const dp = dateParts(d.date);
+  const t = time12(d.time);
+  const footerH = 60 + lines.length * 44 + (dp || t ? 90 : 0);
+  const hy = y + 10, hh = H - footerH - hy - 20;
+  if (d.hero) hero(ctx, d.hero, W * 0.15, hy, W * 0.7, hh, light ? "rgba(0,0,0,.25)" : alpha(GOLD, 0.6), d.heroCut);
+  else art(ctx, d.heroArt, W / 2, hy + hh * 0.06, hh * 0.88);
+  let fy = H - footerH + 10;
+  if (dp || t) {
+    const parts = [dp ? `${dp.day} ${dp.month}` : null, dp ? dp.weekday : null, t || null].filter(Boolean) as string[];
+    ctx.font = `800 30px ${COND}`;
+    spaced(ctx, 2);
+    const ws = parts.map((p) => ctx.measureText(p).width + 44);
+    spaced(ctx, 0);
+    let x = W / 2 - (ws.reduce((a, b) => a + b, 0) + (parts.length - 1) * 14) / 2;
+    parts.forEach((p, i) => {
+      chip(ctx, p, x + ws[i] / 2, fy, i === 0 ? GOLD : light ? accent : "rgba(255,255,255,.14)", i === 0 ? "#1a1405" : "#fff");
+      x += ws[i] + 14;
+    });
+    fy += 100;
+  }
+  lines.forEach((l, i) => {
+    ctx.fillStyle = light ? (i ? "#334155" : "#0f172a") : i ? "rgba(255,255,255,.85)" : "#fff";
+    fit(ctx, up(l), W - 140, i ? 28 : 34, i ? BODY : COND, 800);
+    ctx.textAlign = "center";
+    ctx.fillText(up(l), W / 2, fy);
+    fy += 44;
+  });
+  footerBrand(ctx, d, W, H - (light ? 20 : 0), light ? "rgba(15,23,42,.6)" : undefined);
+  void ink;
+  return y;
+}
+
+function tRegister(ctx: CanvasRenderingContext2D, d: EventPoster, W: number, H: number) {
+  paintBg(ctx, W, H, "carbon", d.color);
+  ctx.textAlign = "center";
+  let y = 90;
+  if (d.presenter) {
+    ctx.fillStyle = alpha(GOLD, 0.95);
+    spaced(ctx, 5);
+    fit(ctx, `${up(d.presenter)} PRESENTS`, W - 200, 28);
+    ctx.fillText(`${up(d.presenter)} PRESENTS`, W / 2, y);
+    spaced(ctx, 0);
+    y += 20;
+  }
+  y = bigTitle(ctx, d.title, W / 2, y, W - 140, 150, (l, yy, sz) => metalText(ctx, l, W / 2, yy, sz, { glow: "rgba(0,0,0,.6)" }));
+  // ribbon
+  const rh = 110;
+  ctx.save();
+  ctx.translate(W / 2, y + 90);
+  ctx.rotate(-0.04);
+  ctx.fillStyle = "#E0384F";
+  ctx.fillRect(-W * 0.55, -rh / 2, W * 1.1, rh);
+  ctx.fillStyle = "#fff";
+  ctx.font = `800 82px ${COND}`;
+  spaced(ctx, 6);
+  ctx.textBaseline = "middle";
+  ctx.fillText("REGISTRATION OPEN", 0, 4);
+  ctx.restore();
+  spaced(ctx, 0);
+  y += 170;
+  const parts = d.info.split(/·|\|/).map((s) => s.trim()).filter(Boolean).slice(0, 4);
+  const artH = Math.max(160, H - y - 140 - Math.ceil(parts.length / 2) * 150 - 200);
+  if (d.hero) hero(ctx, d.hero, W * 0.2, y, W * 0.6, artH, alpha(GOLD, 0.6), d.heroCut);
+  else art(ctx, d.heroArt, W / 2, y + 10, artH - 20);
+  y += artH + 20;
+  // info cards
+  const cw = (W - 200) / 2;
+  parts.forEach((p, i) => {
+    const x = 80 + (i % 2) * (cw + 40), yy = y + Math.floor(i / 2) * 140;
+    ctx.fillStyle = "rgba(255,255,255,.07)";
+    ctx.beginPath();
+    ctx.roundRect(x, yy, cw, 120, 20);
+    ctx.fill();
+    ctx.strokeStyle = alpha(GOLD, 0.7);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = GOLD;
+    fit(ctx, up(p), cw - 30, 48);
+    ctx.textBaseline = "middle";
+    ctx.fillText(up(p), x + cw / 2, yy + 62);
+    ctx.textBaseline = "alphabetic";
+  });
+  y += Math.ceil(parts.length / 2) * 140 + 30;
+  const dp = dateParts(d.date);
+  const bottom = [dp ? `STARTS ${dp.day} ${dp.month}` : "", d.venue ? up(d.venue) : ""].filter(Boolean).join(" · ");
+  if (bottom) {
+    ctx.fillStyle = "#fff";
+    fit(ctx, bottom, W - 140, 32, BODY, 800);
+    ctx.fillText(bottom, W / 2, y + 20);
+    y += 60;
+  }
+  if (d.contact) {
+    chip(ctx, up(d.contact), W / 2, Math.min(y, H - 140), GOLD, "#1a1405", 36);
+  }
+  footerBrand(ctx, d, W, H);
+}
+
+function tCountdown(ctx: CanvasRenderingContext2D, d: EventPoster, W: number, H: number) {
+  paintBg(ctx, W, H, "stars", d.color, d.color, 12);
+  const dp = dateParts(d.date);
+  ctx.textAlign = "center";
+  let y = 110;
+  ctx.fillStyle = "#fff";
+  spaced(ctx, 5);
+  fit(ctx, up(d.title), W - 160, 54);
+  ctx.fillText(up(d.title), W / 2, y);
+  spaced(ctx, 0);
+  if (d.subtitle) {
+    ctx.fillStyle = GOLD;
+    fit(ctx, d.subtitle, W - 220, 40, BODY, "italic 800");
+    ctx.fillText(d.subtitle, W / 2, y + 56);
+  }
+  y += 100;
+  if (dp) {
+    const big = Math.min(H * 0.34, 560);
+    metalText(ctx, dp.day, W / 2, y + big * 0.9, big, { tint: "#f7d67a", glow: "rgba(242,201,76,.5)" });
+    y += big * 0.95;
+    ctx.fillStyle = "#fff";
+    ctx.font = `800 96px ${COND}`;
+    spaced(ctx, 12);
+    ctx.fillText(dp.month, W / 2, y + 80);
+    spaced(ctx, 0);
+    y += 110;
+    ctx.fillStyle = "rgba(255,255,255,.8)";
+    ctx.font = `800 34px ${BODY}`;
+    ctx.fillText([dp.weekday, time12(d.time)].filter(Boolean).join(" · "), W / 2, y + 20);
+    y += 50;
+  }
+  const lines = infoLines(d);
+  const artH = H - y - 90 - lines.length * 44;
+  if (artH > 140) {
+    if (d.hero) hero(ctx, d.hero, W * 0.25, y + 10, W * 0.5, artH - 20, alpha(GOLD, 0.6), d.heroCut);
+    else art(ctx, d.heroArt, W / 2, y + 20, artH - 40);
+    y += artH;
+  }
+  lines.forEach((l) => {
+    ctx.fillStyle = "rgba(255,255,255,.9)";
+    fit(ctx, up(l), W - 160, 28, BODY, 800);
+    ctx.fillText(up(l), W / 2, y);
+    y += 44;
+  });
+  footerBrand(ctx, d, W, H);
+}
+
+// ── Match families ──────────────────────────────────────────────────────────
+interface MTheme {
+  bg: Bg;
+  shape: Shape;
+  vs: "metal" | "neon" | "burst" | "dark";
+  head: TitleStyle;
+  glow: string;
+  seed: number;
+}
+const M_THEMES: Record<string, MTheme> = {
+  "m-neon": { bg: "neon", shape: "hex", vs: "neon", head: "neon", glow: "#ff2bd6", seed: 3 },
+  "m-sunset": { bg: "stadium-warm", shape: "circle", vs: "metal", head: "metal", glow: "rgba(255,170,80,.8)", seed: 14 },
+  "m-carbon": { bg: "carbon", shape: "shield", vs: "metal", head: "gold", glow: "rgba(0,0,0,.6)", seed: 5 },
+  "m-pop": { bg: "split", shape: "circle", vs: "burst", head: "metal", glow: "rgba(0,0,0,.5)", seed: 6 },
+  "m-white": { bg: "white", shape: "rounded", vs: "dark", head: "dark", glow: "rgba(0,0,0,0)", seed: 1 },
+  "m-stars": { bg: "stars", shape: "hex", vs: "metal", head: "gold", glow: "rgba(242,201,76,.5)", seed: 10 },
+};
+
+function shapedBadge(ctx: CanvasRenderingContext2D, s: MatchSide, shape: Shape, cx: number, cy: number, r: number, ring: string) {
+  if (shape === "circle") return badge(ctx, s.logo, s.short, s.color, cx, cy, r);
+  const h = shape === "shield" ? r * 2.3 : r * 2;
+  const x = cx - r, y = cy - h / 2;
+  const p = shapePath(shape, x, y, r * 2, h);
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,.5)";
+  ctx.shadowBlur = r * 0.3;
+  ctx.fillStyle = "#fff";
+  ctx.fill(p);
+  ctx.restore();
+  ctx.save();
+  ctx.clip(p);
+  if (s.logo) cover(ctx, s.logo, x, y, r * 2, h, 0.5);
+  else {
+    const g = ctx.createLinearGradient(x, y, x, y + h);
+    g.addColorStop(0, lighten(s.color, 0.15));
+    g.addColorStop(1, darken(s.color, 0.4));
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, r * 2, h);
+    ctx.fillStyle = luminance(s.color) > 0.6 ? "#111" : "#fff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    fit(ctx, up(s.short), r * 1.4, r * 0.8);
+    ctx.fillText(up(s.short), cx, cy + r * 0.05);
+    ctx.textBaseline = "alphabetic";
+  }
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = ring;
+  ctx.lineWidth = r * 0.07;
+  ctx.shadowColor = ring;
+  ctx.shadowBlur = ring === GOLD ? 0 : 25;
+  ctx.stroke(p);
+  ctx.restore();
+}
+
+function vsMark(ctx: CanvasRenderingContext2D, style: MTheme["vs"], cx: number, cy: number, r: number) {
+  if (style === "metal") return vs(ctx, cx, cy, r);
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.font = `800 ${r * 1.15}px ${COND}`;
+  if (style === "neon") {
+    ctx.shadowColor = "#00e5ff";
+    ctx.shadowBlur = 40;
+    ctx.strokeStyle = "#00e5ff";
+    ctx.lineWidth = 5;
+    ctx.strokeText("VS", cx, cy + r * 0.4);
+    ctx.fillStyle = "#fff";
+    ctx.fillText("VS", cx, cy + r * 0.4);
+  } else if (style === "burst") {
+    const p = new Path2D();
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2, rr2 = i % 2 ? r * 0.85 : r * 1.25;
+      const x = cx + Math.cos(a) * rr2, y = cy + Math.sin(a) * rr2;
+      if (i) p.lineTo(x, y);
+      else p.moveTo(x, y);
+    }
+    p.closePath();
+    ctx.fillStyle = GOLD;
+    ctx.shadowColor = "rgba(0,0,0,.5)";
+    ctx.shadowBlur = 20;
+    ctx.fill(p);
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#1a1405";
+    ctx.stroke(p);
+    ctx.fillStyle = "#1a1405";
+    ctx.fillText("VS", cx, cy + r * 0.38);
+  } else {
+    ctx.fillStyle = "#0f172a";
+    ctx.fillText("VS", cx, cy + r * 0.38);
+  }
+  ctx.restore();
+}
+
+function mTheme(ctx: CanvasRenderingContext2D, d: EventPoster, W: number, H: number, th: MTheme) {
+  const [a, b] = sides(d);
+  paintBg(ctx, W, H, th.bg, a.color, b.color, th.seed);
+  const light = lightBg(th.bg);
+  ctx.textAlign = "center";
+  let y = 100;
+  if (d.title) {
+    ctx.fillStyle = light ? "#ffffff" : "rgba(255,255,255,.9)";
+    spaced(ctx, 5);
+    fit(ctx, up(d.title), W - 160, 34);
+    ctx.fillText(up(d.title), W / 2, y);
+    spaced(ctx, 0);
+  }
+  const head = d.subtitle ? up(d.subtitle) : "MATCH DAY";
+  const hs = fit(ctx, head, W - 140, 170);
+  styledText(ctx, head, W / 2, y + 30 + hs * 0.85, hs, th.head, th.glow, "#ffffff");
+  y += 30 + hs + 40;
+  const lines = infoLines(d);
+  const footerH = 80 + lines.length * 44 + 90;
+  const top = y, bot = H - footerH - 110;
+  const cy = (top + bot) / 2;
+  const ring = th.vs === "neon" ? "#00e5ff" : GOLD;
+  const useCap = d.capCut && a.captain && b.captain;
+  if (useCap) {
+    hero(ctx, a.captain!, -W * 0.02, top - 20, W * 0.52, bot - top + 80, alpha(lighten(a.color, 0.3), 0.9), true);
+    hero(ctx, b.captain!, W * 0.5, top - 20, W * 0.52, bot - top + 80, alpha(lighten(b.color, 0.3), 0.9), true);
+  } else {
+    const r = Math.min(165, (bot - top) * 0.36);
+    shapedBadge(ctx, a, th.shape, W * 0.25, cy, r, ring);
+    shapedBadge(ctx, b, th.shape, W * 0.75, cy, r, ring);
+  }
+  vsMark(ctx, th.vs, W / 2, cy, 85);
+  const nameY = bot + 80;
+  for (const [s, x] of [[a, W * 0.25], [b, W * 0.75]] as const) {
+    ctx.fillStyle = light ? "#0f172a" : "#fff";
+    fit(ctx, up(s.name), W * 0.44, 60);
+    ctx.fillText(up(s.name), x, nameY);
+  }
+  let fy = H - footerH + 20;
+  const dp = dateParts(d.date);
+  const t = [dp ? `${dp.weekday} ${dp.day} ${dp.month}` : "", time12(d.time)].filter(Boolean).join(" · ");
+  if (t) {
+    chip(ctx, t, W / 2, fy, GOLD, "#1a1405", 32);
+    fy += 100;
+  }
+  lines.forEach((l) => {
+    ctx.fillStyle = light ? "#334155" : "rgba(255,255,255,.9)";
+    fit(ctx, up(l), W - 160, 28, BODY, 800);
+    ctx.fillText(up(l), W / 2, fy);
+    fy += 42;
+  });
+  footerBrand(ctx, d, W, H - (light ? 20 : 0), light ? "rgba(15,23,42,.6)" : undefined);
+}
+
+function mTicket(ctx: CanvasRenderingContext2D, d: EventPoster, W: number, H: number) {
+  const [a, b] = sides(d);
+  paintBg(ctx, W, H, "rays", a.color);
+  ctx.textAlign = "center";
+  const head = d.subtitle ? up(d.subtitle) : "MATCH DAY";
+  const hs = fit(ctx, head, W - 160, 150);
+  metalText(ctx, head, W / 2, 80 + hs * 0.85, hs, { tint: "#f7d67a", glow: "rgba(0,0,0,.5)" });
+  // ticket
+  const tw = W - 120, th = Math.min(H * 0.55, 760), tx = 60, ty = 80 + hs + 60;
+  const stubH = th * 0.3;
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,.5)";
+  ctx.shadowBlur = 40;
+  ctx.fillStyle = "#fffaf0";
+  ctx.beginPath();
+  ctx.roundRect(tx, ty, tw, th, 28);
+  ctx.fill();
+  ctx.restore();
+  // notches + perforation
+  const py = ty + th - stubH;
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.beginPath();
+  ctx.arc(tx, py, 30, 0, Math.PI * 2);
+  ctx.arc(tx + tw, py, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = "rgba(0,0,0,.25)";
+  ctx.setLineDash([14, 12]);
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(tx + 40, py);
+  ctx.lineTo(tx + tw - 40, py);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // top band
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(tx, ty, tw, 90, [28, 28, 0, 0]);
+  ctx.clip();
+  const g = ctx.createLinearGradient(tx, 0, tx + tw, 0);
+  g.addColorStop(0, a.color);
+  g.addColorStop(1, b.color);
+  ctx.fillStyle = g;
+  ctx.fillRect(tx, ty, tw, 90);
+  ctx.restore();
+  ctx.fillStyle = "#fff";
+  spaced(ctx, 4);
+  fit(ctx, up(d.title || "Cricket match"), tw - 80, 36);
+  ctx.textBaseline = "middle";
+  ctx.fillText(up(d.title || "Cricket match"), W / 2, ty + 47);
+  ctx.textBaseline = "alphabetic";
+  spaced(ctx, 0);
+  const cy = ty + 90 + (th - stubH - 90) * 0.42;
+  const r = Math.min(120, (th - stubH - 90) * 0.28);
+  badge(ctx, a.logo, a.short, a.color, tx + tw * 0.22, cy, r);
+  badge(ctx, b.logo, b.short, b.color, tx + tw * 0.78, cy, r);
+  ctx.fillStyle = "#0f172a";
+  ctx.font = `800 90px ${COND}`;
+  ctx.fillText("VS", W / 2, cy + 32);
+  for (const [s, x] of [[a, tx + tw * 0.22], [b, tx + tw * 0.78]] as const) {
+    ctx.fillStyle = "#0f172a";
+    fit(ctx, up(s.name), tw * 0.4, 46);
+    ctx.fillText(up(s.name), x, cy + r + 60);
+  }
+  // stub
+  const dp = dateParts(d.date);
+  const cols = [
+    ["DATE", dp ? `${dp.day} ${dp.month.slice(0, 3)}` : "TBA"],
+    ["TIME", time12(d.time) || "TBA"],
+    ["DAY", dp ? dp.weekday.slice(0, 3) : "-"],
+  ];
+  cols.forEach(([k, v], i) => {
+    const x = tx + (tw / 3) * (i + 0.5);
+    ctx.fillStyle = "#64748b";
+    ctx.font = `800 24px ${BODY}`;
+    ctx.fillText(k, x, py + stubH * 0.38);
+    ctx.fillStyle = "#0f172a";
+    fit(ctx, v, tw / 3 - 30, 52);
+    ctx.fillText(v, x, py + stubH * 0.78);
+  });
+  let fy = ty + th + 70;
+  infoLines(d).forEach((l) => {
+    ctx.fillStyle = "#fff";
+    fit(ctx, up(l), W - 160, 30, BODY, 800);
+    ctx.fillText(up(l), W / 2, fy);
+    fy += 44;
+  });
+  footerBrand(ctx, d, W, H);
+}
+
+function mToday(ctx: CanvasRenderingContext2D, d: EventPoster, W: number, H: number) {
+  const [a, b] = sides(d);
+  paintBg(ctx, W, H, "stadium-team", a.color, b.color, 17);
+  const dp = dateParts(d.date);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#fff";
+  spaced(ctx, 5);
+  fit(ctx, up(d.title), W - 160, 34);
+  ctx.fillText(up(d.title), W / 2, 90);
+  spaced(ctx, 0);
+  const word = d.subtitle ? up(d.subtitle) : dp ? dp.weekday : "TODAY";
+  const ws = fit(ctx, word, W - 80, 260);
+  ctx.save();
+  ctx.font = `800 ${ws}px ${COND}`;
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = "#fff";
+  ctx.shadowColor = alpha(GOLD, 0.8);
+  ctx.shadowBlur = 30;
+  ctx.strokeText(word, W / 2, 120 + ws * 0.85);
+  ctx.restore();
+  let y = 120 + ws + 40;
+  const t = time12(d.time);
+  if (t) {
+    metalText(ctx, t, W / 2, y + 150, 180, { tint: "#f7d67a", glow: "rgba(0,0,0,.6)" });
+    y += 200;
+  }
+  if (dp) {
+    ctx.fillStyle = "#fff";
+    ctx.font = `800 40px ${COND}`;
+    spaced(ctx, 4);
+    ctx.fillText(`${dp.day} ${dp.month} ${dp.year}`, W / 2, y + 20);
+    spaced(ctx, 0);
+    y += 60;
+  }
+  const lines = infoLines(d);
+  const rest = H - y - 90 - lines.length * 44;
+  const r = Math.min(130, rest * 0.3);
+  const cy = y + r + 30;
+  badge(ctx, a.logo, a.short, a.color, W * 0.27, cy, r);
+  badge(ctx, b.logo, b.short, b.color, W * 0.73, cy, r);
+  vs(ctx, W / 2, cy, 70);
+  for (const [s, x] of [[a, W * 0.27], [b, W * 0.73]] as const) {
+    ctx.fillStyle = "#fff";
+    fit(ctx, up(s.name), W * 0.42, 48);
+    ctx.fillText(up(s.name), x, cy + r + 60);
+  }
+  let fy = cy + r + 130;
+  lines.forEach((l) => {
+    ctx.fillStyle = "rgba(255,255,255,.9)";
+    fit(ctx, up(l), W - 160, 28, BODY, 800);
+    ctx.fillText(up(l), W / 2, fy);
+    fy += 42;
+  });
+  footerBrand(ctx, d, W, H);
+}
+
+function mFinal(ctx: CanvasRenderingContext2D, d: EventPoster, W: number, H: number) {
+  const [a, b] = sides(d);
+  paintBg(ctx, W, H, "rays", "#3b2a06");
+  sparkles(ctx, W, H, GOLD, 23, 80);
+  ctx.textAlign = "center";
+  ctx.fillStyle = alpha(GOLD, 0.95);
+  spaced(ctx, 5);
+  fit(ctx, up(d.title), W - 160, 34);
+  ctx.fillText(up(d.title), W / 2, 100);
+  spaced(ctx, 0);
+  const head = d.subtitle ? up(d.subtitle) : "THE FINAL";
+  const hs = fit(ctx, head, W - 140, 190);
+  metalText(ctx, head, W / 2, 130 + hs * 0.85, hs, { tint: "#f7d67a", glow: "rgba(242,201,76,.6)" });
+  const lines = infoLines(d);
+  const top = 130 + hs + 30, bot = H - 140 - lines.length * 44 - 90;
+  const th = Math.min((bot - top) * 0.75, 520);
+  art(ctx, "trophy", W / 2, top, th);
+  const by = top + th + 10;
+  const r = Math.min(110, (bot - by) * 0.4 + 60);
+  badge(ctx, a.logo, a.short, a.color, W * 0.2, top + th * 0.62, r);
+  badge(ctx, b.logo, b.short, b.color, W * 0.8, top + th * 0.62, r);
+  for (const [s, x] of [[a, W * 0.2], [b, W * 0.8]] as const) {
+    ctx.fillStyle = "#fff";
+    fit(ctx, up(s.name), W * 0.36, 44);
+    ctx.fillText(up(s.name), x, top + th * 0.62 + r + 50);
+  }
+  ctx.fillStyle = "#fff";
+  ctx.font = `800 64px ${COND}`;
+  ctx.fillText("VS", W / 2, by + 60);
+  let fy = by + 120;
+  const dp = dateParts(d.date);
+  const t = [dp ? `${dp.weekday} ${dp.day} ${dp.month}` : "", time12(d.time)].filter(Boolean).join(" · ");
+  if (t) {
+    chip(ctx, t, W / 2, fy, GOLD, "#1a1405", 32);
+    fy += 100;
+  }
+  lines.forEach((l) => {
+    ctx.fillStyle = "rgba(255,255,255,.9)";
+    fit(ctx, up(l), W - 160, 28, BODY, 800);
+    ctx.fillText(up(l), W / 2, fy);
+    fy += 42;
+  });
+  footerBrand(ctx, d, W, H);
+  void ball;
 }

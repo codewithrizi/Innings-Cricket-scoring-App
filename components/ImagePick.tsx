@@ -3,11 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Camera, RotateCw, X } from "lucide-react";
+import { cutoutDataUrl } from "@/lib/cutout";
 
 const OUT = 512; // saved photo size (square JPEG)
 
-/** Pick a photo, then move / zoom / rotate it inside a square frame before it is saved. */
-export default function ImagePick({ value, onChange, size = 56, label, round = true }: { value: string | null; onChange: (v: string | null) => void; size?: number; label: string; round?: boolean }) {
+/**
+ * Pick a photo, then move / zoom / rotate it inside a square frame before it is saved.
+ * With `onCut`, a copy without the background is also made on the phone (for posters).
+ */
+export default function ImagePick({ value, onChange, size = 56, label, round = true, onCut }: { value: string | null; onChange: (v: string | null) => void; size?: number; label: string; round?: boolean; onCut?: (cut: Promise<string | null>) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [img, setImg] = useState<ImageBitmap | null>(null);
   return (
@@ -42,9 +46,10 @@ export default function ImagePick({ value, onChange, size = 56, label, round = t
           img={img}
           round={round}
           onCancel={() => setImg(null)}
-          onDone={(url) => {
+          onDone={(url, canvas) => {
             setImg(null);
             onChange(url);
+            if (onCut) onCut(cutoutDataUrl(canvas).catch(() => null));
           }}
         />
       )}
@@ -52,7 +57,7 @@ export default function ImagePick({ value, onChange, size = 56, label, round = t
   );
 }
 
-function CropSheet({ img, round, onCancel, onDone }: { img: ImageBitmap; round: boolean; onCancel: () => void; onDone: (url: string) => void }) {
+function CropSheet({ img, round, onCancel, onDone }: { img: ImageBitmap; round: boolean; onCancel: () => void; onDone: (url: string, canvas: HTMLCanvasElement) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState(300);
   const [rot, setRot] = useState(0); // quarter turns
@@ -103,7 +108,7 @@ function CropSheet({ img, round, onCancel, onDone }: { img: ImageBitmap; round: 
     const s = scale * k;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, (-img.width * s) / 2, (-img.height * s) / 2, img.width * s, img.height * s);
-    onDone(c.toDataURL("image/jpeg", 0.85));
+    onDone(c.toDataURL("image/jpeg", 0.85), c);
   };
 
   // Preview: draw the bitmap into a canvas once (ImageBitmap can't go straight into <img>)

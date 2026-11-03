@@ -18,8 +18,8 @@ const teamSelect = {
   shortName: true,
   primaryColor: true,
   logoUrl: true,
-  captain: { select: { photoUrl: true, image: true } },
-  squad: { where: { role: "TEAM_CAPTAIN" as const, isActive: true }, take: 1, select: { photoUrl: true, user: { select: { photoUrl: true, image: true } } } },
+  captain: { select: { photoUrl: true, image: true, photoCutUrl: true } },
+  squad: { where: { role: "TEAM_CAPTAIN" as const, isActive: true }, take: 1, select: { photoUrl: true, photoCutUrl: true, user: { select: { photoUrl: true, image: true, photoCutUrl: true } } } },
 };
 
 export default async function MatchPosterPage({ params }: { params: Promise<{ id: string; matchId: string }> }) {
@@ -35,7 +35,7 @@ export default async function MatchPosterPage({ params }: { params: Promise<{ id
   if (!adminOf(user.id, m.tournament)) redirect(`/leagues/${id}`);
   const side = (t: NonNullable<typeof m.homeTeam>): StudioTeam => {
     const c = t.squad[0];
-    return { name: t.name, short: t.shortName, color: t.primaryColor, logo: t.logoUrl, captainPhoto: c?.user?.photoUrl ?? c?.user?.image ?? c?.photoUrl ?? t.captain?.photoUrl ?? t.captain?.image ?? null };
+    return { name: t.name, short: t.shortName, color: t.primaryColor, logo: t.logoUrl, captainPhoto: c?.user?.photoUrl ?? c?.user?.image ?? c?.photoUrl ?? t.captain?.photoUrl ?? t.captain?.image ?? null, captainCut: c ? (c.user ? c.user.photoCutUrl : c.photoCutUrl) : t.captain?.photoCutUrl ?? null };
   };
   const knockout = !["LEAGUE", "GROUP", "FRIENDLY"].includes(m.stage);
   const headline = knockout ? matchName(m.stage, m.bracketSlot) : m.matchNumber ? `Match ${m.matchNumber}` : "Match day";

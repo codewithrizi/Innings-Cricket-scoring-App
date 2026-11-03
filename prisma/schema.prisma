@@ -186,6 +186,8 @@ model User {
   battingStyle  BattingStyle?
   bowlingStyle  BowlingStyle?
   photoUrl      String?
+  /// Same photo with the background removed (made on the phone when the photo is set)
+  photoCutUrl   String?
   /// Secret for the user's fixed live-stream scoreboard link (/overlay/u/<key>)
   overlayKey    String?   @unique
   createdAt     DateTime  @default(now())
@@ -439,6 +441,7 @@ model TeamSquadMember {
   battingStyle BattingStyle      @default(RIGHT_HAND)
   bowlingStyle BowlingStyle      @default(NONE)
   photoUrl     String?
+  photoCutUrl  String?
   jerseyNumber Int?
   isGuest      Boolean           @default(false)
   isActive     Boolean           @default(true)
@@ -779,6 +782,7 @@ model TeamPlayer {
   userId       String?
   displayName  String
   photoUrl     String?
+  photoCutUrl  String?
   speciality   PlayerSpeciality @default(ALL_ROUNDER)
   battingStyle BattingStyle     @default(RIGHT_HAND)
   bowlingStyle BowlingStyle     @default(NONE)

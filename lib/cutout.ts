@@ -61,3 +61,15 @@ export function cutout(img: HTMLImageElement | HTMLCanvasElement): Promise<HTMLC
   queue = job.catch(() => undefined);
   return job;
 }
+
+/** Cut-out as a small transparent image (WebP, PNG if the phone can't make WebP). */
+export async function cutoutDataUrl(img: HTMLImageElement | HTMLCanvasElement): Promise<string | null> {
+  const c = await cutout(img);
+  const k = Math.min(1, 512 / Math.max(c.width, c.height));
+  const o = document.createElement("canvas");
+  o.width = Math.round(c.width * k);
+  o.height = Math.round(c.height * k);
+  o.getContext("2d")!.drawImage(c, 0, 0, o.width, o.height);
+  const webp = o.toDataURL("image/webp", 0.85);
+  return webp.startsWith("data:image/webp") ? webp : o.toDataURL("image/png");
+}

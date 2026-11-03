@@ -106,9 +106,9 @@ export async function adminEditUser(id: string, name: string, username: string, 
     if (bad) return { error: bad };
     const taken = await prisma.user.findFirst({ where: { playerCode: u, NOT: { id } }, select: { id: true } });
     if (taken) return { error: `@${u} is already taken.` };
-    await prisma.user.update({ where: { id }, data: { name: n, playerCode: u, ...(removePhoto ? { photoUrl: null, image: null } : {}) } });
-    await prisma.teamPlayer.updateMany({ where: { userId: id }, data: { displayName: n, ...(removePhoto ? { photoUrl: null } : {}) } });
-    await prisma.teamSquadMember.updateMany({ where: { userId: id }, data: { displayName: n, ...(removePhoto ? { photoUrl: null } : {}) } });
+    await prisma.user.update({ where: { id }, data: { name: n, playerCode: u, ...(removePhoto ? { photoUrl: null, image: null, photoCutUrl: null } : {}) } });
+    await prisma.teamPlayer.updateMany({ where: { userId: id }, data: { displayName: n, ...(removePhoto ? { photoUrl: null, photoCutUrl: null } : {}) } });
+    await prisma.teamSquadMember.updateMany({ where: { userId: id }, data: { displayName: n, ...(removePhoto ? { photoUrl: null, photoCutUrl: null } : {}) } });
     await logAdmin(a.id, "edit user", id, `${n} @${u}${removePhoto ? " (photo removed)" : ""}`);
     revalidatePath("/admin");
     return { ok: "Player saved." };
