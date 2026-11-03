@@ -190,6 +190,8 @@ model User {
   photoCutUrl   String?
   /// Fun reminders ("Saturday night = cricket night") on/off
   notifyTips    Boolean   @default(true)
+  /// Live stream + Go Live without an access code (Google Play reviewer, partners). Set in Super admin.
+  streamFree    Boolean   @default(false)
   /// Secret for the user's fixed live-stream scoreboard link (/overlay/u/<key>)
   overlayKey    String?   @unique
   createdAt     DateTime  @default(now())

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { ExternalLink, Pencil, Trash2 } from "lucide-react";
-import { adminDelete, adminEditUser, adminRename, type AdminKind } from "@/app/admin-actions";
+import { adminDelete, adminEditUser, adminRename, adminSetStreamFree, type AdminKind } from "@/app/admin-actions";
 
 export interface AdminItem {
   kind: AdminKind;
@@ -14,6 +14,8 @@ export interface AdminItem {
   photo?: string | null;
   username?: string | null;
   locked?: boolean;
+  /** players: live stream without access codes */
+  streamFree?: boolean;
 }
 
 /** One searchable item with Open / Edit / Delete. Delete needs DELETE typed in — no browser dialogs. */
@@ -25,6 +27,7 @@ export default function AdminRow({ item }: { item: AdminItem }) {
   const [confirm, setConfirm] = useState("");
   const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
   const [gone, setGone] = useState(false);
+  const [free, setFree] = useState(!!item.streamFree);
   const [pending, start] = useTransition();
   if (gone) return <li className="px-4 py-3 text-[13px] font-semibold text-pitch-deep">{msg?.ok}</li>;
 
@@ -58,6 +61,19 @@ export default function AdminRow({ item }: { item: AdminItem }) {
           <input className="field !py-2" value={name} onChange={(e) => setName(e.target.value)} aria-label="Name" />
           {item.kind === "user" && (
             <>
+              <label className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={free}
+                  onChange={(e) => {
+                    const on = e.target.checked;
+                    setFree(on);
+                    start(async () => setMsg(await adminSetStreamFree(item.id, on)));
+                  }}
+                />{" "}
+                Free live stream (no access code)
+              </label>
               <input className="field !py-2" value={user} onChange={(e) => setUser(e.target.value)} aria-label="Username" placeholder="username" />
               <label className="flex items-center gap-2 text-[13px] font-semibold text-ink">
                 <input type="checkbox" className="h-4 w-4" checked={noPhoto} onChange={(e) => setNoPhoto(e.target.checked)} /> Remove photo

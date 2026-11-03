@@ -33,7 +33,15 @@ async function personalPath(userId: string): Promise<string> {
 async function info(matchId: string, userId?: string): Promise<OverlayInfo | null> {
   const m = await prisma.liveMatch.findUnique({ where: { id: matchId }, select: { id: true, overlayKey: true, overlayUnlocked: true, tournamentId: true, tournament: { select: { overlayUnlocked: true } } } });
   if (!m) return null;
-  const unlocked = !OVERLAY_LOCKED || m.overlayUnlocked || !!m.tournament?.overlayUnlocked;
+  let unlocked = !OVERLAY_LOCKED || m.overlayUnlocked || !!m.tournament?.overlayUnlocked;
+  // Reviewer / partner accounts and admins: unlock this match without a code
+  if (!unlocked && userId) {
+    const u = await prisma.user.findUnique({ where: { id: userId }, select: { streamFree: true } });
+    if (u?.streamFree || (await isAdmin(userId))) {
+      await prisma.liveMatch.update({ where: { id: m.id }, data: { overlayUnlocked: true } });
+      unlocked = true;
+    }
+  }
   let key = m.overlayKey;
   if (unlocked && !key) {
     key = overlayKey();

@@ -52,16 +52,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const rows = await prisma.team.findMany({ where: q ? { OR: [has("name"), has("code")] } : {}, orderBy: { createdAt: "desc" }, take, select: { id: true, name: true, code: true, logoUrl: true, owner: { select: { name: true } }, _count: { select: { players: true } } } });
     items = rows.map((t) => ({ kind: "team", id: t.id, title: t.name, sub: `${t.code} · ${t._count.players} players · owner ${t.owner.name ?? "?"}`, href: `/squads/${t.id}`, photo: t.logoUrl }));
   } else if (tab === "user") {
-    const rows = await prisma.user.findMany({ where: q ? { OR: [has("name"), has("playerCode"), has("email"), has("phone")] } : {}, orderBy: { createdAt: "desc" }, take, select: { id: true, name: true, playerCode: true, photoUrl: true, image: true, role: true, createdAt: true } });
+    const rows = await prisma.user.findMany({ where: q ? { OR: [has("name"), has("playerCode"), has("email"), has("phone")] } : {}, orderBy: { createdAt: "desc" }, take, select: { id: true, name: true, playerCode: true, photoUrl: true, image: true, role: true, createdAt: true, streamFree: true } });
     items = rows.map((u) => ({
       kind: "user",
       id: u.id,
       title: u.name ?? "Player",
-      sub: `${u.playerCode ? `@${u.playerCode}` : "no username"}${u.role === "ADMIN" || u.id === OWNER_ID ? " · admin" : ""} · joined ${day(u.createdAt)}`,
+      sub: `${u.playerCode ? `@${u.playerCode}` : "no username"}${u.role === "ADMIN" || u.id === OWNER_ID ? " · admin" : ""}${u.streamFree ? " · free stream" : ""} · joined ${day(u.createdAt)}`,
       href: u.playerCode ? `/players/${u.playerCode}` : null,
       photo: u.photoUrl ?? u.image,
       username: u.playerCode,
       locked: u.id === OWNER_ID && !me.isOwner,
+      streamFree: u.streamFree,
     }));
   } else {
     const rows = await prisma.adminLog.findMany({ orderBy: { createdAt: "desc" }, take: 100, include: { admin: { select: { name: true } } } });

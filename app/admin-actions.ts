@@ -167,3 +167,16 @@ export async function adminBroadcast(title: string, body: string, url: string): 
     return fail(e);
   }
 }
+
+/** Let this player use the live scoreboard and Go Live without access codes (e.g. the Google Play reviewer). */
+export async function adminSetStreamFree(userId: string, on: boolean): Promise<AdminResult> {
+  try {
+    const a = await guard();
+    await prisma.user.update({ where: { id: userId }, data: { streamFree: on } });
+    await logAdmin(a.id, on ? "stream free on" : "stream free off", userId);
+    revalidatePath("/admin");
+    return { ok: on ? "Live stream is free for this player." : "Access code needed again." };
+  } catch (e) {
+    return fail(e);
+  }
+}
