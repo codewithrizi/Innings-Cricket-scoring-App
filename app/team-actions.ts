@@ -276,6 +276,14 @@ export async function setPlayerScoring(teamId: string, memberId: string, on: boo
   revalidatePath(`/teams/${teamId}`);
 }
 
+export async function setPlayerStreaming(teamId: string, memberId: string, on: boolean): Promise<void> {
+  await requireScorerManager(teamId);
+  const row = await prisma.teamSquadMember.findUnique({ where: { id: memberId }, select: { teamId: true } });
+  if (!row || row.teamId !== teamId) throw new Error("Player not in this team.");
+  await prisma.teamSquadMember.update({ where: { id: memberId }, data: { canStream: on } });
+  revalidatePath(`/teams/${teamId}`);
+}
+
 // ── Follow a club: its tournaments then show first on Home ──
 export async function toggleFollowClub(clubId: string): Promise<void> {
   if (!hasDatabase) return;

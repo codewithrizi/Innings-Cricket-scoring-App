@@ -83,7 +83,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
         <ScoringAccess
           teamId={team.id}
           squadCanScore={team.squadCanScore}
-          players={team.squad.map((p) => ({ id: p.id, name: p.displayName, photoUrl: p.photoUrl, hasAccount: !!p.userId, canScore: p.canScore, isCaptain: !!p.userId && p.userId === team.captainId }))}
+          players={team.squad.map((p) => ({ id: p.id, name: p.displayName, photoUrl: p.photoUrl, hasAccount: !!p.userId, canScore: p.canScore, canStream: p.canStream, isCaptain: !!p.userId && p.userId === team.captainId }))}
         />
       )}
 

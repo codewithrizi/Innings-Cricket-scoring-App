@@ -14,7 +14,7 @@ export async function currentOverlayMatch(userKey: string): Promise<string | nul
   const eventIds = tokens.map((t) => t.tournamentId).filter(Boolean) as string[];
   // Matches of teams this user captains or owns, and of tournaments they run
   const [teams, events, squad] = await Promise.all([
-    prisma.tournamentTeam.findMany({ where: { OR: [{ captainId: u.id }, { team: { ownerId: u.id } }] }, select: { id: true }, take: 300 }),
+    prisma.tournamentTeam.findMany({ where: { OR: [{ captainId: u.id }, { team: { ownerId: u.id } }, { squad: { some: { userId: u.id, isActive: true, canStream: true } } }] }, select: { id: true }, take: 300 }),
     prisma.tournament.findMany({ where: { organizerId: u.id }, select: { id: true }, take: 100 }),
     // Players of the teams this user owns (so a quick match scored by one of them shows too)
     prisma.teamPlayer.findMany({ where: { team: { ownerId: u.id }, userId: { not: null } }, select: { userId: true }, take: 500 }),

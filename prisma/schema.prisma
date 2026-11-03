@@ -422,6 +422,8 @@ model TeamSquadMember {
   isActive     Boolean           @default(true)
   /// Captain gave this player scoring access for the team's matches
   canScore     Boolean           @default(false)
+  /// Captain lets this player live-stream the team's matches (their fixed scoreboard link follows them)
+  canStream    Boolean           @default(false)
 
   team TournamentTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
   user User?          @relation(fields: [userId], references: [id], onDelete: SetNull)

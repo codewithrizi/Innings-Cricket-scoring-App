@@ -1,0 +1,1 @@
+ALTER TABLE "team_squad_members" ADD COLUMN IF NOT EXISTS "canStream" BOOLEAN NOT NULL DEFAULT false;
