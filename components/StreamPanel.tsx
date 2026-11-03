@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { Check, Copy, KeyRound, Lock, MonitorPlay } from "lucide-react";
 import { getOverlayInfo, redeemStreamToken, type OverlayInfo } from "@/app/stream-actions";
+import GoLivePhone from "@/components/GoLivePhone";
 
 /**
  * Live-stream overlay for this match.
@@ -88,6 +89,8 @@ export default function StreamPanel({ matchId }: { matchId: string }) {
         <MonitorPlay className="shrink-0 text-pitch-deep" />
         <p className="text-[13px] font-semibold text-ink">{data.scope === "EVENT" ? "Unlocked for every match of this tournament." : "Unlocked for this match."}</p>
       </div>
+      <GoLivePhone overlayUrl={url} />
+      <p className="text-center text-[12px] font-semibold text-steel-500">or use another streaming app</p>
       {fixed && (
         <div className="rounded-2xl border-2 border-amberx bg-amberx/10 p-3">
           <p className="text-[14px] font-bold text-ink">Your scoreboard link</p>

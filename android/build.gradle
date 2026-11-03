@@ -21,6 +21,8 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // RootEncoder (in-app live streaming)
+        maven { url 'https://jitpack.io' }
     }
 }
 
