@@ -132,7 +132,7 @@ const clubSchema = z.object({
     .string()
     .trim()
     .refine((v) => /^\d{4}$/.test(v) && +v >= 1850 && +v <= new Date().getFullYear(), "Enter the year the club was founded, for example 2015"),
-  balls: z.array(z.enum(["LEATHER", "TENNIS", "TAPE"])).min(1, "Pick at least one ball type"),
+  balls: z.array(z.enum(["LEATHER", "TENNIS", "TAPE", "PUFF"])).min(1, "Pick at least one ball type"),
   about: z.string().trim().max(300).optional().default(""),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   logo: z.string().nullable(),

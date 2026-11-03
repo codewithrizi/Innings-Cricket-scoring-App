@@ -16,7 +16,7 @@ import type { LiveSummary } from "@/lib/live-summary";
 
 export const dynamic = "force-dynamic";
 
-const BALL_LABEL: Record<string, string> = { LEATHER: "Leather ball", TENNIS: "Tennis ball", TAPE: "Tape ball" };
+const BALL_LABEL: Record<string, string> = { LEATHER: "Leather ball", TENNIS: "Tennis ball", TAPE: "Tape ball", PUFF: "Puff ball" };
 const STATUS_RANK: Record<string, number> = { ONGOING: 0, REGISTRATION: 1, DRAFT: 2, COMPLETED: 3, CANCELLED: 4 };
 
 function fmtDate(d: Date | null | undefined): string {

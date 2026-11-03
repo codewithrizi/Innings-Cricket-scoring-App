@@ -10,6 +10,7 @@ const BALLS: [string, string][] = [
   ["LEATHER", "Leather ball"],
   ["TENNIS", "Tennis ball"],
   ["TAPE", "Tape ball"],
+  ["PUFF", "Puff ball"],
 ];
 const COLORS = ["#12A150", "#1A6FE0", "#C81E3A", "#F5B700", "#7C3AED", "#E0479E", "#0E9AA7", "#111827"];
 

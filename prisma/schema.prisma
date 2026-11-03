@@ -605,7 +605,7 @@ model Club {
   logoUrl   String?
   primaryColor String @default("#2BD47D")
   establishedYear Int?
-  /// LEATHER, TENNIS, TAPE
+  /// LEATHER, TENNIS, TAPE, PUFF
   ballTypes String[] @default([])
   views     Int      @default(0)
   ownerId   String

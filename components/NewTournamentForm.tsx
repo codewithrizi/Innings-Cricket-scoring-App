@@ -41,6 +41,8 @@ export default function NewTournamentForm({ clubs, defaultClubId, kind = "tourna
   const [picks, setPicks] = useState<string[]>(() => Array.from({ length: isSeries ? 2 : 8 }, () => ""));
   const [matchFormat, setMatchFormat] = useState("CUSTOM");
   const [box, setBox] = useState(false);
+  const [ball, setBall] = useState("TENNIS");
+  const gully = ball === "PUFF";
 
   const n = Math.max(2, Math.min(64, teamCount || 2));
   const poolCount = poolMode === "MULTI" ? pools : 1;
@@ -127,7 +129,7 @@ export default function NewTournamentForm({ clubs, defaultClubId, kind = "tourna
           <input name="city" required defaultValue={club?.city ?? ""} key={club?.id} placeholder="City" className="field" aria-label="City" />
           <input name="venue" placeholder="Ground (optional)" className="field" aria-label="Ground" />
         </div>
-        <select name="ballType" defaultValue="TENNIS" className={sel} aria-label="Ball type">
+        <select name="ballType" value={ball} onChange={(e) => { setBall(e.target.value); if (e.target.value === "PUFF") setMatchFormat("CUSTOM"); }} className={sel} aria-label="Ball type">
           <option value="TENNIS">Tennis ball</option>
           <option value="TAPE">Tape ball</option>
           <option value="HARD_TENNIS">Hard tennis</option>
@@ -303,7 +305,7 @@ export default function NewTournamentForm({ clubs, defaultClubId, kind = "tourna
 
       <section className="metal-card space-y-3 p-4">
         <span className="label">Match rules</span>
-        <div className="grid grid-cols-4 gap-2">
+        <div className={`grid grid-cols-4 gap-2 ${gully ? "hidden" : ""}`}>
           {["T10", "T20", "ODI", "CUSTOM"].map((m) => (
             <button type="button" key={m} onClick={() => setMatchFormat(m)} className={`rounded-xl border py-2.5 text-[13px] font-semibold ${matchFormat === m ? "border-pitch bg-pitch/15 text-pitch" : "border-black/10"}`}>
               {m === "CUSTOM" ? "Custom" : m}
@@ -314,7 +316,7 @@ export default function NewTournamentForm({ clubs, defaultClubId, kind = "tourna
         <div className="grid grid-cols-2 gap-2">
           <label className="text-[12px] text-steel-500">
             Overs per innings
-            <input name="oversPerInnings" type="number" min={1} max={50} defaultValue={8} disabled={matchFormat !== "CUSTOM"} className="field mt-1 disabled:opacity-40" />
+            <input name="oversPerInnings" type="number" min={1} max={50} defaultValue={8} key={gully ? "g" : "n"} disabled={matchFormat !== "CUSTOM"} className="field mt-1 disabled:opacity-40" />
           </label>
           <label className="text-[12px] text-steel-500">
             Max overs / bowler
@@ -322,16 +324,37 @@ export default function NewTournamentForm({ clubs, defaultClubId, kind = "tourna
           </label>
           <label className="text-[12px] text-steel-500">
             Players per side
-            <input name="playersPerSide" type="number" min={2} max={15} defaultValue={11} className="field mt-1" />
+            <input name="playersPerSide" type="number" min={2} max={15} defaultValue={gully ? 6 : 11} key={gully ? "g" : "n"} className="field mt-1" />
           </label>
-          <label className="text-[12px] text-steel-500">
-            Powerplay overs
-            <input name="powerplayOvers" type="number" min={0} max={20} defaultValue={2} className="field mt-1" />
-          </label>
+          {gully ? (
+            <input type="hidden" name="powerplayOvers" value={0} />
+          ) : (
+            <label className="text-[12px] text-steel-500">
+              Powerplay overs
+              <input name="powerplayOvers" type="number" min={0} max={20} defaultValue={2} className="field mt-1" />
+            </label>
+          )}
         </div>
         {matchFormat !== "CUSTOM" && <input type="hidden" name="oversPerInnings" value={matchFormat === "T10" ? 10 : matchFormat === "T20" ? 20 : 50} />}
       </section>
 
+      {gully && (
+        <section className="metal-card space-y-2 p-4">
+          <span className="label">Gully rules (puff ball)</span>
+          <input type="hidden" name="wideRuns" value={1} />
+          <input type="hidden" name="noBallRuns" value={1} />
+          <input type="hidden" name="minusRunsPerWicket" value={0} />
+          <ul className="list-disc space-y-1 pl-5 text-[13px] text-steel-700">
+            <li>One batter at a time</li>
+            <li>A touch off the bat is 1 run</li>
+            <li>Four is allowed, six is out</li>
+            <li>One-hand catch off the wall and hitting the body are out</li>
+            <li>Wides and no-balls give 1 run, no free hit, no byes or leg byes</li>
+          </ul>
+          <p className="text-[11px] text-steel-500">Every match in this {isSeries ? "series" : "tournament"} is scored with these rules. Points: win 2, tie or no result 1, loss 0.</p>
+        </section>
+      )}
+      {!gully && (
       <section className="metal-card space-y-3 p-4">
         <span className="label">Extras & local rules</span>
         <div className="grid grid-cols-2 gap-2">
@@ -365,6 +388,7 @@ export default function NewTournamentForm({ clubs, defaultClubId, kind = "tourna
         </label>
         <p className="text-[11px] text-steel-500">Points: win 2, tie or no result 1, loss 0. Teams level on points are split by Net Run Rate (ICC method).</p>
       </section>
+      )}
 
       {state?.error && <p className="rounded-xl bg-leather/10 px-3 py-2 text-[13px] text-leather">{state.error}</p>}
       <button disabled={pending || blocked} className="btn-primary w-full disabled:opacity-50">
