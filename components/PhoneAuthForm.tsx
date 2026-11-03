@@ -7,6 +7,7 @@ import UsernameField from "@/components/UsernameField";
 export default function PhoneAuthForm({ next }: { next: string }) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
+  const [fullName, setFullName] = useState("");
   const [loginState, loginAction, loginPending] = useActionState<ActionState, FormData>(loginWithPhone, undefined);
   const [regState, regAction, regPending] = useActionState<ActionState, FormData>(registerWithPhone, undefined);
   const state = mode === "login" ? loginState : regState;
@@ -25,8 +26,8 @@ export default function PhoneAuthForm({ next }: { next: string }) {
         <input type="hidden" name="next" value={next} />
         {mode === "register" && (
           <>
-            <input name="name" required minLength={2} autoComplete="name" placeholder="Full name" className="field" />
-            <UsernameField value={username} onChange={setUsername} required />
+            <input name="name" required minLength={2} autoComplete="name" placeholder="Full name" className="field" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+            <UsernameField value={username} onChange={setUsername} required nameHint={fullName} />
           </>
         )}
         <input name="phone" type="tel" inputMode="tel" required autoComplete="tel" placeholder="Phone number (03XX XXXXXXX)" className="field" />

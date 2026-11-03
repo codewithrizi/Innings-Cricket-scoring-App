@@ -89,6 +89,25 @@ export async function checkUsername(raw: string): Promise<{ ok: boolean; message
   return taken ? { ok: false, message: `@${u} is already taken` } : { ok: true, message: `@${u} is available` };
 }
 
+/** Free usernames made from the player's name, e.g. "rizwan_27", "rizwan_84", "rizwantahir_5". */
+export async function suggestUsernames(name: string): Promise<string[]> {
+  const words = name.toLowerCase().normalize("NFKD").replace(/[^a-z\s]/g, "").split(/\s+/).filter(Boolean);
+  let base = (words[0] ?? "").slice(0, 14);
+  if (base.length < 3) base = (words.join("") || "player").slice(0, 14);
+  if (base.length < 3 || usernameError(base)) base = "player";
+  const both = words.length > 1 ? (words[0] + words[1]).slice(0, 15) : null;
+  const tries: string[] = [];
+  const n = () => String(Math.floor(Math.random() * 90) + 10);
+  for (let i = 0; i < 6; i++) tries.push(`${base}_${n()}`);
+  if (both) tries.push(`${both}_${n()}`, both);
+  for (let i = 0; i < 4; i++) tries.push(`${base}_${Math.floor(Math.random() * 900) + 100}`);
+  const valid = [...new Set(tries)].filter((u) => !usernameError(u));
+  if (!hasDatabase) return valid.slice(0, 3);
+  const s = await auth();
+  const taken = new Set((await prisma.user.findMany({ where: { playerCode: { in: valid }, ...(s?.user?.id ? { NOT: { id: s.user.id } } : {}) }, select: { playerCode: true } })).map((u) => u.playerCode));
+  return valid.filter((u) => !taken.has(u)).slice(0, 3);
+}
+
 // ── Standalone teams ────────────────────────────────────────────────────────
 
 const teamPlayer = z.object({

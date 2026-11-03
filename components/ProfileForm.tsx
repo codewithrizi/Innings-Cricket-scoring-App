@@ -45,8 +45,8 @@ export default function ProfileForm({ initial, welcome, next }: { initial: Profi
       {welcome && <p className="rounded-xl bg-[#E8F1FF] px-4 py-3 text-[14px] text-link">Welcome! Tell us how you play — captains use this when they add you to a team.</p>}
       <section className="metal-card space-y-2 p-4">
         <p className="text-[13px] font-semibold text-steel-500">Username (your Player ID)</p>
-        <UsernameField value={f.username} onChange={(username) => setF({ ...f, username })} />
-        {!initial.username && <p className="text-[12px] text-steel-500">Pick a username so captains can add you to their team by typing it.</p>}
+        <UsernameField value={f.username} onChange={(username) => setF((cur) => ({ ...cur, username }))} nameHint={initial.username ? undefined : f.name} />
+        {!initial.username && <p className="text-[12px] text-steel-500">We picked a free one from your name. Keep it, tap another, or type your own.</p>}
       </section>
       <section className="metal-card space-y-3 p-4">
         <div className="flex items-center gap-3">
