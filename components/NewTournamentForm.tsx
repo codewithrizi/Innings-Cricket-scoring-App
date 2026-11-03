@@ -22,12 +22,13 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   );
 }
 
-export default function NewTournamentForm({ clubs, defaultClubId }: { clubs: HostClub[]; defaultClubId?: string | null }) {
+export default function NewTournamentForm({ clubs, defaultClubId, kind = "tournament" }: { clubs: HostClub[]; defaultClubId?: string | null; kind?: "tournament" | "series" }) {
+  const isSeries = kind === "series";
   const [state, action, pending] = useActionState<ActionState, FormData>(createTournament, undefined);
   const [clubId, setClubId] = useState(defaultClubId ?? clubs[0]?.id ?? "");
   const club = clubs.find((c) => c.id === clubId);
-  const [teamCount, setTeamCount] = useState(8);
-  const [poolMode, setPoolMode] = useState<"SINGLE" | "MULTI" | "KNOCKOUT" | "SERIES">("SINGLE");
+  const [teamCount, setTeamCount] = useState(isSeries ? 2 : 8);
+  const [poolMode, setPoolMode] = useState<"SINGLE" | "MULTI" | "KNOCKOUT" | "SERIES">(isSeries ? "SERIES" : "SINGLE");
   const [seriesKind, setSeriesKind] = useState<"BILATERAL" | "TRI" | "QUAD">("BILATERAL");
   const [bestOf, setBestOf] = useState<3 | 5 | 7>(3);
   const [pools, setPools] = useState(2);
@@ -36,8 +37,8 @@ export default function NewTournamentForm({ clubs, defaultClubId }: { clubs: Hos
   const [advance, setAdvance] = useState(2);
   const [style, setStyle] = useState<"BRACKET" | "IPL" | "MANUAL">("BRACKET");
   const [assign, setAssign] = useState<"AUTO" | "MANUAL">("AUTO");
-  const [names, setNames] = useState<string[]>(() => Array.from({ length: 8 }, () => ""));
-  const [picks, setPicks] = useState<string[]>(() => Array.from({ length: 8 }, () => ""));
+  const [names, setNames] = useState<string[]>(() => Array.from({ length: isSeries ? 2 : 8 }, () => ""));
+  const [picks, setPicks] = useState<string[]>(() => Array.from({ length: isSeries ? 2 : 8 }, () => ""));
   const [matchFormat, setMatchFormat] = useState("CUSTOM");
   const [box, setBox] = useState(false);
 
@@ -116,12 +117,12 @@ export default function NewTournamentForm({ clubs, defaultClubId }: { clubs: Hos
             <Shield size={18} className="text-pitch-deep" /> {club?.name}
           </p>
         )}
-        <p className="text-[12px] text-steel-500">The tournament is created in the club&apos;s name. The club owner can edit or reset any match.</p>
+        <p className="text-[12px] text-steel-500">{isSeries ? "The series" : "The tournament"} is created in the club&apos;s name. The club owner can edit or reset any match.</p>
       </section>
 
       <section className="metal-card space-y-3 p-4">
-        <span className="label">Tournament</span>
-        <input name="title" required minLength={3} placeholder="Tournament name" className="field" aria-label="Tournament name" />
+        <span className="label">{isSeries ? "Series" : "Tournament"}</span>
+        <input name="title" required minLength={3} placeholder={isSeries ? "Series name, e.g. Lions v Tigers T20 Series" : "Tournament name"} className="field" aria-label={isSeries ? "Series name" : "Tournament name"} />
         <div className="grid grid-cols-2 gap-2">
           <input name="city" required defaultValue={club?.city ?? ""} key={club?.id} placeholder="City" className="field" aria-label="City" />
           <input name="venue" placeholder="Ground (optional)" className="field" aria-label="Ground" />
@@ -137,17 +138,16 @@ export default function NewTournamentForm({ clubs, defaultClubId }: { clubs: Hos
       </section>
 
       <section className="metal-card space-y-3 p-4">
-        <span className="label">Teams and pools</span>
-        <label className="block text-[13px] font-semibold text-steel-500">
+        <span className="label">{isSeries ? "Series type" : "Teams and pools"}</span>
+        <label className={`block text-[13px] font-semibold text-steel-500 ${isSeries ? "hidden" : ""}`}>
           Number of teams
           <input type="number" name="teamCount" min={2} max={64} value={teamCount} readOnly={poolMode === "SERIES"} onChange={(e) => resize(Number(e.target.value))} className="field mt-1 read-only:opacity-60" />
         </label>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className={`grid grid-cols-3 gap-2 ${isSeries ? "hidden" : ""}`}>
           <Chip on={poolMode === "SINGLE"} onClick={() => setPoolMode("SINGLE")}>Single pool</Chip>
           <Chip on={poolMode === "MULTI"} onClick={() => setPoolMode("MULTI")}>Multi pool</Chip>
           <Chip on={poolMode === "KNOCKOUT"} onClick={() => setPoolMode("KNOCKOUT")}>Knockout</Chip>
-          <Chip on={poolMode === "SERIES"} onClick={() => { setPoolMode("SERIES"); pickSeries(seriesKind); }}>Series</Chip>
         </div>
 
         {poolMode === "SERIES" && (
@@ -368,7 +368,7 @@ export default function NewTournamentForm({ clubs, defaultClubId }: { clubs: Hos
 
       {state?.error && <p className="rounded-xl bg-leather/10 px-3 py-2 text-[13px] text-leather">{state.error}</p>}
       <button disabled={pending || blocked} className="btn-primary w-full disabled:opacity-50">
-        {pending ? "Creating…" : "Create tournament"}
+        {pending ? "Creating…" : isSeries ? "Create series" : "Create tournament"}
       </button>
     </form>
   );

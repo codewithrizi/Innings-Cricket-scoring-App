@@ -30,7 +30,7 @@ export default function ClubTabs({ tabs, home }: { tabs: ClubTab[]; home: ReactN
   return (
     <>
       <div className="navy-band px-2 pb-4">
-        <nav aria-label="Club sections" className="grid grid-cols-6 gap-0.5" role="tablist">
+        <nav aria-label="Club sections" className="no-scrollbar -mx-2 flex gap-1 overflow-x-auto px-2" role="tablist">
           {tabs.map((t) => {
             const on = t.id === cur?.id;
             return (
@@ -40,7 +40,7 @@ export default function ClubTabs({ tabs, home }: { tabs: ClubTab[]; home: ReactN
                 role="tab"
                 aria-selected={on}
                 onClick={() => pick(t.id)}
-                className={`flex min-w-0 flex-col items-center gap-1.5 text-[10.5px] font-semibold leading-tight ${on ? "text-white" : "text-white/70"}`}
+                className={`flex w-[62px] shrink-0 flex-col items-center gap-1.5 text-[10.5px] font-semibold leading-tight ${on ? "text-white" : "text-white/70"}`}
               >
                 <span className={`flex h-11 w-11 items-center justify-center rounded-full transition ${on ? "bg-amberx text-ink" : "text-amberx ring-2 ring-inset ring-amberx/70"}`}>{t.icon}</span>
                 <span className="w-full text-center">{t.label}</span>

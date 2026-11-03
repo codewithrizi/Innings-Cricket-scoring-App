@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { seriesLabel } from "@/lib/series";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BarChart3, CalendarDays, ChevronsRight, Crown, Info, MapPin, Pencil, Plus, Radio, Settings, Shield, Trophy } from "lucide-react";
+import { ArrowLeft, Swords, BarChart3, CalendarDays, ChevronsRight, Crown, Info, MapPin, Pencil, Plus, Radio, Settings, Shield, Trophy } from "lucide-react";
 import Leaderboard from "@/components/Leaderboard";
 import { getTournamentStats } from "@/lib/tournament-stats-db";
 import DbNotice from "@/components/DbNotice";
@@ -34,7 +35,7 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
     include: {
       owner: { select: { name: true } },
       members: { orderBy: { joinedAt: "asc" }, include: { user: { select: { playerCode: true } } } },
-      tournaments: { orderBy: { createdAt: "desc" }, select: { id: true, title: true, status: true, format: true, startDate: true, endDate: true, _count: { select: { teams: true } } } },
+      tournaments: { orderBy: { createdAt: "desc" }, select: { id: true, title: true, status: true, format: true, seriesType: true, seriesLength: true, startDate: true, endDate: true, _count: { select: { teams: true } } } },
       teams: { orderBy: { createdAt: "desc" }, select: { id: true, name: true, shortName: true, logoUrl: true, primaryColor: true, code: true } },
       _count: { select: { followers: true } },
     },
@@ -142,28 +143,30 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
         </section>
     </>
   );
-  const TOURNAMENTS = (
-      <section id="tournaments" className="metal-card m-4 scroll-mt-4">
+  const eventList = (kind: "tournament" | "series") => {
+    const list = club.tournaments.filter((t) => (kind === "series" ? !!t.seriesType : !t.seriesType));
+    return (
+      <section id={kind === "series" ? "series" : "tournaments"} className="metal-card m-4 scroll-mt-4">
         <div className="flex items-center justify-between px-4 pt-4">
-          <h2 className="text-[16px] font-bold text-ink">Tournaments</h2>
+          <h2 className="text-[16px] font-bold text-ink">{kind === "series" ? "Series" : "Tournaments"}</h2>
           {canRun && (
-            <Link href={`/leagues/new?club=${id}`} className="flex items-center gap-1 text-[13px] font-semibold text-link">
-              <Plus size={14} /> New tournament
+            <Link href={`/leagues/new?club=${id}${kind === "series" ? "&type=series" : ""}`} className="flex items-center gap-1 text-[13px] font-semibold text-link">
+              <Plus size={14} /> {kind === "series" ? "New series" : "New tournament"}
             </Link>
           )}
         </div>
-        {club.tournaments.length === 0 ? (
-          <p className="px-4 py-4 text-[13px] text-steel-500">No tournaments yet.</p>
+        {list.length === 0 ? (
+          <p className="px-4 py-4 text-[13px] text-steel-500">{kind === "series" ? "No series yet. Best of 3, 5 or 7 between two teams, or a tri-series." : "No tournaments yet."}</p>
         ) : (
           <ul className="divide-y divide-black/[0.06]">
-            {club.tournaments.map((t) => (
+            {list.map((t) => (
               <li key={t.id}>
                 <Link href={`/leagues/${t.id}`} className="flex items-center gap-3 px-4 py-3">
-                  <Trophy size={18} className="text-amberx" />
+                  {kind === "series" ? <Swords size={18} className="text-amberx" /> : <Trophy size={18} className="text-amberx" />}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-ink">{t.title}</span>
                     <span className="text-[12px] text-steel-500">
-                      {t._count.teams} teams · {t.status.toLowerCase()}
+                      {kind === "series" ? seriesLabel(t.seriesType, t.seriesLength) : `${t._count.teams} teams`} · {t.status.toLowerCase()}
                     </span>
                   </span>
                 </Link>
@@ -172,7 +175,8 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
           </ul>
         )}
       </section>
-  );
+    );
+  };
   const TEAMS = (
       <section id="teams" className="metal-card m-4 scroll-mt-4">
         <div className="flex items-center justify-between px-4 pt-4">
@@ -383,7 +387,8 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
 
   const tabs: ClubTab[] = [
     { id: "matches", label: "Matches", icon: <CalendarDays size={19} />, content: current ? <div className="pt-1">{MATCHES}</div> : empty(canRun ? "No tournament yet. Create one from Tournaments." : "Matches show here once the club runs a tournament.") },
-    { id: "tournaments", label: "Tournaments", icon: <Trophy size={19} />, content: TOURNAMENTS },
+    { id: "tournaments", label: "Tournaments", icon: <Trophy size={19} />, content: eventList("tournament") },
+    { id: "series", label: "Series", icon: <Swords size={19} />, content: eventList("series") },
     {
       id: "stats",
       label: "Statistics",

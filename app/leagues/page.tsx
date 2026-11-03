@@ -24,7 +24,8 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
   if (hasDatabase) {
     try {
       tournaments = await prisma.tournament.findMany({
-        where: mine && user ? { OR: [{ organizerId: user.id }, { teams: { some: { captainId: user.id } } }] } : undefined,
+        // Series live inside their club, not in the tournaments list
+        where: { seriesType: null, ...(mine && user ? { OR: [{ organizerId: user.id }, { teams: { some: { captainId: user.id } } }] } : {}) },
         orderBy: { createdAt: "desc" },
         take: 50,
         select: { id: true, title: true, city: true, format: true, oversPerInnings: true, status: true, _count: { select: { teams: true } } },

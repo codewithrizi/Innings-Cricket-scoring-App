@@ -8,8 +8,9 @@ import { prisma } from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Create tournament" };
 
-export default async function NewLeaguePage({ searchParams }: { searchParams: Promise<{ club?: string }> }) {
-  const { club } = await searchParams;
+export default async function NewLeaguePage({ searchParams }: { searchParams: Promise<{ club?: string; type?: string }> }) {
+  const { club, type } = await searchParams;
+  const series = type === "series";
   if (!hasDatabase) {
     return (
       <div>
@@ -19,13 +20,13 @@ export default async function NewLeaguePage({ searchParams }: { searchParams: Pr
     );
   }
   const user = await getSessionUser();
-  if (!user) redirect("/login?next=/leagues/new");
+  if (!user) redirect(`/login?next=${encodeURIComponent(`/leagues/new${series ? "?type=series" : ""}`)}`);
   const clubs = await prisma.club.findMany({ where: { OR: [{ ownerId: user.id }, { members: { some: { userId: user.id, permissions: { has: "TOURNAMENTS" } } } }] }, orderBy: { createdAt: "desc" }, select: { id: true, name: true, city: true } });
   const picked = club && clubs.some((c) => c.id === club) ? club : null;
   return (
     <div>
-      <PageHeader title="New tournament" subtitle="You'll be the tournament admin" back={picked ? `/clubs/${picked}` : "/leagues"} />
-      <NewTournamentForm clubs={clubs} defaultClubId={picked} />
+      <PageHeader title={series ? "New series" : "New tournament"} subtitle={series ? "Played under your club" : "You'll be the tournament admin"} back={picked ? `/clubs/${picked}${series ? "#series" : ""}` : "/leagues"} />
+      <NewTournamentForm clubs={clubs} defaultClubId={picked} kind={series ? "series" : "tournament"} />
     </div>
   );
 }
