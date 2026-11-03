@@ -6,11 +6,18 @@ import { Save } from "lucide-react";
 import ImagePick from "@/components/ImagePick";
 import { saveClub } from "@/app/team-actions";
 
+const BALLS: [string, string][] = [
+  ["LEATHER", "Leather ball"],
+  ["TENNIS", "Tennis ball"],
+  ["TAPE", "Tape ball"],
+];
 const COLORS = ["#12A150", "#1A6FE0", "#C81E3A", "#F5B700", "#7C3AED", "#E0479E", "#0E9AA7", "#111827"];
 
 export interface ClubInitial {
   name: string;
   city: string;
+  year: string;
+  balls: string[];
   about: string;
   color: string;
   logo: string | null;
@@ -29,12 +36,35 @@ export default function ClubForm({ clubId, initial, next }: { clubId: string | n
     });
   return (
     <div className="space-y-4 p-4 pb-10">
+      {!clubId && (
+        <div className="px-1">
+          <p className="text-[15px] font-bold text-ink">Run your cricket under one club</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-steel-500">A club keeps your tournaments, teams and members in one place, with stats for every season.</p>
+        </div>
+      )}
       <section className="metal-card space-y-3 p-4">
         <div className="flex items-center gap-3">
           <ImagePick value={f.logo} onChange={(logo) => setF({ ...f, logo })} label="Club logo" size={72} />
           <div className="flex-1 space-y-2">
             <input className="field" placeholder="Club name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-label="Club name" />
             <input className="field" placeholder="City" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} aria-label="City" />
+          </div>
+        </div>
+        <label className="block">
+          <span className="mb-1 block text-[13px] font-semibold text-ink">Founded in</span>
+          <input className="field" inputMode="numeric" maxLength={4} placeholder="e.g. 2015" value={f.year} onChange={(e) => setF({ ...f, year: e.target.value.replace(/\D/g, "") })} aria-label="Year founded" />
+        </label>
+        <div>
+          <span className="mb-1.5 block text-[13px] font-semibold text-ink">Ball types played</span>
+          <div className="flex flex-wrap gap-2">
+            {BALLS.map(([k, l]) => {
+              const on = f.balls.includes(k);
+              return (
+                <button key={k} type="button" aria-pressed={on} onClick={() => setF({ ...f, balls: on ? f.balls.filter((b) => b !== k) : [...f.balls, k] })} className={`rounded-full border px-4 py-2 text-[14px] font-semibold ${on ? "border-navy bg-navy text-white" : "border-black/15 bg-white text-ink"}`}>
+                  {l}
+                </button>
+              );
+            })}
           </div>
         </div>
         <textarea className="field" rows={2} placeholder="About the club (optional)" value={f.about} onChange={(e) => setF({ ...f, about: e.target.value })} aria-label="About" />

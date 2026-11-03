@@ -573,6 +573,10 @@ model Club {
   about     String?
   logoUrl   String?
   primaryColor String @default("#2BD47D")
+  establishedYear Int?
+  /// LEATHER, TENNIS, TAPE
+  ballTypes String[] @default([])
+  views     Int      @default(0)
   ownerId   String
   owner     User     @relation("ClubOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   members   ClubMember[]

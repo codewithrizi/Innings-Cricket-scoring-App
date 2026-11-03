@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { BarChart3, Info, Star } from "lucide-react";
-import { FANTASY_RULES, type StatsRow, type TournamentStats } from "@/lib/tournament-stats";
+import { FANTASY_RULES, type TournamentStats } from "@/lib/tournament-stats";
 import type { PlayerLinks } from "@/lib/tournament-stats-db";
+import Leaderboard from "@/components/Leaderboard";
 
 function PlayerName({ row, links }: { row: { name: string; userId: string | null }; links: PlayerLinks }) {
   const code = row.userId ? links[row.userId]?.code : null;
@@ -24,66 +25,6 @@ function Avatar({ row, links, size = 34 }: { row: { name: string; userId: string
   );
 }
 
-function Category({ title, note, rows, links }: { title: string; note?: string; rows: StatsRow[]; links: PlayerLinks }) {
-  const [first, ...rest] = rows;
-  return (
-    <section id={title.toLowerCase().replace(/\s+/g, "-")} className="metal-card scroll-mt-4 overflow-hidden">
-      <div className="flex items-baseline justify-between px-4 pt-3">
-        <h3 className="text-[15px] font-bold text-ink">{title}</h3>
-        {note && <span className="text-[11px] text-steel-500">{note}</span>}
-      </div>
-      {!first ? (
-        <p className="px-4 pb-4 pt-2 text-[13px] text-steel-500">Nobody yet.</p>
-      ) : (
-        <>
-          <div className="mx-3 mt-2 flex items-center gap-3 rounded-xl bg-navy px-3 py-3 text-white">
-            <Avatar row={first} links={links} size={40} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[15px] font-bold">{first.name}</div>
-              <div className="truncate text-[11px] text-white/65">
-                {first.team} · {first.detail}
-              </div>
-            </div>
-            <span className="display text-[30px] font-bold leading-none text-amberx">{first.value}</span>
-          </div>
-          <ol className="px-4 pb-2 pt-1">
-            {rest.slice(0, 4).map((r, i) => (
-              <Row key={r.key} r={r} n={i + 2} links={links} />
-            ))}
-          </ol>
-          {rest.length > 4 && (
-            <details className="group border-t border-black/[0.06]">
-              <summary className="cursor-pointer list-none px-4 py-2.5 text-center text-[13px] font-semibold text-link group-open:hidden">Show top {rows.length}</summary>
-              <ol className="px-4 pb-2">
-                {rest.slice(4).map((r, i) => (
-                  <Row key={r.key} r={r} n={i + 6} links={links} />
-                ))}
-              </ol>
-            </details>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
-
-function Row({ r, n, links }: { r: StatsRow; n: number; links: PlayerLinks }) {
-  return (
-    <li className="flex items-center gap-3 border-b border-black/[0.05] py-2 last:border-0">
-      <span className="w-5 text-[12px] font-bold text-steel-500">{n}</span>
-      <div className="min-w-0 flex-1">
-        <div className="flex text-[14px]">
-          <PlayerName row={r} links={links} />
-        </div>
-        <div className="truncate text-[11px] text-steel-500">
-          {r.team} · {r.detail}
-        </div>
-      </div>
-      <span className="tabular text-[17px] font-bold text-ink">{r.value}</span>
-    </li>
-  );
-}
-
 export default function TournamentStatsView({ stats, links }: { stats: TournamentStats; links: PlayerLinks }) {
   if (stats.matchesCounted === 0) {
     return (
@@ -94,7 +35,6 @@ export default function TournamentStatsView({ stats, links }: { stats: Tournamen
       </div>
     );
   }
-  const groups = ["Batting", "Bowling", "Fielding"] as const;
   const top = stats.fantasy.slice(0, 20);
   return (
     <div className="space-y-5">
@@ -103,8 +43,8 @@ export default function TournamentStatsView({ stats, links }: { stats: Tournamen
       </p>
 
       <nav className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" aria-label="Jump to a stat">
-        {["Fantasy points", ...stats.categories.map((c) => c.title)].map((t) => (
-          <a key={t} href={`#${t.toLowerCase().replace(/\s+/g, "-")}`} className="shrink-0 rounded-full border border-black/10 bg-white px-3 py-1.5 text-[12px] font-semibold text-ink">
+        {[["fantasy-points", "Fantasy points"], ...stats.categories.map((c) => [c.id, c.title])].map(([id, t]) => (
+          <a key={id} href={`#${id}`} className="shrink-0 rounded-full border border-black/10 bg-white px-3 py-1.5 text-[12px] font-semibold text-ink">
             {t}
           </a>
         ))}
@@ -212,17 +152,9 @@ export default function TournamentStatsView({ stats, links }: { stats: Tournamen
         </details>
       </section>
 
-      {groups.map((g) => {
-        const cats = stats.categories.filter((c) => c.group === g);
-        return (
-          <div key={g} className="space-y-3">
-            <h2 className="text-[13px] font-bold text-steel-500">{g}</h2>
-            {cats.map((c) => (
-              <Category key={c.id} title={c.title} note={c.note} rows={c.rows} links={links} />
-            ))}
-          </div>
-        );
-      })}
+      <div className="-mx-4">
+        <Leaderboard stats={stats} links={links} />
+      </div>
 
       <p className="text-center text-[11px] leading-relaxed text-steel-500">
         ICC scoring: balls faced include no-balls, not wides. Bowlers are charged wides and no-balls, not byes or leg-byes. Strike rate = runs ÷ balls × 100, economy = runs ÷ overs, average = runs ÷ times out.

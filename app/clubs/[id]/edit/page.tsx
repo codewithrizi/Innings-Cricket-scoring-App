@@ -24,6 +24,8 @@ export default async function EditClubPage({ params }: { params: Promise<{ id: s
         initial={{
           name: club.name,
           city: club.city,
+          year: club.establishedYear ? String(club.establishedYear) : "",
+          balls: club.ballTypes,
           about: club.about ?? "",
           color: club.primaryColor,
           logo: club.logoUrl,

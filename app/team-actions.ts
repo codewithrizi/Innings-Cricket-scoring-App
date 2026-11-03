@@ -128,6 +128,11 @@ export async function addPool(tournamentId: string): Promise<void> {
 const clubSchema = z.object({
   name: z.string().trim().min(2, "Enter the club name").max(60),
   city: z.string().trim().min(2, "Enter the city").max(60),
+  year: z
+    .string()
+    .trim()
+    .refine((v) => /^\d{4}$/.test(v) && +v >= 1850 && +v <= new Date().getFullYear(), "Enter the year the club was founded, for example 2015"),
+  balls: z.array(z.enum(["LEATHER", "TENNIS", "TAPE"])).min(1, "Pick at least one ball type"),
   about: z.string().trim().max(300).optional().default(""),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   logo: z.string().nullable(),
@@ -148,7 +153,7 @@ export async function saveClub(clubId: string | null, payload: string): Promise<
     if (!clubHas(club, userId, "EDIT_CLUB")) return { error: "Only the club owner, or a member allowed to edit the club, can change it." };
   }
   const logoUrl = await storeImage(data.logo, "clubs");
-  const details = { name: data.name, city: data.city, about: data.about || null, primaryColor: data.color, ...(logoUrl || !data.logo ? { logoUrl } : {}) };
+  const details = { name: data.name, city: data.city, establishedYear: +data.year, ballTypes: [...new Set(data.balls)], about: data.about || null, primaryColor: data.color, ...(logoUrl || !data.logo ? { logoUrl } : {}) };
 
   if (clubId) {
     await prisma.club.update({ where: { id: clubId }, data: details });
