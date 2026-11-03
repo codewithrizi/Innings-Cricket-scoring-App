@@ -34,7 +34,22 @@ const providers: NextAuthConfig["providers"] = [
     },
   }),
 ];
-if (googleEnabled) providers.unshift(Google({ allowDangerousEmailAccountLinking: true }));
+/** First and last name only: no nickname, no "(handle)", never the word "undefined". */
+export function cleanPersonName(given?: string | null, family?: string | null, full?: string | null): string {
+  const tidy = (v?: string | null) => (v ?? "").replace(/\(.*?\)|\[.*?\]|"[^"]*"/g, " ").replace(/\b(undefined|null)\b/gi, " ").replace(/\s+/g, " ").trim();
+  const name = [tidy(given), tidy(family)].filter(Boolean).join(" ");
+  return name || tidy(full) || "Player";
+}
+
+if (googleEnabled)
+  providers.unshift(
+    Google({
+      allowDangerousEmailAccountLinking: true,
+      profile(p) {
+        return { id: p.sub, name: cleanPersonName(p.given_name, p.family_name, p.name), email: p.email, image: p.picture };
+      },
+    }),
+  );
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: hasDatabase ? PrismaAdapter(prisma) : undefined,
