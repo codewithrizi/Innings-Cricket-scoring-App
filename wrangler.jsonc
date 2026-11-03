@@ -4,6 +4,9 @@
   "compatibility_date": "2026-10-01",
   // Keep variables added in the Cloudflare dashboard on every deploy
   "keep_vars": true,
+  // Run the worker near the database (Supabase, Mumbai) instead of near each visitor
+  "placement": { "mode": "smart" },
+  "observability": { "enabled": true },
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" }
 }
