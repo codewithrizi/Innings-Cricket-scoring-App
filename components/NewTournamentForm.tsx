@@ -27,7 +27,9 @@ export default function NewTournamentForm({ clubs, defaultClubId }: { clubs: Hos
   const [clubId, setClubId] = useState(defaultClubId ?? clubs[0]?.id ?? "");
   const club = clubs.find((c) => c.id === clubId);
   const [teamCount, setTeamCount] = useState(8);
-  const [poolMode, setPoolMode] = useState<"SINGLE" | "MULTI" | "KNOCKOUT">("SINGLE");
+  const [poolMode, setPoolMode] = useState<"SINGLE" | "MULTI" | "KNOCKOUT" | "SERIES">("SINGLE");
+  const [seriesKind, setSeriesKind] = useState<"BILATERAL" | "TRI" | "QUAD">("BILATERAL");
+  const [bestOf, setBestOf] = useState<3 | 5 | 7>(3);
   const [pools, setPools] = useState(2);
   const [rounds, setRounds] = useState<1 | 2>(1);
   const [playoffs, setPlayoffs] = useState<"NONE" | "FINAL" | "SEMIS">("SEMIS");
@@ -56,14 +58,19 @@ export default function NewTournamentForm({ clubs, defaultClubId }: { clubs: Hos
 
   // Which engine format this maps to
   const format = useMemo(() => {
+    if (poolMode === "SERIES") return seriesKind === "BILATERAL" ? "FRIENDLY_SERIES" : "GROUP_STAGE_KNOCKOUT";
     if (poolMode === "KNOCKOUT") return "KNOCKOUT";
     if (poolMode === "MULTI") return "GROUP_STAGE_KNOCKOUT";
     if (playoffs !== "NONE") return "GROUP_STAGE_KNOCKOUT";
     return rounds === 2 ? "DOUBLE_ROUND_ROBIN" : "SINGLE_ROUND_ROBIN";
-  }, [poolMode, playoffs, rounds]);
-  const advancing = poolMode === "MULTI" ? advance : playoffs === "SEMIS" ? 4 : 2;
+  }, [poolMode, playoffs, rounds, seriesKind]);
+  const advancing = poolMode === "SERIES" ? 2 : poolMode === "MULTI" ? advance : playoffs === "SEMIS" ? 4 : 2;
   const qualifiers = poolMode === "MULTI" ? pools * advance : advancing;
-  const hasPlayoffs = format === "GROUP_STAGE_KNOCKOUT";
+  const hasPlayoffs = format === "GROUP_STAGE_KNOCKOUT" && poolMode !== "SERIES";
+  const pickSeries = (k: "BILATERAL" | "TRI" | "QUAD") => {
+    setSeriesKind(k);
+    resize(k === "BILATERAL" ? 2 : k === "TRI" ? 3 : 4);
+  };
   const playoffStyle = !hasPlayoffs ? "BRACKET" : style === "IPL" && qualifiers !== 4 ? "BRACKET" : style;
 
   if (clubs.length === 0) {
@@ -91,6 +98,8 @@ export default function NewTournamentForm({ clubs, defaultClubId }: { clubs: Hos
       <input type="hidden" name="teamsAdvancingPerGroup" value={advancing} />
       <input type="hidden" name="playoffStyle" value={playoffStyle} />
       <input type="hidden" name="poolAssign" value={assign} />
+      <input type="hidden" name="seriesType" value={poolMode === "SERIES" ? seriesKind : ""} />
+      <input type="hidden" name="seriesLength" value={poolMode === "SERIES" && seriesKind === "BILATERAL" ? bestOf : ""} />
 
       <section className="metal-card space-y-3 p-4">
         <span className="label">Club</span>
@@ -131,14 +140,43 @@ export default function NewTournamentForm({ clubs, defaultClubId }: { clubs: Hos
         <span className="label">Teams and pools</span>
         <label className="block text-[13px] font-semibold text-steel-500">
           Number of teams
-          <input type="number" name="teamCount" min={2} max={64} value={teamCount} onChange={(e) => resize(Number(e.target.value))} className="field mt-1" />
+          <input type="number" name="teamCount" min={2} max={64} value={teamCount} readOnly={poolMode === "SERIES"} onChange={(e) => resize(Number(e.target.value))} className="field mt-1 read-only:opacity-60" />
         </label>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <Chip on={poolMode === "SINGLE"} onClick={() => setPoolMode("SINGLE")}>Single pool</Chip>
           <Chip on={poolMode === "MULTI"} onClick={() => setPoolMode("MULTI")}>Multi pool</Chip>
           <Chip on={poolMode === "KNOCKOUT"} onClick={() => setPoolMode("KNOCKOUT")}>Knockout</Chip>
+          <Chip on={poolMode === "SERIES"} onClick={() => { setPoolMode("SERIES"); pickSeries(seriesKind); }}>Series</Chip>
         </div>
+
+        {poolMode === "SERIES" && (
+          <div className="space-y-3 rounded-xl bg-canvas p-3">
+            <div className="grid grid-cols-3 gap-2">
+              <Chip on={seriesKind === "BILATERAL"} onClick={() => pickSeries("BILATERAL")}>2 teams</Chip>
+              <Chip on={seriesKind === "TRI"} onClick={() => pickSeries("TRI")}>Tri-series</Chip>
+              <Chip on={seriesKind === "QUAD"} onClick={() => pickSeries("QUAD")}>4 teams</Chip>
+            </div>
+            {seriesKind === "BILATERAL" ? (
+              <>
+                <div className="grid grid-cols-3 gap-2">
+                  {([3, 5, 7] as const).map((b) => (
+                    <Chip key={b} on={bestOf === b} onClick={() => setBestOf(b)}>
+                      Best of {b}
+                    </Chip>
+                  ))}
+                </div>
+                <p className="text-[12px] leading-relaxed text-steel-500">
+                  {bestOf} matches, hosts take turns. The first team to {Math.floor(bestOf / 2) + 1} wins takes the series; any matches left are still played (dead rubbers). A tie decided by a Super Over counts as a win. Ties without one and no results count for nobody. Equal wins at the end: series drawn.
+                </p>
+              </>
+            ) : (
+              <p className="text-[12px] leading-relaxed text-steel-500">
+                Every team plays every other team twice ({seriesKind === "TRI" ? 6 : 12} matches). Points: win 2, tie or no result 1. The top two on the table play the final; net run rate breaks a tie on points.
+              </p>
+            )}
+          </div>
+        )}
 
         {poolMode === "SINGLE" && (
           <div className="space-y-3 rounded-xl bg-canvas p-3">

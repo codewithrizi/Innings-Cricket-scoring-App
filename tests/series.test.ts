@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { seriesState, bilateralFixtures } from "../lib/series";
+const T = [{ id: "a", name: "Lions" }, { id: "b", name: "Tigers" }];
+const m = (w: string | null, status = "COMPLETED") => ({ status, winnerTeamId: w });
+let s = seriesState(3, T, [m(null, "SCHEDULED"), m(null, "SCHEDULED"), m(null, "SCHEDULED")]);
+assert.equal(s.headline, "Best of 3 · first to 2 wins");
+s = seriesState(3, T, [m("a"), m("a"), m(null, "SCHEDULED")]);
+assert.equal(s.winnerId, "a"); assert.equal(s.deadRubbers, 1); assert.match(s.headline, /Lions have won the series \(2-0\)/);
+s = seriesState(3, T, [m("a"), m("b"), m(null, "SCHEDULED")]);
+assert.equal(s.headline, "Series level 1-1"); assert.equal(s.decided, false);
+s = seriesState(3, T, [m("a"), m("b"), m(null, "ABANDONED")]);
+assert.equal(s.drawn, true); assert.equal(s.headline, "Series drawn 1-1");
+s = seriesState(5, T, [m("b"), m("a"), m("b"), m(null, "SCHEDULED"), m(null, "SCHEDULED")]);
+assert.equal(s.headline, "Tigers lead 2-1");
+s = seriesState(5, T, [m("b"), m("a"), m("b"), m("a"), m("b")]);
+assert.equal(s.headline, "Tigers won the series 3-2");
+assert.deepEqual(bilateralFixtures("a", "b", 3).map((f) => f.homeTeamId), ["a", "b", "a"]);
+console.log("series ok");

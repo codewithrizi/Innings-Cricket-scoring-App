@@ -284,6 +284,9 @@ model Tournament {
   teamsAdvancingPerGroup Int @default(2)
   /// BRACKET (semi-finals/final) | IPL (qualifier 1, eliminator, qualifier 2, final) | MANUAL (admin adds playoff matches)
   playoffStyle           String @default("BRACKET")
+  /// Series: "BILATERAL" (best of seriesLength), "TRI" or "QUAD" (double round robin + final). Null for tournaments.
+  seriesType             String?
+  seriesLength           Int?
 
   /// Extras behaviour, shape: { wideRuns, noBallRuns, wideReball, noBallReball, freeHitOnNoBall, byesAllowed, legByesAllowed }
   extrasConfig Json @default("{\"wideRuns\":1,\"noBallRuns\":1,\"wideReball\":true,\"noBallReball\":true,\"freeHitOnNoBall\":true,\"byesAllowed\":true,\"legByesAllowed\":true}")

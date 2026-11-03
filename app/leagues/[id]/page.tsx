@@ -1,4 +1,5 @@
 import { CLUB_STAFF_SELECT } from "@/lib/club-roles";
+import { SERIES_TEAMS, seriesLabel, seriesState, type SeriesType } from "@/lib/series";
 import { PLAYOFF_ORDER, STAGE_LABEL, matchName } from "@/lib/stages";
 import AddMatchForm from "@/components/AddMatchForm";
 import TournamentStatsView from "@/components/TournamentStatsView";
@@ -88,6 +89,14 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
   const stages = [...new Set(t.matches.map((m) => m.stage))].sort((a, b) => STAGE_RANK.indexOf(a) - STAGE_RANK.indexOf(b));
   const groupStageDone = t.matches.some((m) => m.stage === "GROUP") && t.matches.filter((m) => m.stage === "GROUP").every((m) => m.status === "COMPLETED");
 
+  const series =
+    t.seriesType === "BILATERAL" && approved.length === 2
+      ? seriesState(
+          t.seriesLength ?? 3,
+          approved.map((x) => ({ id: x.id, name: x.name })),
+          t.matches.filter((m) => m.stage === "FRIENDLY").map((m) => ({ status: m.status, winnerTeamId: m.winnerTeamId })),
+        )
+      : null;
   const statsData = tab === "stats" ? await getTournamentStats(id).catch(() => null) : null;
   const TABS: { id: Tab; label: string }[] = [
     { id: "matches", label: "Matches" },
@@ -111,7 +120,7 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
               <span className="flex items-center gap-1">
                 <MapPin size={11} /> {t.city}
               </span>
-              <span>{FORMAT_LABEL[t.format]}</span>
+              <span>{seriesLabel(t.seriesType, t.seriesLength) ?? FORMAT_LABEL[t.format]}</span>
               <span>{t.oversPerInnings} overs</span>
               <span>{approved.length} teams</span>
             </p>
@@ -129,6 +138,24 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
 
       {tab === "matches" && (
         <div className="space-y-5 p-4">
+          {series && (
+            <section className="overflow-hidden rounded-3xl bg-navy text-white shadow-lg shadow-black/10">
+              <p className="px-4 pt-3 text-center text-[12px] font-semibold text-white/55">Best of {t.seriesLength ?? 3} series</p>
+              <div className="flex items-center justify-center gap-4 px-4 py-3">
+                {approved.map((x, i) => (
+                  <div key={x.id} className={`flex min-w-0 flex-1 items-center gap-2 ${i === 0 ? "justify-end text-right" : "flex-row-reverse justify-end text-left"}`}>
+                    <span className="truncate text-[15px] font-bold">{x.shortName || x.name}</span>
+                    <TeamBadge t={x} />
+                  </div>
+                )).flatMap((el, i) => (i === 0 ? [el, <span key="score" className="display shrink-0 text-[34px] font-bold leading-none text-amberx">{series.wins[approved[0].id]}<span className="px-1.5 text-white/40">-</span>{series.wins[approved[1].id]}</span>] : [el]))}
+              </div>
+              <p className={`px-4 pb-1 text-center text-[14px] font-bold ${series.winnerId || series.drawn ? "text-amberx" : "text-white"}`}>{series.headline}</p>
+              <p className="px-4 pb-3 text-center text-[11px] text-white/50">
+                {series.played} played · {series.remaining} left{series.noResult ? ` · ${series.noResult} no result` : ""}
+                {series.deadRubbers > 0 && series.remaining > 0 ? " · remaining matches are dead rubbers" : ""}
+              </p>
+            </section>
+          )}
           {t.matches.length === 0 && (
             <div className="metal-card p-5 text-center">
               <CalendarDays className="mx-auto text-steel-500" />
@@ -158,7 +185,7 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                         <div key={m.id} className="metal-card p-4">
                           <div className="flex items-center justify-between text-[12px] text-steel-500">
                             <span>
-                              Match {m.matchNumber}
+                              {t.seriesType === "BILATERAL" ? `Match ${m.matchNumber} of ${t.seriesLength ?? 3}` : `Match ${m.matchNumber}`}
                               {matchName(m.stage, m.bracketSlot) ? ` · ${matchName(m.stage, m.bracketSlot)}` : ""}
                             </span>
                             {live && live.status !== "COMPLETED" ? (
@@ -440,8 +467,11 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                   {approved.length} approved team{approved.length === 1 ? "" : "s"}.{" "}
                   {t.format === "GROUP_STAGE_KNOCKOUT" ? "Each pool plays a round robin; the top teams fill the playoff bracket." : "Fixtures are created automatically for the format."}
                 </p>
+                {t.seriesType && approved.length !== SERIES_TEAMS[t.seriesType as SeriesType] && (
+                  <p className="rounded-xl bg-leather/10 px-3 py-2 text-[13px] font-semibold text-leather">This series needs exactly {SERIES_TEAMS[t.seriesType as SeriesType]} approved teams. Now: {approved.length}.</p>
+                )}
                 <form action={generateFixtures.bind(null, id)}>
-                  <button disabled={approved.length < 2} className="btn-primary w-full">
+                  <button disabled={approved.length < 2 || (!!t.seriesType && approved.length !== SERIES_TEAMS[t.seriesType as SeriesType])} className="btn-primary w-full">
                     <CalendarDays size={17} /> Create fixtures
                   </button>
                 </form>

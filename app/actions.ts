@@ -1,5 +1,6 @@
 "use server";
 
+import { bilateralFixtures, SERIES_TEAMS, type SeriesType } from "@/lib/series";
 import { CLUB_STAFF_SELECT, clubHas } from "@/lib/club-roles";
 import { isTournamentAdmin } from "@/lib/tournament-admin";
 import { createIplPlayoffs, relinkPlayoffs, seedPlayoffs } from "@/lib/playoffs";
@@ -110,6 +111,8 @@ const tournamentSchema = z.object({
   noBallRuns: z.coerce.number().int().min(0).max(5),
   minusRunsPerWicket: z.coerce.number().int().min(0).max(10),
   directBoundaryRuns: z.coerce.number().int().min(0).max(6).optional(),
+  seriesType: z.enum(["", "BILATERAL", "TRI", "QUAD"]).optional().default(""),
+  seriesLength: z.coerce.number().int().min(1).max(7).optional(),
 });
 
 export async function createTournament(_: ActionState, form: FormData): Promise<ActionState> {
@@ -121,6 +124,8 @@ export async function createTournament(_: ActionState, form: FormData): Promise<
   const d = parsed.data;
   const clubId = await ownedClubId(String(raw.clubId ?? ""), user.id);
   if (!clubId) return { error: "Choose your club first. Tournaments are created in a club's name." };
+  const series = d.seriesType || null;
+  if (series === "BILATERAL" && !(d.seriesLength && [3, 5, 7].includes(d.seriesLength))) return { error: "Pick best of 3, 5 or 7." };
   const overs = d.matchFormat === "T10" ? 10 : d.matchFormat === "T20" ? 20 : d.matchFormat === "ODI" ? 50 : d.oversPerInnings;
   const slug = `${slugify(d.title)}-${secureToken(3).toLowerCase()}`;
   const groupNames =
@@ -151,6 +156,8 @@ export async function createTournament(_: ActionState, form: FormData): Promise<
       groupCount: groupNames.length || 1,
       teamsAdvancingPerGroup: d.teamsAdvancingPerGroup,
       playoffStyle: d.playoffStyle,
+      seriesType: series,
+      seriesLength: series === "BILATERAL" ? d.seriesLength : null,
       extrasConfig: { wideRuns: d.wideRuns, noBallRuns: d.noBallRuns, wideReball: true, noBallReball: true, freeHitOnNoBall: form.get("freeHit") === "on", byesAllowed: true, legByesAllowed: true },
       localRules: {
         boxCricket: form.get("boxCricket") === "on" ? { directBoundaryRuns: d.directBoundaryRuns ?? 2 } : null,
@@ -252,7 +259,13 @@ export async function generateFixtures(tournamentId: string): Promise<void> {
   const base = { tournamentId, oversPerInnings: t.oversPerInnings, ballsPerOver: t.ballsPerOver, maxOversPerBowler: t.maxOversPerBowler, playersPerSide: t.playersPerSide, matchFormat: t.matchFormat };
   let n = 1;
 
-  if (t.format === "SINGLE_ROUND_ROBIN" || t.format === "DOUBLE_ROUND_ROBIN" || t.format === "FRIENDLY_SERIES") {
+  const need = t.seriesType ? SERIES_TEAMS[t.seriesType as SeriesType] : 0;
+  if (need && t.teams.length !== need) return;
+
+  if (t.seriesType === "BILATERAL") {
+    const fx = bilateralFixtures(t.teams[0].id, t.teams[1].id, t.seriesLength ?? 3);
+    await prisma.match.createMany({ data: fx.map((f) => ({ ...base, stage: "FRIENDLY", matchNumber: n++, homeTeamId: f.homeTeamId, awayTeamId: f.awayTeamId })) });
+  } else if (t.format === "SINGLE_ROUND_ROBIN" || t.format === "DOUBLE_ROUND_ROBIN" || t.format === "FRIENDLY_SERIES") {
     const fx = roundRobin(t.teams.map((x) => x.id), t.format === "DOUBLE_ROUND_ROBIN");
     await prisma.match.createMany({ data: fx.map((f) => ({ ...base, stage: t.format === "FRIENDLY_SERIES" ? "FRIENDLY" : "LEAGUE", matchNumber: n++, homeTeamId: f.homeTeamId, awayTeamId: f.awayTeamId })) });
   } else if (t.format === "GROUP_STAGE_KNOCKOUT") {
@@ -264,7 +277,8 @@ export async function generateFixtures(tournamentId: string): Promise<void> {
       const g = t.groups[gi];
       if (!g) continue;
       await prisma.tournamentTeam.updateMany({ where: { id: { in: pools[gi].map((x) => x.id) } }, data: { groupId: g.id } });
-      const fx = roundRobin(pools[gi].map((x) => x.id));
+      // Tri / quad series: every team meets every other team twice (ICC tri-series), then the final.
+      const fx = roundRobin(pools[gi].map((x) => x.id), t.seriesType === "TRI" || t.seriesType === "QUAD");
       await prisma.match.createMany({ data: fx.map((f) => ({ ...base, stage: "GROUP", groupId: g.id, matchNumber: n++, homeTeamId: f.homeTeamId, awayTeamId: f.awayTeamId })) });
     }
     // Empty playoff bracket shell — filled from standings once the group stage completes.
