@@ -98,6 +98,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </Link>
       )}
 
+      {tab === "user" && !q && <PlayerCounts />}
+
       <section className="metal-card m-4">
         {tab === "log" ? (
           <ul className="divide-y divide-black/[0.06]">
@@ -119,5 +121,39 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         )}
       </section>
     </div>
+  );
+}
+
+/** Sign-up numbers for the Players tab (Pakistan time). */
+async function PlayerCounts() {
+  const now = new Date();
+  const pkToday = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(now)}T00:00:00+05:00`);
+  const week = new Date(now.getTime() - 7 * 864e5);
+  const month = new Date(now.getTime() - 30 * 864e5);
+  const [total, today, last7, last30, withProfile, phones] = await Promise.all([
+    prisma.user.count(),
+    prisma.user.count({ where: { createdAt: { gte: pkToday } } }),
+    prisma.user.count({ where: { createdAt: { gte: week } } }),
+    prisma.user.count({ where: { createdAt: { gte: month } } }),
+    prisma.user.count({ where: { playingRole: { not: null } } }),
+    prisma.pushToken.findMany({ distinct: ["userId"], select: { userId: true } }).then((r) => r.length),
+  ]);
+  const cells: [string, number][] = [
+    ["Total players", total],
+    ["Joined today", today],
+    ["Last 7 days", last7],
+    ["Last 30 days", last30],
+    ["Profile set up", withProfile],
+    ["Notifications on", phones],
+  ];
+  return (
+    <section className="m-4 mb-0 grid grid-cols-3 gap-2">
+      {cells.map(([l, n], i) => (
+        <div key={l} className={`metal-card p-3 text-center ${i === 0 ? "col-span-3" : ""}`}>
+          <p className={`font-extrabold tabular text-ink ${i === 0 ? "text-[34px]" : "text-[22px]"}`}>{n.toLocaleString("en-US")}</p>
+          <p className="text-[12px] font-semibold text-steel-500">{l}</p>
+        </div>
+      ))}
+    </section>
   );
 }
