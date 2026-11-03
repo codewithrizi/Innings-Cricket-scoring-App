@@ -3,6 +3,7 @@
 import "@fontsource/saira-condensed/700.css";
 import "@fontsource/saira-condensed/800.css";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useMatchChannel } from "@/hooks/useMatchChannel";
 import { replay, scoreboard, formatOvers, type BallRecord, type MatchSetup, type MatchState, type ScoringEvent } from "@/lib/scoring-engine";
 
 /**
@@ -14,6 +15,7 @@ import { replay, scoreboard, formatOvers, type BallRecord, type MatchSetup, type
 interface Snap {
   setup: MatchSetup;
   events: ScoringEvent[];
+  sentAt?: number;
   tournament?: { title: string } | null;
 }
 
@@ -59,17 +61,26 @@ export default function OverlayBoard({ matchId }: { matchId: string }) {
   const [flash, setFlash] = useState<{ text: string; key: number } | null>(null);
   const lastSeq = useRef<number | null>(null);
 
-  // Poll the public match feed every 2 seconds
+  // Instant updates: the scorer's phone broadcasts every ball over Supabase Realtime.
+  const { snapshot: rt } = useMatchChannel(matchId, "spectator");
+  useEffect(() => {
+    if (!rt) return;
+    setSnap((cur) => (cur && (cur.sentAt ?? 0) > rt.sentAt ? cur : { ...rt, tournament: cur?.tournament ?? null }));
+  }, [rt]);
+
+  // Backup: read the saved match every 3 seconds (if Realtime is blocked or drops)
   useEffect(() => {
     let alive = true;
     const load = async () => {
       try {
         const r = await fetch(`/api/live/${matchId}`, { cache: "no-store" });
-        if (r.ok && alive) setSnap((await r.json()) as Snap);
+        if (!r.ok || !alive) return;
+        const d = (await r.json()) as Snap;
+        setSnap((cur) => (cur && (cur.sentAt ?? 0) > (d.sentAt ?? 0) ? { ...cur, tournament: d.tournament ?? cur.tournament } : d));
       } catch {}
     };
     void load();
-    const t = setInterval(load, 2000);
+    const t = setInterval(load, 3000);
     return () => {
       alive = false;
       clearInterval(t);
@@ -214,32 +225,21 @@ export default function OverlayBoard({ matchId }: { matchId: string }) {
                 </div>
                 <div style={{ ...FIG, fontSize: 40, opacity: 0.85, marginLeft: 4 }}>{sb.overs}</div>
               </div>
-              <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 44, background: "rgba(4,26,20,.95)", fontSize: 28, fontWeight: 800 }}>
-                {done ? (
-                  <span style={{ color: "#E3B23C" }}>{state.result?.summary?.toUpperCase() ?? "MATCH OVER"}</span>
-                ) : chasing && sb.required ? (
-                  <>
-                    <span>
-                      <span style={{ color: "#E3B23C" }}>TARGET</span>
-                      <span style={{ ...FIG, fontSize: 52, margin: "0 6px" }}>{inn.target}</span>
+              <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 44, padding: "0 40px", background: "rgba(4,26,20,.95)", fontSize: 28, fontWeight: 800 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  {bf(sb.striker, true)}
+                  {bf(sb.nonStriker, false)}
+                </div>
+                <div style={{ width: 2, height: 90, background: "linear-gradient(transparent,rgba(227,178,60,.6),transparent)" }} />
+                {sb.bowler && (
+                  <div>
+                    <div style={{ fontSize: 15, fontWeight: 800, letterSpacing: 3, opacity: 0.65 }}>BOWLER</div>
+                    {name(sb.bowler.name)}
+                    <span style={{ ...FIG, fontSize: 38, marginLeft: 8 }}>
+                      {sb.bowler.wickets}-{sb.bowler.runs}
                     </span>
-                    <span>
-                      NEED<span style={{ ...FIG, fontSize: 52, margin: "0 6px" }}>{sb.required.runs}</span>FROM<span style={{ ...FIG, fontSize: 52, margin: "0 6px" }}>{sb.required.balls}</span>
-                    </span>
-                    <span>
-                      RRR<span style={{ ...FIG, fontSize: 52, margin: "0 6px" }}>{sb.required.rrr.toFixed(2)}</span>
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    {snap?.tournament?.title && <span style={{ color: "#E3B23C" }}>{snap.tournament.title.toUpperCase()}</span>}
-                    <span>
-                      CRR<span style={{ ...FIG, fontSize: 52, margin: "0 6px" }}>{sb.crr.toFixed(2)}</span>
-                    </span>
-                    <span>
-                      OVERS<span style={{ ...FIG, fontSize: 52, margin: "0 6px" }}>{sb.maxOvers}</span>
-                    </span>
-                  </>
+                    <span style={{ opacity: 0.62, fontSize: 22, marginLeft: 4 }}>({formatOvers(sb.bowler.legalBalls, bpo)})</span>
+                  </div>
                 )}
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 20, padding: "0 50px 0 30px", background: GOLD, color: "#1a1405" }}>
@@ -248,18 +248,43 @@ export default function OverlayBoard({ matchId }: { matchId: string }) {
               </div>
             </div>
             <div style={{ display: "flex", height: 84, background: "rgba(2,16,12,.96)", borderTop: "3px solid #E3B23C", alignItems: "center", padding: "0 50px", gap: 50, fontSize: 27, fontWeight: 800 }}>
-              {bf(sb.striker, true)}
-              {bf(sb.nonStriker, false)}
-              <div style={{ flex: 1 }} />
-              {sb.bowler && (
-                <div>
-                  {name(sb.bowler.name)}
-                  <span style={{ ...FIG, fontSize: 38, marginLeft: 8 }}>
-                    {sb.bowler.wickets}-{sb.bowler.runs}
+              {done ? (
+                <span style={{ color: "#E3B23C" }}>{state.result?.summary?.toUpperCase() ?? "MATCH OVER"}</span>
+              ) : brk ? (
+                <span style={{ color: "#E3B23C" }}>INNINGS BREAK{inn.target ? ` · TARGET ${inn.target}` : ""}</span>
+              ) : chasing && sb.required ? (
+                <>
+                  <span>
+                    <span style={{ color: "#E3B23C" }}>TARGET</span>
+                    <span style={{ ...FIG, fontSize: 40, marginLeft: 8 }}>{inn.target}</span>
                   </span>
-                  <span style={{ opacity: 0.62, fontSize: 22, marginLeft: 4 }}>({formatOvers(sb.bowler.legalBalls, bpo)})</span>
-                </div>
+                  <span>
+                    NEED<span style={{ ...FIG, fontSize: 40, margin: "0 8px" }}>{sb.required.runs}</span>FROM<span style={{ ...FIG, fontSize: 40, margin: "0 8px" }}>{sb.required.balls}</span>BALLS
+                  </span>
+                  <span>
+                    RRR<span style={{ ...FIG, fontSize: 40, marginLeft: 8 }}>{sb.required.rrr.toFixed(2)}</span>
+                  </span>
+                  <span style={{ opacity: 0.8 }}>
+                    CRR<span style={{ ...FIG, fontSize: 40, marginLeft: 8 }}>{sb.crr.toFixed(2)}</span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  {snap?.tournament?.title && <span style={{ color: "#E3B23C" }}>{snap.tournament.title.toUpperCase()}</span>}
+                  <span>
+                    CRR<span style={{ ...FIG, fontSize: 40, marginLeft: 8 }}>{sb.crr.toFixed(2)}</span>
+                  </span>
+                  {inn.legalBalls >= bpo && (
+                    <span>
+                      PROJECTED<span style={{ ...FIG, fontSize: 40, marginLeft: 8 }}>{sb.projected}</span>
+                    </span>
+                  )}
+                  <span style={{ opacity: 0.8 }}>
+                    {sb.maxOvers} OVERS
+                  </span>
+                </>
               )}
+              <div style={{ flex: 1 }} />
               <div style={{ display: "flex", gap: 8 }}>
                 {overBalls.map((b) => (
                   <span key={b.sequence} style={{ width: 50, height: 50, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", ...FIG, fontSize: b.label.length > 2 ? 18 : 25, boxShadow: "inset 0 -3px 0 rgba(0,0,0,.25)", ...ballStyle(b) }}>
