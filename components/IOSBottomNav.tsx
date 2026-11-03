@@ -69,7 +69,7 @@ export default function IOSBottomNav() {
   }, [router]);
   const isActive = (t: Tab) => (pending ? pending === t.href : t.match(pathname));
   if (pathname.endsWith("/score") && pathname.startsWith("/match/")) return null;
-  if (pathname === "/get-app") return null;
+  if (pathname === "/get-app" || pathname.startsWith("/overlay/")) return null;
   const scoreActive = pending ? pending === "/score" : pathname === "/score";
   // Watching a match: no floating Score button over the scorecard
   const watching = pathname.startsWith("/match/");

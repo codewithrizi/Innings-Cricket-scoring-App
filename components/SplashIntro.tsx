@@ -24,6 +24,11 @@ export default function SplashIntro() {
       void import("@capacitor/splash-screen").then((m) => m.SplashScreen.hide({ fadeOutDuration: 150 })).catch(() => undefined);
     }
 
+    // Live-stream overlay (browser source): never show the intro
+    if (location.pathname.startsWith("/overlay/")) {
+      setPhase("gone");
+      return;
+    }
     let seen = false;
     try {
       seen = sessionStorage.getItem("innings:splash") === "1";
