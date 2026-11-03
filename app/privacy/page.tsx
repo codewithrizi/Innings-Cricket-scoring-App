@@ -35,6 +35,15 @@ export default function PrivacyPage() {
           .
         </li>
         <li>
+          <strong>Camera and microphone (Go Live and recording)</strong> — only when you open Go Live. The video and sound are sent directly from your phone to the streaming service you choose (for example YouTube or Facebook) using your own stream key, or saved as a video in your phone&apos;s gallery when you record. Innings does not receive, store or watch your video or audio. Your stream key is saved only on your phone.
+        </li>
+        <li>
+          <strong>Notifications</strong> — if you allow notifications, we store a notification token for your phone to send match alerts, results and reminders. You can turn off reminders in Settings, or all notifications in your phone&apos;s settings.
+        </li>
+        <li>
+          <strong>Photo cut-outs</strong> — when you add a player photo, a copy with the background removed is made on your phone and stored with the photo, for squad posters.
+        </li>
+        <li>
           <strong>On your phone only</strong> — matches you score, your mute, language and display settings are saved in your phone&apos;s storage.
         </li>
       </ul>
@@ -65,7 +74,7 @@ export default function PrivacyPage() {
       <ul>
         <li>Supabase — database, realtime updates and image storage</li>
         <li>Vercel — website and app hosting</li>
-        <li>Google — sign-in with Google and AdMob advertising</li>
+        <li>Google — sign-in with Google, Firebase Cloud Messaging (notifications) and AdMob advertising</li>
       </ul>
       <p>Data is transferred over encrypted connections (HTTPS) and stored with these providers.</p>
 
