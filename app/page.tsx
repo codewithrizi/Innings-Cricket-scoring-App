@@ -1,7 +1,7 @@
 import { isLegacyCode } from "@/lib/username";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, Search, Settings, UserRound } from "lucide-react";
+import { ChevronRight, Search, UserRound } from "lucide-react";
 import RecentMatches from "@/components/RecentMatches";
 import BallIcon, { BALLS } from "@/components/BallIcon";
 import LiveMatchCard from "@/components/LiveMatchCard";
@@ -16,8 +16,10 @@ export default async function HomePage() {
   const user = await getSessionUser();
   const [feed, profile] = await Promise.all([
     getLiveFeed({ myTournamentIds: user ? await myTournamentIds(user.id) : [] }),
-    user && hasDatabase ? prisma.user.findUnique({ where: { id: user.id }, select: { playingRole: true, playerCode: true } }).catch(() => null) : null,
+    user && hasDatabase ? prisma.user.findUnique({ where: { id: user.id }, select: { playingRole: true, playerCode: true, name: true, photoUrl: true, image: true } }).catch(() => null) : null,
   ]);
+  const firstName = (profile?.name ?? user?.name ?? "").trim().split(/\s+/)[0] || null;
+  const photo = profile?.photoUrl ?? profile?.image ?? null;
   const liveCount = feed.reduce((n, g) => n + g.matches.filter((m) => m.status !== "COMPLETED").length, 0);
 
   return (
@@ -25,14 +27,23 @@ export default async function HomePage() {
       <AutoRefresh every={15000} />
       <header className="navy-band px-4 pb-4 pt-4">
         <div className="flex items-center gap-3">
-          <Image src="/logo.png" alt="Innings" width={38} height={38} priority className="rounded-[10px]" />
-          <span className="display flex-1 text-[28px] font-extrabold leading-none">Innings</span>
-          <Link href="/settings" aria-label="Settings" className="rounded-full bg-white/10 p-2">
-            <Settings size={17} />
+          <Link href={user ? "/account" : "/login"} aria-label={user ? "Your profile" : "Sign in"} className="flex min-w-0 flex-1 items-center gap-3">
+            {photo ? (
+              <img src={photo} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-white/40" />
+            ) : (
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 ring-2 ring-white/30">
+                {firstName ? <span className="text-[17px] font-bold">{firstName.slice(0, 1).toUpperCase()}</span> : <UserRound size={20} />}
+              </span>
+            )}
+            <span className="min-w-0">
+              <span className="block truncate text-[18px] font-bold leading-tight">{firstName ? `Hey, ${firstName}` : "Hey there"}</span>
+              <span className="block truncate text-[13px] text-white/65">{user ? "Ready for today's game?" : "Sign in to save your stats"}</span>
+            </span>
           </Link>
-          <Link href={user ? "/account" : "/login"} aria-label={user ? "Account" : "Sign in"} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[13px] font-semibold">
-            <UserRound size={16} /> {user ? (user.name?.split(" ")[0] ?? "Account") : "Sign in"}
-          </Link>
+          <span className="flex shrink-0 items-center gap-2">
+            <span className="display text-[22px] font-extrabold leading-none">Innings</span>
+            <Image src="/logo.png" alt="Innings" width={36} height={36} priority className="rounded-[10px]" />
+          </span>
         </div>
         <form action="/search" className="mt-3.5 flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2.5">
           <Search size={18} className="text-white/60" />

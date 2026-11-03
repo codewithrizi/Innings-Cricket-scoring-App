@@ -77,7 +77,7 @@ export default async function AccountPage() {
           { href: "/squads/new", label: "Create a team", icon: Plus },
           { href: "/clubs?mine=1", label: "My clubs", icon: Shield },
           { href: "/leagues?mine=1", label: "My tournaments", icon: Trophy },
-          { href: "/settings", label: "App colours", icon: Palette },
+          { href: "/settings", label: "Settings and app colours", icon: Palette },
           ...(u.role === "ADMIN" ? [{ href: "/admin/tokens", label: "Access codes (admin)", icon: KeyRound }] : []),
         ].map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} className="metal-card flex items-center gap-3 px-4 py-3.5 text-[15px] font-semibold text-ink">

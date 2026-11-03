@@ -75,7 +75,8 @@ export async function saveTeamRegistration(teamId: string, payload: string, subm
     prisma.teamSquadMember.deleteMany({ where: { id: { in: removeIds } } }),
     ...players.map((p) =>
       p.id && keepIds.has(p.id)
-        ? prisma.teamSquadMember.update({ where: { id: p.id }, data: { displayName: p.name, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle } })
+        ? // Only players without an account; linked players edit their own details
+          prisma.teamSquadMember.updateMany({ where: { id: p.id, teamId, userId: null }, data: { displayName: p.name, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle } })
         : prisma.teamSquadMember.create({ data: { teamId, displayName: p.name, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, isGuest: true } }),
     ),
   ]);

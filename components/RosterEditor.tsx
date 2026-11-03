@@ -120,7 +120,18 @@ export default function RosterEditor({
         {players.map((p, i) => (
           <li key={p.key} className="rounded-2xl border border-black/10 bg-white p-3">
             <div className="flex items-center gap-3">
-              <ImagePick value={p.photo} onChange={(v) => update(p.key, { photo: v })} label={`Photo for ${p.name || `player ${i + 1}`}`} size={48} />
+              {p.userId ? (
+                // Linked players own their photo: only they can change it from their profile
+                p.photo ? (
+                  <img src={p.photo} alt="" title="Only the player can change this photo" className="h-12 w-12 shrink-0 rounded-full object-cover" />
+                ) : (
+                  <span title="Only the player can add a photo" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-canvas text-[16px] font-bold text-steel-500">
+                    {(p.name || "?").slice(0, 1).toUpperCase()}
+                  </span>
+                )
+              ) : (
+                <ImagePick value={p.photo} onChange={(v) => update(p.key, { photo: v })} label={`Photo for ${p.name || `player ${i + 1}`}`} size={48} />
+              )}
               <div className="min-w-0 flex-1">
                 <input className="field !py-2.5" value={p.name} placeholder={`Player ${i + 1}`} onChange={(e) => update(p.key, { name: e.target.value })} aria-label={`Player ${i + 1} name`} />
                 {p.userId ? (

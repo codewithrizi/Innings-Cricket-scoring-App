@@ -52,6 +52,7 @@ export async function saveProfile(payload: string): Promise<ActionResult> {
   await ensurePlayerCode(id);
   // Keep linked team rows in sync with the player's own profile
   await prisma.teamPlayer.updateMany({ where: { userId: id }, data: { displayName: d.name, speciality: d.playingRole, battingStyle: d.battingStyle, bowlingStyle: d.bowlingStyle, ...(photoUrl ? { photoUrl } : {}) } });
+  if (photoUrl) await prisma.teamSquadMember.updateMany({ where: { userId: id }, data: { photoUrl } });
   revalidatePath("/account");
   return { ok: "Profile saved." };
 }
@@ -130,7 +131,11 @@ export async function saveSquad(teamId: string | null, payload: string): Promise
     }
   }
   const logoUrl = await storeImage(d.logo, "teams");
-  const players = await Promise.all(d.players.map(async (p) => ({ ...p, photoUrl: await storeImage(p.photo, "players") })));
+  // Linked players own their photo: always take it from their profile, never from the captain's form
+  const linkedIds = d.players.map((p) => p.userId).filter((x): x is string => !!x);
+  const owners = linkedIds.length ? await prisma.user.findMany({ where: { id: { in: linkedIds } }, select: { id: true, photoUrl: true, image: true } }) : [];
+  const ownPhoto = new Map(owners.map((u) => [u.id, u.photoUrl ?? u.image ?? null]));
+  const players = await Promise.all(d.players.map(async (p) => ({ ...p, photoUrl: p.userId ? ownPhoto.get(p.userId) ?? null : await storeImage(p.photo, "players") })));
 
   let id = teamId;
   if (!id) {
