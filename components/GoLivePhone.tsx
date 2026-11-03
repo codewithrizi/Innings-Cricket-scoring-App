@@ -39,6 +39,15 @@ export default function GoLivePhone({ overlayUrl }: { overlayUrl: string }) {
   }
 
   const base = platform === "custom" ? server.trim() : SERVERS[platform];
+  async function record() {
+    setErr(null);
+    const cap = (window as unknown as { Capacitor?: Cap }).Capacitor;
+    try {
+      await cap?.Plugins?.InningsLive?.start({ recordOnly: true, overlayUrl, quality });
+    } catch (e) {
+      setErr((e as Error)?.message ?? "Couldn't open the camera.");
+    }
+  }
   async function go() {
     setErr(null);
     const k = key.trim();
@@ -84,7 +93,10 @@ export default function GoLivePhone({ overlayUrl }: { overlayUrl: string }) {
       <button type="button" onClick={go} className="flex w-full items-center justify-center gap-2 rounded-xl bg-leather py-3 text-[15px] font-bold text-white active:scale-[.98]">
         <Radio size={18} /> Open camera
       </button>
-      <p className="text-[11px] text-steel-500">The key is saved only on this phone. Hold the phone sideways; the scoreboard is added to the video.</p>
+      <button type="button" onClick={record} className="btn-ghost w-full !py-2.5 text-[14px]">
+        <Video size={17} /> Record only (no live)
+      </button>
+      <p className="text-[11px] text-steel-500">The key is saved only on this phone. Hold the phone sideways; the scoreboard is added to the video. Tap REC to save the video to your Gallery (Movies › Innings).</p>
     </div>
   );
 }

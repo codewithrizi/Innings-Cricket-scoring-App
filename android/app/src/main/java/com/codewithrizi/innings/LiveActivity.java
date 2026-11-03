@@ -8,7 +8,12 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.content.ContentValues;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -23,6 +28,14 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -47,7 +60,10 @@ public class LiveActivity extends AppCompatActivity implements ConnectChecker {
     private RtmpCamera2 camera;
     private WebView overlay;
     private ImageObjectFilterRender overlayFilter;
-    private TextView status, goBtn, micBtn;
+    private TextView status, goBtn, micBtn, recBtn;
+    private boolean recordOnly = false;
+    private File recFile;
+    private long recSince = 0;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String rtmpUrl;
     private int width = 1280, height = 720, bitrate = 2500 * 1024;
@@ -62,6 +78,7 @@ public class LiveActivity extends AppCompatActivity implements ConnectChecker {
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         rtmpUrl = getIntent().getStringExtra("rtmpUrl");
+        recordOnly = getIntent().getBooleanExtra("recordOnly", false);
         if ("480".equals(getIntent().getStringExtra("quality"))) {
             width = 854;
             height = 480;
@@ -107,10 +124,12 @@ public class LiveActivity extends AppCompatActivity implements ConnectChecker {
         bar.setOrientation(LinearLayout.VERTICAL);
         bar.setGravity(Gravity.CENTER);
         goBtn = button("GO LIVE", 0xFFE0384F);
+        recBtn = button("● REC", 0xCC000000);
         micBtn = button("MIC ON", 0xCC000000);
         TextView flip = button("FLIP", 0xCC000000);
         TextView close = button("CLOSE", 0xCC000000);
-        for (TextView b : new TextView[]{goBtn, micBtn, flip, close}) {
+        if (recordOnly) goBtn.setVisibility(View.GONE);
+        for (TextView b : new TextView[]{goBtn, recBtn, micBtn, flip, close}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(110), dp(46));
             lp.setMargins(0, dp(6), 0, dp(6));
             bar.addView(b, lp);
@@ -120,6 +139,7 @@ public class LiveActivity extends AppCompatActivity implements ConnectChecker {
         root.addView(bar, bp);
 
         goBtn.setOnClickListener(v -> toggleLive());
+        recBtn.setOnClickListener(v -> toggleRecord());
         micBtn.setOnClickListener(v -> toggleMic());
         flip.setOnClickListener(v -> {
             try {
@@ -213,7 +233,10 @@ public class LiveActivity extends AppCompatActivity implements ConnectChecker {
         }
         if (wantLive && liveSince > 0) {
             long s = (SystemClock.elapsedRealtime() - liveSince) / 1000;
-            status.setText(String.format("● LIVE  %02d:%02d", s / 60, s % 60));
+            status.setText(String.format(Locale.US, "● LIVE  %02d:%02d%s", s / 60, s % 60, recSince > 0 ? "  · REC" : ""));
+        } else if (recSince > 0) {
+            long s = (SystemClock.elapsedRealtime() - recSince) / 1000;
+            status.setText(String.format(Locale.US, "● REC  %02d:%02d", s / 60, s % 60));
         }
         ui.postDelayed(this::refreshOverlay, 500);
     }
@@ -229,18 +252,81 @@ public class LiveActivity extends AppCompatActivity implements ConnectChecker {
             status.setText("Stream ended");
             return;
         }
-        boolean audio = camera.prepareAudio(128 * 1024, 44100, true);
-        boolean video = camera.prepareVideo(width, height, 30, bitrate, CameraHelper.getCameraOrientation(this));
-        if (!audio || !video) {
-            toast("This phone can't encode this quality. Try 480p.");
-            return;
-        }
+        if (!camera.isRecording() && !prepare()) return;
         wantLive = true;
         retries = 0;
         status.setText("Connecting…");
         goBtn.setText("STOP");
         setBg(goBtn, 0xCC000000);
         camera.startStream(rtmpUrl);
+    }
+
+    private boolean prepare() {
+        boolean audio = camera.prepareAudio(128 * 1024, 44100, true);
+        boolean video = camera.prepareVideo(width, height, 30, bitrate, CameraHelper.getCameraOrientation(this));
+        if (!audio || !video) toast("This phone can't encode this quality. Try 480p.");
+        return audio && video;
+    }
+
+    /** Record the camera + scoreboard to an MP4, then copy it to the Gallery (Movies/Innings). */
+    private void toggleRecord() {
+        if (camera == null) return;
+        try {
+            if (camera.isRecording()) {
+                camera.stopRecord();
+                recSince = 0;
+                recBtn.setText("● REC");
+                setBg(recBtn, 0xCC000000);
+                if (!wantLive) status.setText("Saving video…");
+                final File f = recFile;
+                new Thread(() -> {
+                    boolean ok = saveToGallery(f);
+                    ui.post(() -> {
+                        toast(ok ? "Saved to Gallery › Movies › Innings" : "Saved in the app folder");
+                        if (!wantLive) status.setText(ok ? "Video saved" : "Ready");
+                    });
+                }).start();
+                return;
+            }
+            if (!camera.isStreaming() && !prepare()) return;
+            File dir = getExternalFilesDir(Environment.DIRECTORY_MOVIES);
+            if (dir != null && !dir.exists()) dir.mkdirs();
+            recFile = new File(dir, "Innings-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".mp4");
+            camera.startRecord(recFile.getAbsolutePath());
+            recSince = SystemClock.elapsedRealtime();
+            recBtn.setText("■ STOP REC");
+            setBg(recBtn, 0xFFE0384F);
+        } catch (Exception e) {
+            toast("Recording couldn't start");
+        }
+    }
+
+    private boolean saveToGallery(File f) {
+        if (f == null || !f.exists() || f.length() == 0) return false;
+        if (Build.VERSION.SDK_INT < 29) return false; // stays in the app's Movies folder
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Video.Media.DISPLAY_NAME, f.getName());
+            v.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+            v.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Innings");
+            v.put(MediaStore.Video.Media.IS_PENDING, 1);
+            Uri uri = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) return false;
+            try (InputStream in = new FileInputStream(f); OutputStream out = getContentResolver().openOutputStream(uri)) {
+                if (out == null) return false;
+                byte[] buf = new byte[1 << 16];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
+            v.clear();
+            v.put(MediaStore.Video.Media.IS_PENDING, 0);
+            getContentResolver().update(uri, v, null, null);
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private void toggleMic() {
@@ -276,8 +362,7 @@ public class LiveActivity extends AppCompatActivity implements ConnectChecker {
                 setBg(status, 0xCC000000);
                 ui.postDelayed(() -> {
                     if (wantLive && camera != null && !camera.isStreaming()) {
-                        if (camera.prepareAudio(128 * 1024, 44100, true) && camera.prepareVideo(width, height, 30, bitrate, CameraHelper.getCameraOrientation(this)))
-                            camera.startStream(rtmpUrl);
+                        if (camera.isRecording() || prepare()) camera.startStream(rtmpUrl);
                     }
                 }, 3000);
             } else {
@@ -318,6 +403,11 @@ public class LiveActivity extends AppCompatActivity implements ConnectChecker {
         ui.removeCallbacksAndMessages(null);
         try {
             if (camera != null) {
+                if (camera.isRecording()) {
+                    camera.stopRecord();
+                    final File f = recFile;
+                    new Thread(() -> saveToGallery(f)).start();
+                }
                 if (camera.isStreaming()) camera.stopStream();
                 if (camera.isOnPreview()) camera.stopPreview();
             }
