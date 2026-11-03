@@ -18,7 +18,8 @@ export interface FormatData {
   color: string;
   logo: Pic | null;
   glyph: Pic | null;
-  groups: { name: string; teams: { name: string; pts: number | null; through: boolean }[] }[];
+  groups: { name: string; round?: number; teams: { name: string; pts: number | null; through: boolean }[] }[];
+  roundNotes?: Record<number, string>;
   /** First knockout round first, final last */
   bracket: FormatRound[];
   champion: string | null;
@@ -32,8 +33,8 @@ export const FORMAT_TEMPLATES: { id: FormatTpl; label: string }[] = [
   { id: "navy", label: "Championship navy" },
   { id: "team", label: "Team stadium" },
 ];
-export type FormatSize = "wide" | "post" | "square";
-export const FORMAT_SIZES: Record<FormatSize, [number, number]> = { wide: [1920, 1080], post: [1080, 1350], square: [1080, 1080] };
+export type FormatSize = "wide" | "post" | "square" | "story";
+export const FORMAT_SIZES: Record<FormatSize, [number, number]> = { wide: [1920, 1080], post: [1080, 1350], square: [1080, 1080], story: [1080, 1920] };
 
 interface Style {
   box: (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, text: string, side: 1 | -1, strong: boolean) => void;
@@ -394,61 +395,94 @@ function championTag(ctx: CanvasRenderingContext2D, d: FormatData, st: Style, cx
 }
 
 function drawGroups(ctx: CanvasRenderingContext2D, d: FormatData, st: Style, x0: number, y0: number, w: number, h: number) {
-  const G = d.groups.length;
-  if (!G) return;
-  const perRow = Math.min(G, w > 1500 ? 6 : 4);
-  const rows = Math.ceil(G / perRow);
-  const gap = 26;
-  const cw = Math.min(300, (w - (perRow - 1) * gap) / perRow);
-  const ch = (h - (rows - 1) * gap) / rows;
-  const maxTeams = Math.max(...d.groups.map((g) => g.teams.length), 1);
-  const headH = Math.min(52, ch * 0.2);
-  const lineH = Math.min(36, (ch - headH - 20) / Math.min(maxTeams, 10));
-  d.groups.forEach((g, i) => {
-    const r = Math.floor(i / perRow), c = i % perRow;
-    const inRow = r === rows - 1 ? G - r * perRow : perRow;
-    const x = x0 + (w - (inRow * cw + (inRow - 1) * gap)) / 2 + c * (cw + gap);
-    const y = y0 + r * (ch + gap);
-    const shown = g.teams.slice(0, 10);
-    const bodyH = shown.length * lineH + 24 + (g.teams.length > 10 ? lineH : 0);
-    ctx.save();
-    ctx.shadowColor = "rgba(0,0,0,.4)";
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = st.groupBody;
-    ctx.beginPath();
-    ctx.roundRect(x, y + headH * 0.5, cw, headH * 0.5 + bodyH, 10);
-    ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle = "rgba(255,255,255,.12)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(x + 8, y + headH + 6, cw - 16, bodyH - 14, 8);
-    ctx.stroke();
-    ctx.fillStyle = st.groupHead;
-    ctx.beginPath();
-    ctx.roundRect(x, y, cw, headH, [8, 8, 0, 0]);
-    ctx.fill();
-    textIn(ctx, g.name, x + cw / 2, y + headH / 2, cw - 20, headH * 0.55, luminance(st.groupHead.startsWith("#") ? st.groupHead : "#F5B700") > 0.5 ? "#16181b" : "#fff", BODY);
-    const anyPts = shown.some((t) => t.pts !== null);
-    shown.forEach((t, k) => {
-      const ly = y + headH + 16 + lineH * (k + 0.5);
-      if (!anyPts) return textIn(ctx, t.name, x + cw / 2, ly, cw - 30, lineH * 0.56, st.groupText, BODY);
-      if (t.through) {
-        ctx.fillStyle = alpha(GOLD, 0.22);
-        ctx.fillRect(x + 10, ly - lineH / 2 + 2, cw - 20, lineH - 4);
-      }
-      ctx.textBaseline = "middle";
-      ctx.textAlign = "left";
-      ctx.fillStyle = t.through ? GOLD : st.groupText;
-      fit(ctx, t.name, cw - 100, lineH * 0.54, BODY, 800);
-      ctx.fillText(t.name, x + 22, ly + 1);
-      ctx.textAlign = "right";
-      ctx.font = `800 ${lineH * 0.54}px ${COND}`;
-      ctx.fillText(`${t.pts ?? 0} PTS`, x + cw - 22, ly + 1);
-      ctx.textBaseline = "alphabetic";
-    });
-    if (g.teams.length > 10) textIn(ctx, `+${g.teams.length - 10} more`, x + cw / 2, y + headH + 16 + lineH * 10.5, cw - 30, lineH * 0.5, "rgba(255,255,255,.6)", BODY);
+  if (!d.groups.length) return;
+  const rounds = [...new Set(d.groups.map((g) => g.round ?? 1))].sort((a, b) => a - b);
+  const multi = rounds.length > 1;
+  const perRowMax = w > 1500 ? 8 : 4;
+  const noteH = multi ? 34 : 0;
+  // rows needed by every round
+  const layout = rounds.map((r) => {
+    const list = d.groups.filter((g) => (g.round ?? 1) === r);
+    const perRow = Math.min(list.length, perRowMax);
+    return { r, list, perRow, rows: Math.ceil(list.length / perRow) };
   });
+  const totalRows = layout.reduce((a, l) => a + l.rows, 0);
+  const gap = 22;
+  // each round's cards are as tall as its biggest pool needs, scaled down together if short of room
+  const want = layout.map((l) => 46 + 30 + Math.min(10, Math.max(...l.list.map((g) => g.teams.length), 1)) * 34);
+  const room = h - layout.length * noteH - (totalRows - layout.length) * gap - (layout.length - 1) * (gap + 10);
+  const need = layout.reduce((a, l, i) => a + l.rows * want[i], 0);
+  const k = Math.min(1, room / need);
+  const used = need * k + layout.length * noteH + (totalRows - layout.length) * gap + (layout.length - 1) * (gap + 10);
+  let y = y0 + Math.max(0, (h - used) / 2);
+  for (const [li, l] of layout.entries()) {
+    const ch = want[li] * k;
+    const teamsHere = Math.min(10, Math.max(...l.list.map((g) => g.teams.length), 1));
+    const headH = Math.min(46, Math.max(26, ch * 0.2));
+    const lineH = Math.min(34, (ch - headH - 26) / teamsHere);
+    if (multi) {
+      ctx.fillStyle = st.label;
+      ctx.textAlign = "center";
+      spaced(ctx, 3);
+      const note = up(d.roundNotes?.[l.r] ?? `Round ${l.r}`);
+      fit(ctx, note, w * 0.8, 22, COND, 800);
+      ctx.fillText(note, x0 + w / 2, y + 22);
+      spaced(ctx, 0);
+      y += noteH;
+    }
+    const cw = Math.min(300, (w - (l.perRow - 1) * gap) / l.perRow);
+    l.list.forEach((g, i) => {
+      const r = Math.floor(i / l.perRow), c = i % l.perRow;
+      const inRow = r === l.rows - 1 ? l.list.length - r * l.perRow : l.perRow;
+      const x = x0 + (w - (inRow * cw + (inRow - 1) * gap)) / 2 + c * (cw + gap);
+      const gy = y + r * (ch + gap);
+      groupCard(ctx, st, g, x, gy, cw, headH, lineH, multi);
+    });
+    y += l.rows * ch + (l.rows - 1) * gap + 10 + gap;
+  }
+}
+
+function groupCard(ctx: CanvasRenderingContext2D, st: Style, g: FormatData["groups"][number], x: number, y: number, cw: number, headH: number, lineH: number, multi: boolean) {
+  const shown = g.teams.slice(0, 10);
+  const bodyH = shown.length * lineH + 24 + (g.teams.length > 10 ? lineH : 0);
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,.4)";
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = st.groupBody;
+  ctx.beginPath();
+  ctx.roundRect(x, y + headH * 0.5, cw, headH * 0.5 + bodyH, 10);
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = "rgba(255,255,255,.12)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(x + 8, y + headH + 6, cw - 16, bodyH - 14, 8);
+  ctx.stroke();
+  ctx.fillStyle = st.groupHead;
+  ctx.beginPath();
+  ctx.roundRect(x, y, cw, headH, [8, 8, 0, 0]);
+  ctx.fill();
+  const title = multi ? g.name.replace(/^Round \d+ · /, "") : g.name;
+  textIn(ctx, title, x + cw / 2, y + headH / 2, cw - 20, headH * 0.55, luminance(st.groupHead.startsWith("#") ? st.groupHead : "#F5B700") > 0.5 ? "#16181b" : "#fff", BODY);
+  const anyPts = shown.some((t) => t.pts !== null);
+  shown.forEach((t, k) => {
+    const ly = y + headH + 16 + lineH * (k + 0.5);
+    if (!anyPts) return textIn(ctx, t.name, x + cw / 2, ly, cw - 30, lineH * 0.56, st.groupText, BODY);
+    if (t.through) {
+      ctx.fillStyle = alpha(GOLD, 0.22);
+      ctx.fillRect(x + 10, ly - lineH / 2 + 2, cw - 20, lineH - 4);
+    }
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.fillStyle = t.through ? GOLD : st.groupText;
+    fit(ctx, t.name, cw - 100, lineH * 0.54, BODY, 800);
+    ctx.fillText(t.name, x + 22, ly + 1);
+    ctx.textAlign = "right";
+    ctx.font = `800 ${lineH * 0.54}px ${COND}`;
+    ctx.fillText(`${t.pts ?? 0} PTS`, x + cw - 22, ly + 1);
+    ctx.textBaseline = "alphabetic";
+  });
+  if (g.teams.length > 10) textIn(ctx, `+${g.teams.length - 10} more`, x + cw / 2, y + headH + 16 + lineH * 10.5, cw - 30, lineH * 0.5, "rgba(255,255,255,.6)", BODY);
 }
 
 export function drawFormat(canvas: HTMLCanvasElement, d: FormatData, tpl: FormatTpl, size: FormatSize) {
@@ -504,11 +538,19 @@ export function drawFormat(canvas: HTMLCanvasElement, d: FormatData, tpl: Format
   const footer = 56;
   const area = H - y - footer - 10;
   const hasB = d.bracket.length > 0, hasG = d.groups.length > 0;
-  const groupRows = hasG ? Math.ceil(d.groups.length / Math.min(d.groups.length, W > 1500 ? 6 : 4)) : 0;
+  const perRowMax = W > 1500 ? 8 : 4;
+  const roundSet = [...new Set(d.groups.map((g) => g.round ?? 1))];
+  const groupRows = roundSet.reduce((a, r) => {
+    const n = d.groups.filter((g) => (g.round ?? 1) === r).length;
+    return a + Math.ceil(n / Math.min(n, perRowMax));
+  }, 0);
   const maxTeams = hasG ? Math.max(...d.groups.map((g) => Math.min(10, g.teams.length))) : 0;
-  const groupNeed = hasG ? groupRows * (60 + maxTeams * 32 + 30) : 0;
-  const gH = hasB ? Math.min(groupNeed, area * 0.42) : area;
-  const bH = hasB ? area - (hasG ? gH + 30 : 0) : 0;
+  const groupNeed = hasG ? groupRows * (60 + maxTeams * 32 + 30) + (roundSet.length > 1 ? roundSet.length * 44 : 0) : 0;
+  // the bracket only takes the room its rounds need; pools get the rest
+  const perSide = hasB ? Math.max(1, d.bracket[0].matches.length) : 0;
+  const bNeed = hasB ? Math.max(330, perSide * 95 + 200) : 0;
+  const bH = hasB ? (hasG ? Math.max(Math.min(bNeed, area - Math.min(groupNeed, area * 0.72) - 30), Math.min(bNeed, area * 0.3)) : area) : 0;
+  const gH = hasG ? (hasB ? area - bH - 30 : area) : 0;
   if (hasB) drawBracket(ctx, d, st, 50, y + 10, W - 100, bH - 10);
   if (hasG) drawGroups(ctx, d, st, 50, y + (hasB ? bH + 30 : 10), W - 100, gH - 10);
   // brand

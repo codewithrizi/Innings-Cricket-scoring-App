@@ -8,7 +8,7 @@ import type { Pic } from "@/lib/poster-bg";
 import { downloadPoster, isCancel, loadImg, posterFonts, sharePoster } from "@/lib/poster-share";
 import { freshFormat } from "@/app/poster-actions";
 
-const SIZE_LABEL: Record<FormatSize, string> = { wide: "Wide 16:9", post: "Post 4:5", square: "Square" };
+const SIZE_LABEL: Record<FormatSize, string> = { wide: "Wide", post: "Post", square: "Square", story: "Status" };
 
 /** Bracket + groups poster for a tournament's format. */
 export default function FormatPoster({ input: first, fileName, tournamentId }: { input: FormatInput; fileName: string; tournamentId?: string }) {

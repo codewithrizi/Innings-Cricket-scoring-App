@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { membersOf, planBreakdown, readPlan } from "@/lib/rounds";
 import { poolStandings } from "@/lib/playoffs";
+import { assignGroups } from "@/lib/points-table";
 
 export interface FormatInput {
   title: string;
@@ -9,7 +10,10 @@ export interface FormatInput {
   summary: string;
   color: string;
   logo: string | null;
-  groups: { name: string; teams: { name: string; pts: number | null; through: boolean }[] }[];
+  /** Pools of every group round (round 2, 3… show "A1"-style places until they are made) */
+  groups: { name: string; round: number; teams: { name: string; pts: number | null; through: boolean }[] }[];
+  /** One line per group round, e.g. "Round 2 · 2 pools · top 2 go through" */
+  roundNotes: Record<number, string>;
   bracket: { name: string; matches: { a: string; b: string; win: "a" | "b" | null }[] }[];
   champion: string | null;
 }
@@ -59,8 +63,34 @@ export async function tournamentFormat(id: string): Promise<FormatInput | null> 
       const played = groupMatches.filter((m) => m.stage === "GROUP" && m.groupId === g.id);
       const done = played.length > 0 && played.every((m) => m.status === "COMPLETED");
       const any = played.some((m) => m.status === "COMPLETED");
-      groups.push({ name: g.name, teams: rows.map((r, i) => ({ name: r.name, pts: any ? r.points : null, through: done && i < advanceR1 })) });
+      groups.push({ name: g.name, round: 1, teams: rows.map((r, i) => ({ name: r.name, pts: any ? r.points : null, through: done && i < advanceR1 })) });
     });
+    // later group rounds from the plan
+    if (plan) {
+      let prevPools = r1.length;
+      for (let r = 2; r <= plan.length; r++) {
+        const made = t.groups.filter((g) => g.round === r);
+        const adv = plan[r - 1].advance;
+        if (made.length) {
+          poolStandings(standIn, made).forEach((rows, gi) => {
+            const g = made[gi];
+            const played = groupMatches.filter((m) => m.stage === "GROUP" && m.groupId === g.id);
+            const done = played.length > 0 && played.every((m) => m.status === "COMPLETED");
+            const any = played.some((m) => m.status === "COMPLETED");
+            groups.push({ name: `Round ${r} · ${g.name}`, round: r, teams: rows.map((x, i) => ({ name: x.name, pts: any ? x.points : null, through: done && i < adv })) });
+          });
+        } else {
+          // places, e.g. A1 = winner of a Round ${r - 1} pool, snake-spread like the app does
+          const prevAdv = plan[r - 2].advance;
+          const places: string[] = [];
+          for (let pos = 1; pos <= prevAdv; pos++) for (let g = 0; g < prevPools; g++) places.push(`${String.fromCharCode(65 + g)}${pos}`);
+          assignGroups(places, plan[r - 1].pools).forEach((list, gi) =>
+            groups.push({ name: `Round ${r} · Pool ${String.fromCharCode(65 + gi)}`, round: r, teams: list.map((x) => ({ name: x, pts: null, through: false })) }),
+          );
+        }
+        prevPools = plan[r - 1].pools;
+      }
+    }
   } else if (t.teams.length && (isRR || isSeries)) {
     const fake = [{ id: "__all", round: 1, teamIds: [] as string[] }];
     const all = t.teams.map((x) => ({ ...x, groupId: "__all" }));
@@ -69,7 +99,7 @@ export async function tournamentFormat(id: string): Promise<FormatInput | null> 
     const any = lg.some((m) => m.status === "COMPLETED");
     const done = lg.length > 0 && lg.every((m) => m.status === "COMPLETED");
     const K0 = isRR && t.playoffStyle !== "MANUAL" ? Math.max(2, t.teamsAdvancingPerGroup) : 0;
-    groups.push({ name: isSeries ? "Teams" : "League", teams: rows.map((r, i) => ({ name: r.name, pts: any ? r.points : null, through: done && i < K0 })) });
+    groups.push({ name: isSeries ? "Teams" : "League", round: 1, teams: rows.map((r, i) => ({ name: r.name, pts: any ? r.points : null, through: done && i < K0 })) });
   }
 
   // how many reach the knockouts, and from which pools
@@ -145,6 +175,7 @@ export async function tournamentFormat(id: string): Promise<FormatInput | null> 
     color: "#0B5B3F",
     logo: t.club?.logoUrl ?? null,
     groups,
+    roundNotes: Object.fromEntries((plan ?? []).map((r, i) => [i + 1, `Round ${i + 1} · ${r.pools} pool${r.pools > 1 ? "s" : ""} · top ${r.advance} go through`])),
     bracket,
     champion,
   };
