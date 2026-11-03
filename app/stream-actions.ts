@@ -1,0 +1,97 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma, hasDatabase } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/session";
+import { newTokenCode, normaliseToken, overlayKey, OVERLAY_LOCKED } from "@/lib/stream";
+
+export interface OverlayInfo {
+  unlocked: boolean;
+  /** Path of the overlay page (with its secret key) when unlocked */
+  path: string | null;
+  scope: "MATCH" | "EVENT" | null;
+  inEvent: boolean;
+}
+
+async function isAdmin(userId: string | undefined): Promise<boolean> {
+  if (!userId) return false;
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+  return u?.role === "ADMIN";
+}
+
+async function info(matchId: string): Promise<OverlayInfo | null> {
+  const m = await prisma.liveMatch.findUnique({ where: { id: matchId }, select: { id: true, overlayKey: true, overlayUnlocked: true, tournamentId: true, tournament: { select: { overlayUnlocked: true } } } });
+  if (!m) return null;
+  const unlocked = !OVERLAY_LOCKED || m.overlayUnlocked || !!m.tournament?.overlayUnlocked;
+  let key = m.overlayKey;
+  if (unlocked && !key) {
+    key = overlayKey();
+    await prisma.liveMatch.update({ where: { id: m.id }, data: { overlayKey: key } });
+  }
+  return { unlocked, path: unlocked ? `/overlay/${m.id}?k=${key}` : null, scope: m.tournament?.overlayUnlocked ? "EVENT" : m.overlayUnlocked ? "MATCH" : null, inEvent: !!m.tournamentId };
+}
+
+/** Overlay state for the match (and its link when unlocked). Signed-in users only. */
+export async function getOverlayInfo(matchId: string): Promise<OverlayInfo | { error: string }> {
+  if (!hasDatabase) return { error: "Database is not connected yet." };
+  const me = await getSessionUser();
+  if (!me) return { error: "Sign in to use the live-stream overlay." };
+  const i = await info(matchId);
+  if (!i) return { error: "Start the match first (score the first ball), then open the overlay." };
+  return i;
+}
+
+/** Unlock the overlay with an access code. MATCH codes unlock this match, EVENT codes the whole tournament / series. */
+export async function redeemStreamToken(matchId: string, raw: string): Promise<OverlayInfo | { error: string }> {
+  if (!hasDatabase) return { error: "Database is not connected yet." };
+  const me = await getSessionUser();
+  if (!me) return { error: "Sign in first." };
+  const code = normaliseToken(raw);
+  if (!code) return { error: "That doesn't look like an access code. It looks like INN-XXXX-XXXX." };
+  const m = await prisma.liveMatch.findUnique({ where: { id: matchId }, select: { id: true, tournamentId: true } });
+  if (!m) return { error: "Start the match first (score the first ball), then add the code." };
+  const t = await prisma.streamToken.findUnique({ where: { code } });
+  if (!t || t.revoked) return { error: "This access code is not valid." };
+  if (t.redeemedAt) return { error: "This access code has already been used." };
+  if (t.scope === "EVENT" && !m.tournamentId) return { error: "This code is for a tournament or series. Use it on a match that belongs to one." };
+  // Claim the code atomically so it can only be used once
+  const claimed = await prisma.streamToken.updateMany({
+    where: { id: t.id, redeemedAt: null, revoked: false },
+    data: { redeemedAt: new Date(), redeemedById: me.id, liveMatchId: m.id, tournamentId: t.scope === "EVENT" ? m.tournamentId : null },
+  });
+  if (claimed.count === 0) return { error: "This access code has already been used." };
+  if (t.scope === "EVENT") await prisma.tournament.update({ where: { id: m.tournamentId! }, data: { overlayUnlocked: true } });
+  else await prisma.liveMatch.update({ where: { id: m.id }, data: { overlayUnlocked: true } });
+  revalidatePath(`/match/${m.id}`);
+  return (await info(m.id))!;
+}
+
+// ── Admin ────────────────────────────────────────────────────────────────────
+
+export async function createStreamTokens(scope: "MATCH" | "EVENT", count: number, note: string): Promise<{ codes?: string[]; error?: string }> {
+  const me = await getSessionUser();
+  if (!(await isAdmin(me?.id))) return { error: "Only the app admin can make access codes." };
+  const n = Math.max(1, Math.min(50, Math.floor(count) || 1));
+  const codes: string[] = [];
+  for (let i = 0; i < n; i++) {
+    for (let tries = 0; tries < 5; tries++) {
+      const code = newTokenCode();
+      try {
+        await prisma.streamToken.create({ data: { code, scope: scope === "EVENT" ? "EVENT" : "MATCH", note: note.trim().slice(0, 80) || null, createdById: me!.id } });
+        codes.push(code);
+        break;
+      } catch {
+        /* collision, retry */
+      }
+    }
+  }
+  revalidatePath("/admin/tokens");
+  return { codes };
+}
+
+export async function revokeStreamToken(id: string): Promise<void> {
+  const me = await getSessionUser();
+  if (!(await isAdmin(me?.id))) return;
+  await prisma.streamToken.updateMany({ where: { id, redeemedAt: null }, data: { revoked: true } });
+  revalidatePath("/admin/tokens");
+}

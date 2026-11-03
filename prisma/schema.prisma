@@ -204,6 +204,28 @@ model User {
 
   @@map("users")
   clubFollows   ClubFollow[]
+  streamTokensMade     StreamToken[] @relation("TokenCreator")
+  streamTokensUsed     StreamToken[] @relation("TokenRedeemer")
+}
+
+/// Access code that unlocks the live-stream overlay (MATCH = one match, EVENT = a whole tournament / series)
+model StreamToken {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  scope        String    @default("MATCH")
+  note         String?
+  createdById  String
+  createdBy    User      @relation("TokenCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt    DateTime  @default(now())
+  redeemedById String?
+  redeemedBy   User?     @relation("TokenRedeemer", fields: [redeemedById], references: [id], onDelete: SetNull)
+  redeemedAt   DateTime?
+  liveMatchId  String?
+  tournamentId String?
+  revoked      Boolean   @default(false)
+
+  @@index([createdAt])
+  @@map("stream_tokens")
 }
 
 model Account {
@@ -286,6 +308,8 @@ model Tournament {
   playoffStyle           String @default("BRACKET")
   /// Series: "BILATERAL" (best of seriesLength), "TRI" or "QUAD" (double round robin + final). Null for tournaments.
   seriesType             String?
+  /// Live-stream overlay unlocked for every match of this tournament / series (access code)
+  overlayUnlocked        Boolean @default(false)
   seriesLength           Int?
 
   /// Extras behaviour, shape: { wideRuns, noBallRuns, wideReball, noBallReball, freeHitOnNoBall, byesAllowed, legByesAllowed }
@@ -659,6 +683,10 @@ model LiveMatch {
   /// Hashes of keys from phones that scored earlier — they may take scoring back
   scorerHistory String[]  @default([])
   scorerId      String?
+  /// Secret part of the live-stream overlay link
+  overlayKey    String?
+  /// Live-stream overlay unlocked for this match (access code)
+  overlayUnlocked Boolean   @default(false)
   tournament    Tournament? @relation(fields: [tournamentId], references: [id], onDelete: SetNull)
   scorer        User?       @relation("LiveScorer", fields: [scorerId], references: [id], onDelete: SetNull)
   startedAt     DateTime    @default(now())
