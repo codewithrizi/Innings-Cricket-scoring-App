@@ -2,7 +2,7 @@ import { CLUB_STAFF_SELECT } from "@/lib/club-roles";
 import { adminOf } from "@/lib/tournament-admin";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pencil } from "lucide-react";
+import { ImageIcon, Pencil } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import CopyLink from "@/components/CopyLink";
@@ -72,6 +72,14 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
             <Pencil size={17} /> {team.registrationStatus === "DRAFT" || team.registrationStatus === "INVITED" ? "Build your team" : "Edit team"}
           </Link>
           {team.registrationStatus === "REJECTED" && team.reviewNote && <p className="mt-2 rounded-xl bg-leather/10 px-4 py-3 text-[14px] text-leather">Admin note: {team.reviewNote}</p>}
+        </div>
+      )}
+
+      {team.squad.length > 0 && (
+        <div className="px-4 pt-4">
+          <Link href={`/teams/${id}/poster`} className="btn-ghost w-full">
+            <ImageIcon size={17} /> Squad poster
+          </Link>
         </div>
       )}
 

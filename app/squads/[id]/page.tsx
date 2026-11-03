@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BadgeCheck, MapPin, Pencil } from "lucide-react";
+import { BadgeCheck, ImageIcon, MapPin, Pencil } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import ShareCode from "@/components/ShareCode";
@@ -52,6 +52,11 @@ export default async function SquadPage({ params }: { params: Promise<{ id: stri
         {isCaptain && (
           <Link href={`/squads/${id}/edit`} className="btn-primary w-full">
             <Pencil size={17} /> Edit team & players
+          </Link>
+        )}
+        {team.players.length > 0 && (
+          <Link href={`/squads/${id}/poster`} className="btn-ghost w-full">
+            <ImageIcon size={17} /> Squad poster
           </Link>
         )}
       </div>

@@ -7,7 +7,7 @@ const MAX_INLINE = 180_000; // ~180 KB data URL fallback when storage isn't conf
  * Uploads to the public Supabase Storage bucket "media" when a server key is present;
  * otherwise keeps the small data URL inline. Existing http(s) URLs pass through.
  */
-export async function storeImage(input: string | null | undefined, folder: "teams" | "players" | "clubs"): Promise<string | null> {
+export async function storeImage(input: string | null | undefined, folder: "teams" | "players" | "clubs" | "posters"): Promise<string | null> {
   if (!input) return null;
   if (/^https?:\/\//.test(input)) return input;
   const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(input);

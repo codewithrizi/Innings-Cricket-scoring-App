@@ -121,7 +121,9 @@ export async function createTournament(_: ActionState, form: FormData): Promise<
   requireDb();
   const user = await requireUser();
   const raw = Object.fromEntries(form);
-  const parsed = tournamentSchema.safeParse(raw);
+  // Blank optional fields (e.g. series length on a normal tournament) mean "not set", not 0
+  const clean = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== ""));
+  const parsed = tournamentSchema.safeParse(clean);
   if (!parsed.success) return { error: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`)[0] };
   const d = parsed.data;
   const clubId = await ownedClubId(String(raw.clubId ?? ""), user.id);
