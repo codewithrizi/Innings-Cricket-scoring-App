@@ -51,7 +51,7 @@ export async function myTournamentIds(userId: string): Promise<string[]> {
           { organizerId: userId },
           { teams: { some: { captainId: userId } } },
           { teams: { some: { squad: { some: { userId } } } } },
-          { club: { followers: { some: { userId } } } },
+          { club: { followers: { some: { userId } } }, status: { not: "DRAFT" } },
         ],
       },
       select: { id: true },

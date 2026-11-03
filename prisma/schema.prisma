@@ -310,6 +310,8 @@ model Tournament {
   playoffStyle           String @default("BRACKET")
   /// Series: "BILATERAL" (best of seriesLength), "TRI" or "QUAD" (double round robin + final). Null for tournaments.
   seriesType             String?
+  /// How many teams the organiser plans to have (shown while the tournament is a draft)
+  targetTeams            Int?
   /// Group rounds before the knockouts, e.g. [{"pools":4,"advance":2},{"pools":2,"advance":2}]
   roundsPlan             Json?
   /// Live-stream overlay unlocked for every match of this tournament / series (access code)

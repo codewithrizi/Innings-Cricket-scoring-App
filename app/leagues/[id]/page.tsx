@@ -17,7 +17,7 @@ import CopyLink from "@/components/CopyLink";
 import ReviewPanel from "@/components/ReviewPanel";
 import RosterList from "@/components/RosterList";
 import AutoRefresh from "@/components/AutoRefresh";
-import { autoAssignPools, fillPlayoffs, generateFixtures } from "@/app/actions";
+import { autoAssignPools, fillPlayoffs, generateFixtures, publishTournament } from "@/app/actions";
 import BulkTeamsForm from "@/components/BulkTeamsForm";
 import { addPool, setTeamPool } from "@/app/team-actions";
 import { prisma } from "@/lib/prisma";
@@ -55,6 +55,15 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
   if (!t) notFound();
 
   const isHead = adminOf(user?.id, t);
+  // Drafts: only the organiser, club staff and the teams' captains can open them
+  if (t.status === "DRAFT" && !isHead && !t.teams.some((x) => x.captainId && x.captainId === user?.id)) {
+    return (
+      <div className="px-6 pt-24 text-center">
+        <p className="text-[18px] font-bold text-ink">Not published yet</p>
+        <p className="mt-2 text-[14px] text-steel-500">The organiser is still setting up this {t.seriesType ? "series" : "tournament"}. It shows here once they publish it.</p>
+      </div>
+    );
+  }
   const { teamIds: myTeamIds } = await scoringTeamIds(user?.id, t.id);
   const tab: Tab = tabParam === "table" || tabParam === "stats" || tabParam === "teams" || (tabParam === "manage" && isHead) ? (tabParam as Tab) : "matches";
   const team = (tid: string | null) => t.teams.find((x) => x.id === tid);
@@ -139,6 +148,24 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
           ))}
         </nav>
       </header>
+
+      {t.status === "DRAFT" && isHead && (
+        <div className="mx-4 mt-4 rounded-2xl border-2 border-amberx bg-amberx/10 p-4">
+          <p className="text-[15px] font-bold text-ink">
+            Draft · {approved.length}
+            {t.targetTeams ? ` of ${t.targetTeams}` : ""} teams added
+          </p>
+          <p className="mt-1 text-[13px] text-steel-700">Only you and your club staff can see it. Keep adding teams any time; nothing is lost. Publish when you are ready so everyone can see it.</p>
+          <div className="mt-3 flex gap-2">
+            <Link href={`/leagues/${id}?tab=manage#teams`} className="btn-ghost flex-1 !py-2.5 text-[14px]">
+              <Plus size={16} /> Add teams
+            </Link>
+            <form action={publishTournament.bind(null, id)} className="flex-1">
+              <button className="btn-primary w-full !py-2.5 text-[14px]">Publish</button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {tab === "matches" && (
         <div className="space-y-5 p-4">

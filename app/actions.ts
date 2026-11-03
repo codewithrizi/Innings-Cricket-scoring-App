@@ -164,7 +164,9 @@ export async function createTournament(_: ActionState, form: FormData): Promise<
       ballType: d.ballType,
       format: d.format,
       matchFormat: d.matchFormat,
-      status: "REGISTRATION",
+      // Draft until the organiser publishes it: only they and club staff see it
+      status: "DRAFT",
+      targetTeams: d.teamCount ?? null,
       oversPerInnings: overs,
       maxOversPerBowler: d.maxOversPerBowler || null,
       playersPerSide: d.playersPerSide,
@@ -260,6 +262,16 @@ export async function addTeam(tournamentId: string, _: ActionState, form: FormDa
   }
   revalidatePath(`/leagues/${tournamentId}`);
   return { ok: `${name} added` };
+}
+
+/** Publish a draft tournament / series: everyone can see it and teams can register. */
+export async function publishTournament(tournamentId: string): Promise<void> {
+  requireDb();
+  const user = await requireUser();
+  if (!(await isTournamentAdmin(user.id, tournamentId))) return;
+  await prisma.tournament.updateMany({ where: { id: tournamentId, status: "DRAFT" }, data: { status: "REGISTRATION" } });
+  revalidatePath(`/leagues/${tournamentId}`);
+  revalidatePath("/leagues");
 }
 
 /** Builds the fixture list for the tournament's format (idempotent: only when no matches exist). */

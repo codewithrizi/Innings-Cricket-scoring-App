@@ -61,6 +61,8 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
   const following = user ? !!(await prisma.clubFollow.findUnique({ where: { clubId_userId: { clubId: id, userId: user.id } } })) : false;
 
   // The tournament the club is running now (or the most recent one)
+  // Drafts stay hidden from people who don't run the club's tournaments
+  if (!canRun) club.tournaments = club.tournaments.filter((t) => t.status !== "DRAFT");
   const current = [...club.tournaments].sort((a, b) => (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9))[0] ?? null;
   const [board, hof] = await Promise.all([
     current ? getTournamentStats(current.id).catch(() => null) : null,
@@ -173,7 +175,7 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-ink">{t.title}</span>
                     <span className="text-[12px] text-steel-500">
-                      {kind === "series" ? seriesLabel(t.seriesType, t.seriesLength) : `${t._count.teams} teams`} · {t.status.toLowerCase()}
+                      {kind === "series" ? seriesLabel(t.seriesType, t.seriesLength) : `${t._count.teams} teams`} · {t.status === "DRAFT" ? "draft (only you can see it)" : t.status.toLowerCase()}
                     </span>
                   </span>
                 </Link>
