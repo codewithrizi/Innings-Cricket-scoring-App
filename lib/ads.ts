@@ -20,12 +20,11 @@ export const ADS_ENABLED = process.env.NEXT_PUBLIC_ADS_ENABLED === "true";
 export const ADMOB_IDS = {
   banner: process.env.NEXT_PUBLIC_ADMOB_BANNER_ID || "ca-app-pub-3849983574472084/9973644544",
   interstitial: process.env.NEXT_PUBLIC_ADMOB_INTERSTITIAL_ID || "ca-app-pub-3849983574472084/5379793410",
+  rewarded: process.env.NEXT_PUBLIC_ADMOB_REWARDED_ID || "ca-app-pub-3849983574472084/2384190914",
   testing: process.env.NEXT_PUBLIC_ADMOB_TESTING === "true",
 };
 
-const MIN_INTERSTITIAL_GAP_MS = 4 * 60 * 1000;
 let initialized = false;
-let lastInterstitial = 0;
 
 async function admob() {
   if (!ADS_ENABLED) return null;
@@ -82,19 +81,41 @@ export async function hideBanner(owner = "default"): Promise<void> {
 }
 
 /**
- * The app's only full-screen ad: shown when the phone that finished the 1st innings
- * taps to start the 2nd. Never at match end, never on a phone that took over scoring.
- * Display-only unit (set "Video" off in AdMob). Returns true if shown.
+ * Full-screen ad, only at the two natural breaks: when the phone that scored the
+ * 1st innings starts the 2nd, and when that phone finishes the match. Returns true if shown.
  */
 export async function showInningsBreakAd(): Promise<boolean> {
-  if (Date.now() - lastInterstitial < MIN_INTERSTITIAL_GAP_MS) return false;
   try {
     const m = await admob();
     if (!m) return false;
     await m.AdMob.prepareInterstitial({ adId: ADMOB_IDS.interstitial, isTesting: ADMOB_IDS.testing });
     await m.AdMob.showInterstitial();
-    lastInterstitial = Date.now();
     return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Same full-screen ad at the end of the match (scoring phone only). */
+export const showMatchEndAd = showInningsBreakAd;
+
+/** True when ads run on this phone (ads switched on + inside the Android app). */
+export async function adsActive(): Promise<boolean> {
+  if (!ADS_ENABLED) return false;
+  return isNativeApp();
+}
+
+/**
+ * Rewarded video the player chooses to watch ("Watch a video to unlock").
+ * Resolves true only when the video was watched to the end.
+ */
+export async function showRewarded(): Promise<boolean> {
+  try {
+    const m = await admob();
+    if (!m) return false;
+    await m.AdMob.prepareRewardVideoAd({ adId: ADMOB_IDS.rewarded, isTesting: ADMOB_IDS.testing });
+    const reward = await m.AdMob.showRewardVideoAd();
+    return !!reward && Number(reward.amount ?? 1) > 0;
   } catch {
     return false;
   }

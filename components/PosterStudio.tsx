@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { usePremium } from "@/lib/premium";
+import UnlockVideo from "@/components/UnlockVideo";
 import { Download, ImagePlus, Loader2, Scissors, Share2, X } from "lucide-react";
 import { drawEvent, SIZES, TEMPLATES, type EventPoster, type PosterSize, type TemplateId } from "@/lib/poster-studio";
 import type { Pic } from "@/lib/poster-bg";
@@ -58,6 +60,7 @@ export default function PosterStudio({ input }: { input: StudioInput }) {
   const [msg, setMsg] = useState<string | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const fileIn = useRef<HTMLInputElement>(null);
+  const prem = usePremium(input.kind, tpl);
 
   useEffect(() => {
     let live = true;
@@ -143,6 +146,7 @@ export default function PosterStudio({ input }: { input: StudioInput }) {
       <div className="-mx-4 grid auto-cols-max grid-flow-col grid-rows-2 gap-2 overflow-x-auto px-4 pb-1">
         {templates.map((t) => (
           <button key={t.id} type="button" onClick={() => setTpl(t.id)} className={`shrink-0 rounded-xl border px-4 py-2.5 text-[14px] font-semibold ${tpl === t.id ? "border-pitch bg-pitch/10 text-pitch-deep" : "border-black/10 bg-white text-ink"}`}>
+            {prem.isPremium(t.id) ? "🔒 " : ""}
             {t.label}
           </button>
         ))}
@@ -165,6 +169,11 @@ export default function PosterStudio({ input }: { input: StudioInput }) {
         )}
       </div>
 
+      {prem.locked ? (
+        <div className="mt-4">
+          <UnlockVideo watching={prem.watching} onUnlock={() => void prem.unlock()} note="Premium template: one short video unlocks it for one poster." />
+        </div>
+      ) : (
       <div className="mt-4 flex gap-2">
         <button
           type="button"
@@ -175,6 +184,7 @@ export default function PosterStudio({ input }: { input: StudioInput }) {
             setBusy(true);
             try {
               setMsg(await sharePoster(exportJpeg(), name, f.title));
+              prem.used();
             } catch (e) {
               if (!isCancel(e)) setMsg((e as Error)?.message || "Couldn't share. Try Save.");
             } finally {
@@ -184,10 +194,11 @@ export default function PosterStudio({ input }: { input: StudioInput }) {
         >
           {busy ? <Loader2 size={18} className="animate-spin" /> : <Share2 size={18} />} Share
         </button>
-        <button type="button" disabled={!pics} onClick={() => downloadPoster(exportJpeg(), name)} className="btn-ghost flex-1">
+        <button type="button" disabled={!pics} onClick={() => (downloadPoster(exportJpeg(), name), prem.used())} className="btn-ghost flex-1">
           <Download size={18} /> Save
         </button>
       </div>
+      )}
       {msg && <p className="mt-3 text-center text-[13px] font-semibold text-steel-500">{msg}</p>}
 
       <section className="metal-card mt-5 space-y-3 p-4">

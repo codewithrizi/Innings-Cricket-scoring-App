@@ -85,6 +85,19 @@ export async function redeemStreamToken(matchId: string, raw: string): Promise<O
   return (await info(m.id, me.id))!;
 }
 
+/** Unlock this match after the player watched a rewarded video (only while ads are switched on). */
+export async function unlockWithAd(matchId: string): Promise<OverlayInfo | { error: string }> {
+  if (!hasDatabase) return { error: "Database is not connected yet." };
+  if (process.env.NEXT_PUBLIC_ADS_ENABLED !== "true") return { error: "Not available right now." };
+  const me = await getSessionUser();
+  if (!me) return { error: "Sign in first." };
+  const m = await prisma.liveMatch.findUnique({ where: { id: matchId }, select: { id: true } });
+  if (!m) return { error: "Start the match first (score the first ball), then unlock it." };
+  await prisma.liveMatch.update({ where: { id: m.id }, data: { overlayUnlocked: true } });
+  revalidatePath(`/match/${m.id}`);
+  return (await info(m.id, me.id))!;
+}
+
 // ── Admin ────────────────────────────────────────────────────────────────────
 
 export async function createStreamTokens(scope: "MATCH" | "EVENT", count: number, note: string): Promise<{ codes?: string[]; error?: string }> {

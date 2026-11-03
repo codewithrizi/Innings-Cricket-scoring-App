@@ -2,7 +2,9 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { Check, Copy, KeyRound, Lock, MonitorPlay } from "lucide-react";
-import { getOverlayInfo, redeemStreamToken, type OverlayInfo } from "@/app/stream-actions";
+import { getOverlayInfo, redeemStreamToken, unlockWithAd, type OverlayInfo } from "@/app/stream-actions";
+import UnlockVideo from "@/components/UnlockVideo";
+import { adsActive, showRewarded } from "@/lib/ads";
 import GoLivePhone from "@/components/GoLivePhone";
 
 /**
@@ -17,6 +19,23 @@ export default function StreamPanel({ matchId }: { matchId: string }) {
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition();
+  const [adsOn, setAdsOn] = useState(false);
+  const [watching, setWatching] = useState(false);
+
+  useEffect(() => {
+    void adsActive().then(setAdsOn);
+  }, []);
+
+  async function watchToUnlock() {
+    setError(null);
+    setWatching(true);
+    const ok = await showRewarded();
+    setWatching(false);
+    if (!ok) return setError("The video didn't finish. Try again.");
+    const r = await unlockWithAd(matchId);
+    if ("error" in r) setError(r.error);
+    else setData(r);
+  }
 
   useEffect(() => {
     let alive = true;
@@ -50,8 +69,14 @@ export default function StreamPanel({ matchId }: { matchId: string }) {
             <Lock size={24} />
           </span>
           <p className="text-[16px] font-bold text-ink">Live stream scoreboard</p>
-          <p className="max-w-[280px] text-[13px] text-steel-500">Enter your access code to turn on the scoreboard for this match.</p>
+          <p className="max-w-[280px] text-[13px] text-steel-500">{adsOn ? "Watch a short video, or enter an access code, to turn on Go Live and the scoreboard for this match." : "Enter your access code to turn on the scoreboard for this match."}</p>
         </div>
+        {adsOn && (
+          <>
+            <UnlockVideo watching={watching} onUnlock={() => void watchToUnlock()} label="Watch a video to unlock this match" />
+            <p className="text-center text-[12px] font-semibold text-steel-500">or use an access code</p>
+          </>
+        )}
         <label className="block">
           <span className="sr-only">Access code</span>
           <input

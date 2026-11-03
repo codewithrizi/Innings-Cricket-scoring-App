@@ -18,7 +18,7 @@ import { useMatchChannel } from "@/hooks/useMatchChannel";
 import { calloutFor, type CommentaryLang } from "@/lib/commentary";
 import CommentaryFeed from "@/components/CommentaryFeed";
 import { HANDED_OVER_EVENT, loadMatch, newScorerKey, saveMatch, syncLive, type StoredMatch } from "@/lib/local-matches";
-import { showInningsBreakAd } from "@/lib/ads";
+import { showInningsBreakAd, showMatchEndAd } from "@/lib/ads";
 import {
   Keypad,
   availableBatters,
@@ -220,6 +220,8 @@ export default function ScoreMatchPage() {
           speak(calloutFor(ball));
           setFx((f) => ({ ball, nonce: f.nonce + 1 }));
         }
+        // This phone bowled the last ball: one full-screen ad at the end of the match
+        if (res.state.phase === "COMPLETED") setTimeout(() => void showMatchEndAd(), 2500);
         if (res.state.phase === "INNINGS_BREAK" && prevIdx === 0) {
           setBreakAck(false);
           // This phone finished the 1st innings: it gets the one break ad if it also starts the 2nd.

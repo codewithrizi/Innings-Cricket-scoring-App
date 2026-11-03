@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePremium } from "@/lib/premium";
+import UnlockVideo from "@/components/UnlockVideo";
 import { Download, Loader2, Share2 } from "lucide-react";
 import { drawFormat, FORMAT_SIZES, FORMAT_TEMPLATES, type FormatSize, type FormatTpl } from "@/lib/poster-format";
 import type { FormatInput } from "@/lib/format-data";
@@ -20,6 +22,7 @@ export default function FormatPoster({ input: first, fileName, tournamentId }: {
   const [pics, setPics] = useState<{ logo: Pic | null; glyph: Pic | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const prem = usePremium("format", tpl);
 
   useEffect(() => {
     let live = true;
@@ -60,6 +63,7 @@ export default function FormatPoster({ input: first, fileName, tournamentId }: {
       <div className="-mx-4 grid auto-cols-max grid-flow-col grid-rows-2 gap-2 overflow-x-auto px-4 pb-1">
         {FORMAT_TEMPLATES.map((t) => (
           <button key={t.id} type="button" onClick={() => setTpl(t.id)} className={`shrink-0 rounded-xl border px-4 py-2.5 text-[14px] font-semibold ${tpl === t.id ? "border-pitch bg-pitch/10 text-pitch-deep" : "border-black/10 bg-white text-ink"}`}>
+            {prem.isPremium(t.id) ? "🔒 " : ""}
             {t.label}
           </button>
         ))}
@@ -79,6 +83,11 @@ export default function FormatPoster({ input: first, fileName, tournamentId }: {
           </div>
         )}
       </div>
+      {prem.locked ? (
+        <div className="mt-4">
+          <UnlockVideo watching={prem.watching} onUnlock={() => void prem.unlock()} note="Premium design: one short video unlocks it for one poster." />
+        </div>
+      ) : (
       <div className="mt-4 flex gap-2">
         <button
           type="button"
@@ -89,6 +98,7 @@ export default function FormatPoster({ input: first, fileName, tournamentId }: {
             setBusy(true);
             try {
               setMsg(await sharePoster(await jpegFresh(), name, title));
+              prem.used();
             } catch (e) {
               if (!isCancel(e)) setMsg((e as Error)?.message || "Couldn't share. Try Save.");
             } finally {
@@ -98,10 +108,11 @@ export default function FormatPoster({ input: first, fileName, tournamentId }: {
         >
           {busy ? <Loader2 size={18} className="animate-spin" /> : <Share2 size={18} />} Share
         </button>
-        <button type="button" disabled={!pics || busy} onClick={async () => { setBusy(true); try { downloadPoster(await jpegFresh(), name); } finally { setBusy(false); } }} className="btn-ghost flex-1">
+        <button type="button" disabled={!pics || busy} onClick={async () => { setBusy(true); try { downloadPoster(await jpegFresh(), name); prem.used(); } finally { setBusy(false); } }} className="btn-ghost flex-1">
           <Download size={18} /> Save
         </button>
       </div>
+      )}
       {msg && <p className="mt-3 text-center text-[13px] font-semibold text-steel-500">{msg}</p>}
       <label className="metal-card mt-4 block p-4">
         <span className="mb-1 block text-[13px] font-semibold text-steel-500">Title</span>
