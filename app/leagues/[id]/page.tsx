@@ -1,4 +1,5 @@
 import { CLUB_STAFF_SELECT } from "@/lib/club-roles";
+import { membersOf, planBreakdown, readPlan } from "@/lib/rounds";
 import { SERIES_TEAMS, seriesLabel, seriesState, type SeriesType } from "@/lib/series";
 import { PLAYOFF_ORDER, STAGE_LABEL, matchName } from "@/lib/stages";
 import AddMatchForm from "@/components/AddMatchForm";
@@ -77,14 +78,17 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
   const tables =
     t.format === "GROUP_STAGE_KNOCKOUT" && t.groups.length
       ? t.groups.map((g) => {
-          const teams = approved.filter((x) => x.groupId === g.id);
-          const ids = new Set(teams.map((x) => x.id));
-          return { name: g.name, rows: computePointsTable(teams, completed.filter((m) => ids.has(m.homeTeamId)), pts) };
+          const teams = membersOf(g, approved);
+          const gm = new Set(t.matches.filter((m) => m.groupId === g.id).map((m) => m.id));
+          return { name: g.name, round: g.round, rows: computePointsTable(teams, completed.filter((m) => gm.has(m.id)), pts) };
         })
       : t.format !== "KNOCKOUT"
-        ? [{ name: "Standings", rows: computePointsTable(approved, completed, pts) }]
+        ? [{ name: "Standings", round: 1, rows: computePointsTable(approved, completed, pts) }]
         : [];
+  const plan = readPlan(t.roundsPlan);
   const advancing = t.format === "GROUP_STAGE_KNOCKOUT" ? t.teamsAdvancingPerGroup : 0;
+  const advancingIn = (round: number) => (plan ? plan[round - 1]?.advance ?? advancing : advancing);
+  const round1Groups = t.groups.filter((g) => g.round <= 1);
   const STAGE_RANK = ["FRIENDLY", "LEAGUE", "GROUP", ...PLAYOFF_ORDER];
   const stages = [...new Set(t.matches.map((m) => m.stage))].sort((a, b) => STAGE_RANK.indexOf(a) - STAGE_RANK.indexOf(b));
   const groupStageDone = t.matches.some((m) => m.stage === "GROUP") && t.matches.filter((m) => m.stage === "GROUP").every((m) => m.status === "COMPLETED");
@@ -299,7 +303,7 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                 </thead>
                 <tbody>
                   {tbl.rows.map((r, i) => (
-                    <tr key={r.teamId} className={`border-t border-black/[0.05] ${advancing && i < advancing ? "bg-pitch/[0.06]" : ""}`}>
+                    <tr key={r.teamId} className={`border-t border-black/[0.05] ${advancingIn(tbl.round) && i < advancingIn(tbl.round) ? "bg-pitch/[0.06]" : ""}`}>
                       <td className="py-2.5 pl-4">
                         <Link href={`/teams/${r.teamId}`} className="flex items-center gap-2 font-medium text-ink">
                           <span className="w-4 text-steel-500">{i + 1}</span>
@@ -324,7 +328,11 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                   )}
                 </tbody>
               </table>
-              {advancing > 0 && <p className="px-4 py-2 text-[11px] text-steel-500">Top {advancing} go to the playoffs.</p>}
+              {advancingIn(tbl.round) > 0 && (
+                <p className="px-4 py-2 text-[11px] text-steel-500">
+                  Top {advancingIn(tbl.round)} go to {plan && tbl.round < plan.length ? `round ${tbl.round + 1}` : "the playoffs"}.
+                </p>
+              )}
               {tbl.rows.some((r) => r.oversFaced > 0) && (
                 <details className="border-t border-black/[0.06]">
                   <summary className="cursor-pointer px-4 py-2.5 text-[12px] font-semibold text-link">How NRR is worked out</summary>
@@ -420,7 +428,7 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
               <h2 className="text-[15px] font-bold text-ink">All teams</h2>
               {t.format === "GROUP_STAGE_KNOCKOUT" && (
                 <div className="flex items-center gap-3">
-                  {t.matches.length === 0 && t.groups.length > 1 && (
+                  {t.matches.length === 0 && round1Groups.length > 1 && (
                     <form action={autoAssignPools.bind(null, id)}>
                       <button className="flex items-center gap-1 text-[13px] font-semibold text-link">
                         <Shuffle size={14} /> Auto pools
@@ -446,11 +454,11 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                       </Link>
                       <p className="text-[12px] text-steel-500">{tm.registrationStatus.toLowerCase()}</p>
                     </div>
-                    {t.format === "GROUP_STAGE_KNOCKOUT" && t.groups.length > 0 && (
+                    {t.format === "GROUP_STAGE_KNOCKOUT" && round1Groups.length > 0 && (
                       <form action={setTeamPool.bind(null, tm.id)} className="flex items-center gap-1">
                         <select name="groupId" defaultValue={tm.groupId ?? ""} className="rounded-lg border border-black/15 bg-white px-2 py-1.5 text-[13px]" aria-label={`Pool for ${tm.name}`}>
                           <option value="">No pool</option>
-                          {t.groups.map((g) => (
+                          {round1Groups.map((g) => (
                             <option key={g.id} value={g.id}>
                               {g.name}
                             </option>
@@ -491,11 +499,25 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
             )}
             {t.format === "GROUP_STAGE_KNOCKOUT" && t.matches.length > 0 && (
               <form action={fillPlayoffs.bind(null, id)}>
-                <button className="btn-ghost w-full">{groupStageDone ? "Send qualifiers to playoffs" : "Fill playoffs from current table"}</button>
+                <button className="btn-ghost w-full">{plan && Math.max(1, ...t.groups.map((g) => g.round)) < plan.length ? "Make the next round from the tables" : groupStageDone ? "Send qualifiers to playoffs" : "Fill playoffs from current table"}</button>
               </form>
             )}
           </section>
           <AddMatchForm tournamentId={id} teams={approved.map((x) => ({ id: x.id, name: x.name, groupId: x.groupId }))} pools={t.groups.map((g) => ({ id: g.id, name: g.name }))} />
+          {plan && (
+            <section className="metal-card space-y-1.5 p-4">
+              <h2 className="text-[15px] font-bold text-ink">Rounds</h2>
+              {planBreakdown(approved.length, plan).lines.map((l) => (
+                <p key={l.round} className="text-[13px] text-steel-700">
+                  <b className="text-ink">Round {l.round}:</b> {l.teams} teams in {l.pools} pool{l.pools === 1 ? "" : "s"} of {l.perPool}, top {l.advance} go through ({l.through} teams)
+                </p>
+              ))}
+              <p className="text-[13px] text-steel-700">
+                <b className="text-ink">Then:</b> knockouts with {planBreakdown(approved.length, plan).knockout} teams
+              </p>
+              <p className="pt-1 text-[11px] text-steel-500">The next round is made by itself when the last match of a round finishes. You can also press the button above.</p>
+            </section>
+          )}
         </div>
       )}
     </div>

@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { Shield, Shuffle, Hand } from "lucide-react";
 import { createTournament, type ActionState } from "@/app/actions";
+import { planBreakdown, type RoundPlan } from "@/lib/rounds";
 
 const sel = "field appearance-none";
 const POOL_CHOICES = [2, 3, 4, 6, 8];
@@ -35,6 +36,9 @@ export default function NewTournamentForm({ clubs, defaultClubId, kind = "tourna
   const [rounds, setRounds] = useState<1 | 2>(1);
   const [playoffs, setPlayoffs] = useState<"NONE" | "FINAL" | "SEMIS">("SEMIS");
   const [advance, setAdvance] = useState(2);
+  /** Group rounds before the knockouts (1 = the usual single pool stage) */
+  const [groupRounds, setGroupRounds2] = useState(1);
+  const [later, setLater] = useState<RoundPlan[]>([]);
   const [style, setStyle] = useState<"BRACKET" | "IPL" | "MANUAL">("BRACKET");
   const [assign, setAssign] = useState<"AUTO" | "MANUAL">("AUTO");
   const [names, setNames] = useState<string[]>(() => Array.from({ length: isSeries ? 2 : 8 }, () => ""));
@@ -49,8 +53,38 @@ export default function NewTournamentForm({ clubs, defaultClubId, kind = "tourna
   const poolLabels = Array.from({ length: poolCount }, (_, i) => `Pool ${String.fromCharCode(65 + i)}`);
   const perPool = poolMode === "MULTI" ? `${Math.floor(n / pools)}${n % pools ? `–${Math.ceil(n / pools)}` : ""} teams per pool` : "";
   const tooFew = poolMode === "MULTI" && n < pools * 2;
-  const tooMany = (poolMode === "MULTI" && pools * advance > 16) || (poolMode === "KNOCKOUT" && n > 16);
-  const blocked = tooFew || tooMany;
+  const multiRound = poolMode === "MULTI" && groupRounds > 1;
+  const plan: RoundPlan[] = [{ pools, advance }, ...later.slice(0, groupRounds - 1)];
+  const breakdown = multiRound ? planBreakdown(n, plan) : null;
+  const tooMany = (poolMode === "MULTI" && !multiRound && pools * advance > 16) || (poolMode === "KNOCKOUT" && n > 16);
+  const blocked = tooFew || tooMany || !!breakdown?.error;
+
+  /** Suggested later rounds: halve the teams each round, pools of 4–8. */
+  const suggest = (count: number, r: number, firstPools: number, firstAdvance: number) => {
+    const out: RoundPlan[] = [];
+    let teamsLeft = firstPools * firstAdvance;
+    for (let i = 1; i < r; i++) {
+      const last = i === r - 1;
+      const p = teamsLeft >= 16 ? 2 : teamsLeft >= 8 ? 2 : 1;
+      const per = Math.floor(teamsLeft / p);
+      const a = last ? (p === 1 ? Math.min(4, per - 1) : 2) : Math.max(1, Math.min(4, Math.floor(per / 2)));
+      out.push({ pools: p, advance: a });
+      teamsLeft = p * a;
+    }
+    return out;
+  };
+  const setGroupRounds = (r: number) => {
+    setGroupRounds2(r);
+    if (r > 1) {
+      // Good starting point for the first round too (16 teams: 4 pools, top 2 · 32 teams: 4 pools, top 4)
+      const fp = n >= 24 ? 4 : n >= 12 ? 4 : 2;
+      const fa = Math.max(1, Math.min(4, Math.floor(n / fp / 2)));
+      setPools(fp);
+      setAdvance(fa);
+      setLater(suggest(n, r, fp, fa));
+    }
+  };
+  const setLaterRound = (i: number, patch: Partial<RoundPlan>) => setLater((cur) => cur.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
   const resize = (count: number) => {
     setTeamCount(count);
@@ -68,7 +102,7 @@ export default function NewTournamentForm({ clubs, defaultClubId, kind = "tourna
     return rounds === 2 ? "DOUBLE_ROUND_ROBIN" : "SINGLE_ROUND_ROBIN";
   }, [poolMode, playoffs, rounds, seriesKind]);
   const advancing = poolMode === "SERIES" ? 2 : poolMode === "MULTI" ? advance : playoffs === "SEMIS" ? 4 : 2;
-  const qualifiers = poolMode === "MULTI" ? pools * advance : advancing;
+  const qualifiers = multiRound && breakdown ? breakdown.knockout : poolMode === "MULTI" ? pools * advance : advancing;
   const hasPlayoffs = format === "GROUP_STAGE_KNOCKOUT" && poolMode !== "SERIES";
   const pickSeries = (k: "BILATERAL" | "TRI" | "QUAD") => {
     setSeriesKind(k);
@@ -101,6 +135,7 @@ export default function NewTournamentForm({ clubs, defaultClubId, kind = "tourna
       <input type="hidden" name="teamsAdvancingPerGroup" value={advancing} />
       <input type="hidden" name="playoffStyle" value={playoffStyle} />
       <input type="hidden" name="poolAssign" value={assign} />
+      <input type="hidden" name="roundsPlan" value={multiRound ? JSON.stringify(plan) : ""} />
       <input type="hidden" name="seriesType" value={poolMode === "SERIES" ? seriesKind : ""} />
       <input type="hidden" name="seriesLength" value={poolMode === "SERIES" && seriesKind === "BILATERAL" ? bestOf : ""} />
 
@@ -198,6 +233,15 @@ export default function NewTournamentForm({ clubs, defaultClubId, kind = "tourna
 
         {poolMode === "MULTI" && (
           <div className="space-y-3 rounded-xl bg-canvas p-3">
+            <p className="text-[13px] font-semibold text-steel-500">Group rounds before the knockouts</p>
+            <div className="grid grid-cols-3 gap-2">
+              {[1, 2, 3].map((r) => (
+                <Chip key={r} on={groupRounds === r} onClick={() => setGroupRounds(r)}>
+                  {r} round{r === 1 ? "" : "s"}
+                </Chip>
+              ))}
+            </div>
+            {multiRound && <p className="text-[13px] font-bold text-ink">Round 1</p>}
             <p className="text-[13px] font-semibold text-steel-500">How many pools?</p>
             <div className="grid grid-cols-5 gap-2">
               {POOL_CHOICES.map((p) => (
@@ -214,13 +258,52 @@ export default function NewTournamentForm({ clubs, defaultClubId, kind = "tourna
                 </Chip>
               ))}
             </div>
-            <p className={`text-[13px] ${tooFew ? "font-semibold text-leather" : "text-steel-500"}`}>
-              {tooFew
-                ? `Each pool needs at least 2 teams: add more teams or pick fewer pools.`
-                : tooMany
-                  ? `Knockouts hold up to 16 teams: pick fewer teams going through.`
-                  : `${perPool}. ${pools * advance} teams reach the knockouts, then semi-finals and final.`}
-            </p>
+            {multiRound &&
+              later.slice(0, groupRounds - 1).map((r, i) => (
+                <div key={i} className="space-y-2 border-t border-black/[0.06] pt-3">
+                  <p className="text-[13px] font-bold text-ink">Round {i + 2}</p>
+                  <p className="text-[12px] font-semibold text-steel-500">Pools</p>
+                  <div className="grid grid-cols-4 gap-2">
+                    {[1, 2, 3, 4].map((p) => (
+                      <Chip key={p} on={r.pools === p} onClick={() => setLaterRound(i, { pools: p })}>
+                        {p}
+                      </Chip>
+                    ))}
+                  </div>
+                  <p className="text-[12px] font-semibold text-steel-500">Go through from each pool</p>
+                  <div className="grid grid-cols-4 gap-2">
+                    {[1, 2, 3, 4].map((a) => (
+                      <Chip key={a} on={r.advance === a} onClick={() => setLaterRound(i, { advance: a })}>
+                        Top {a}
+                      </Chip>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            {breakdown ? (
+              <div className={`rounded-xl p-3 text-[13px] ${breakdown.error ? "bg-leather/10 font-semibold text-leather" : "bg-white text-steel-700"}`}>
+                {breakdown.error ?? (
+                  <>
+                    {breakdown.lines.map((l) => (
+                      <p key={l.round}>
+                        <b className="text-ink">Round {l.round}:</b> {l.teams} teams · {l.pools} pool{l.pools === 1 ? "" : "s"} of {l.perPool} · top {l.advance} → {l.through}
+                      </p>
+                    ))}
+                    <p>
+                      <b className="text-ink">Knockouts:</b> {breakdown.knockout} teams{breakdown.knockout === 4 ? " · semi-finals and final" : breakdown.knockout === 2 ? " · final" : breakdown.knockout === 8 ? " · quarter-finals, semi-finals and final" : ""}
+                    </p>
+                  </>
+                )}
+              </div>
+            ) : (
+              <p className={`text-[13px] ${tooFew ? "font-semibold text-leather" : "text-steel-500"}`}>
+                {tooFew
+                  ? `Each pool needs at least 2 teams: add more teams or pick fewer pools.`
+                  : tooMany
+                    ? `Knockouts hold up to 16 teams: pick fewer teams going through.`
+                    : `${perPool}. ${pools * advance} teams reach the knockouts, then semi-finals and final.`}
+              </p>
+            )}
           </div>
         )}
 

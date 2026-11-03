@@ -310,6 +310,8 @@ model Tournament {
   playoffStyle           String @default("BRACKET")
   /// Series: "BILATERAL" (best of seriesLength), "TRI" or "QUAD" (double round robin + final). Null for tournaments.
   seriesType             String?
+  /// Group rounds before the knockouts, e.g. [{"pools":4,"advance":2},{"pools":2,"advance":2}]
+  roundsPlan             Json?
   /// Live-stream overlay unlocked for every match of this tournament / series (access code)
   overlayUnlocked        Boolean @default(false)
   seriesLength           Int?
@@ -343,6 +345,9 @@ model TournamentGroup {
   tournamentId String
   name         String // "Pool A"
   order        Int        @default(0)
+  /// 1 = first group round. Later rounds list their teams in teamIds (round 1 uses TournamentTeam.groupId)
+  round        Int        @default(1)
+  teamIds      String[]   @default([])
   tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
 
   teams   TournamentTeam[]

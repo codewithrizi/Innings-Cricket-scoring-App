@@ -1,9 +1,10 @@
 "use server";
 
+import { planBreakdown, readPlan, type RoundPlan } from "@/lib/rounds";
 import { bilateralFixtures, SERIES_TEAMS, type SeriesType } from "@/lib/series";
 import { CLUB_STAFF_SELECT, clubHas } from "@/lib/club-roles";
 import { isTournamentAdmin } from "@/lib/tournament-admin";
-import { createIplPlayoffs, relinkPlayoffs, seedPlayoffs } from "@/lib/playoffs";
+import { advanceRound, createIplPlayoffs, relinkPlayoffs, seedPlayoffs } from "@/lib/playoffs";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -113,6 +114,7 @@ const tournamentSchema = z.object({
   directBoundaryRuns: z.coerce.number().int().min(0).max(6).optional(),
   seriesType: z.enum(["", "BILATERAL", "TRI", "QUAD"]).optional().default(""),
   seriesLength: z.coerce.number().int().min(1).max(7).optional(),
+  roundsPlan: z.string().max(400).optional().default(""),
 });
 
 export async function createTournament(_: ActionState, form: FormData): Promise<ActionState> {
@@ -125,6 +127,20 @@ export async function createTournament(_: ActionState, form: FormData): Promise<
   const clubId = await ownedClubId(String(raw.clubId ?? ""), user.id);
   if (!clubId) return { error: "Choose your club first. Tournaments are created in a club's name." };
   const series = d.seriesType || null;
+  let plan: RoundPlan[] | null = null;
+  if (d.format === "GROUP_STAGE_KNOCKOUT" && d.roundsPlan) {
+    try {
+      plan = readPlan(JSON.parse(d.roundsPlan));
+    } catch {
+      plan = null;
+    }
+    if (plan) {
+      const b = planBreakdown(d.teamCount ?? 0, plan);
+      if (b.error) return { error: b.error };
+      d.groupCount = plan[0].pools;
+      d.teamsAdvancingPerGroup = plan[0].advance;
+    }
+  }
   if (series === "BILATERAL" && !(d.seriesLength && [3, 5, 7].includes(d.seriesLength))) return { error: "Pick best of 3, 5 or 7." };
   const overs = d.matchFormat === "T10" ? 10 : d.matchFormat === "T20" ? 20 : d.matchFormat === "ODI" ? 50 : d.oversPerInnings;
   const slug = `${slugify(d.title)}-${secureToken(3).toLowerCase()}`;
@@ -157,6 +173,7 @@ export async function createTournament(_: ActionState, form: FormData): Promise<
       teamsAdvancingPerGroup: d.teamsAdvancingPerGroup,
       playoffStyle: d.playoffStyle,
       seriesType: series,
+      ...(plan ? { roundsPlan: plan as unknown as object } : {}),
       seriesLength: series === "BILATERAL" ? d.seriesLength : null,
       extrasConfig: { wideRuns: d.wideRuns, noBallRuns: d.noBallRuns, wideReball: true, noBallReball: true, freeHitOnNoBall: form.get("freeHit") === "on", byesAllowed: true, legByesAllowed: true },
       localRules: {
@@ -282,7 +299,8 @@ export async function generateFixtures(tournamentId: string): Promise<void> {
       await prisma.match.createMany({ data: fx.map((f) => ({ ...base, stage: "GROUP", groupId: g.id, matchNumber: n++, homeTeamId: f.homeTeamId, awayTeamId: f.awayTeamId })) });
     }
     // Empty playoff bracket shell — filled from standings once the group stage completes.
-    const qualifiers = t.groups.length * t.teamsAdvancingPerGroup;
+    const plan = readPlan(t.roundsPlan);
+    const qualifiers = plan ? plan[plan.length - 1].pools * plan[plan.length - 1].advance : t.groups.length * t.teamsAdvancingPerGroup;
     if (t.playoffStyle === "IPL" && qualifiers === 4) await createIplPlayoffs(base, n);
     else if (t.playoffStyle !== "MANUAL" && qualifiers >= 2) await createBracket(base, Array.from({ length: qualifiers }, () => null), n);
   } else if (t.format === "KNOCKOUT") {
@@ -410,7 +428,8 @@ export async function fillPlayoffs(tournamentId: string): Promise<void> {
   requireDb();
   const user = await requireUser();
   if (!(await isTournamentAdmin(user.id, tournamentId))) return;
-  await seedPlayoffs(tournamentId, { onlyEmpty: false });
+  // Next group round first (when the plan has one), otherwise the knockouts
+  if (!(await advanceRound(tournamentId))) await seedPlayoffs(tournamentId, { onlyEmpty: false });
   revalidatePath(`/leagues/${tournamentId}`);
 }
 

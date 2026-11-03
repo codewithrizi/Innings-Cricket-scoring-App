@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { planBreakdown, readPlan } from "../lib/rounds";
+let b = planBreakdown(16, [{ pools: 4, advance: 2 }, { pools: 2, advance: 2 }]);
+assert.equal(b.error, null); assert.equal(b.knockout, 4); assert.equal(b.lines[1].teams, 8); assert.equal(b.lines[1].perPool, "4");
+b = planBreakdown(32, [{ pools: 4, advance: 4 }, { pools: 2, advance: 2 }]);
+assert.equal(b.error, null); assert.equal(b.lines[1].teams, 16); assert.equal(b.lines[1].perPool, "8"); assert.equal(b.knockout, 4);
+b = planBreakdown(32, [{ pools: 4, advance: 4 }, { pools: 2, advance: 4 }, { pools: 2, advance: 2 }]);
+assert.equal(b.error, null); assert.equal(b.lines[2].teams, 8); assert.equal(b.knockout, 4);
+b = planBreakdown(8, [{ pools: 4, advance: 2 }, { pools: 2, advance: 2 }]);
+assert.ok(b.error);
+assert.equal(readPlan([{ pools: 4, advance: 2 }]), null);
+assert.deepEqual(readPlan([{ pools: "4", advance: 2 }, { pools: 2, advance: 2 }]), [{ pools: 4, advance: 2 }, { pools: 2, advance: 2 }]);
+console.log("rounds ok");
