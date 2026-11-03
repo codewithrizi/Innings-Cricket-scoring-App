@@ -225,7 +225,7 @@ export default function OverlayBoard({ matchId }: { matchId: string }) {
                 </div>
                 <div style={{ ...FIG, fontSize: 40, opacity: 0.85, marginLeft: 4 }}>{sb.overs}</div>
               </div>
-              <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 44, padding: "0 40px", background: "rgba(4,26,20,.95)", fontSize: 28, fontWeight: 800 }}>
+              <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 30, padding: "0 46px", background: "rgba(4,26,20,.95)", fontSize: 28, fontWeight: 800 }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                   {bf(sb.striker, true)}
                   {bf(sb.nonStriker, false)}
@@ -241,13 +241,24 @@ export default function OverlayBoard({ matchId }: { matchId: string }) {
                     <span style={{ opacity: 0.62, fontSize: 22, marginLeft: 4 }}>({formatOvers(sb.bowler.legalBalls, bpo)})</span>
                   </div>
                 )}
+                <div style={{ width: 2, height: 90, background: "linear-gradient(transparent,rgba(227,178,60,.6),transparent)" }} />
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 800, letterSpacing: 3, opacity: 0.65, marginBottom: 8 }}>THIS OVER</div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    {overBalls.length === 0 ? <span style={{ opacity: 0.5, fontSize: 22 }}>—</span> : overBalls.map((b) => (
+                      <span key={b.sequence} style={{ width: 50, height: 50, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", ...FIG, fontSize: b.label.length > 2 ? 18 : 25, boxShadow: "inset 0 -3px 0 rgba(0,0,0,.25)", ...ballStyle(b) }}>
+                        {b.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 20, padding: "0 50px 0 30px", background: GOLD, color: "#1a1405" }}>
                 <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: 2, maxWidth: 220, lineHeight: 1.15 }}>{name(bowl.name)}</div>
                 <div style={{ ...FIG, fontSize: 70 }}>{other ? `${other.runs}/${other.wickets}` : "YET TO BAT"}</div>
               </div>
             </div>
-            <div style={{ display: "flex", height: 84, background: "rgba(2,16,12,.96)", borderTop: "3px solid #E3B23C", alignItems: "center", padding: "0 50px", gap: 50, fontSize: 27, fontWeight: 800 }}>
+            <div style={{ display: "flex", height: 84, background: "rgba(2,16,12,.96)", borderTop: "3px solid #E3B23C", alignItems: "center", justifyContent: "space-between", padding: "0 50px", gap: 30, fontSize: 27, fontWeight: 800 }}>
               {done ? (
                 <span style={{ color: "#E3B23C" }}>{state.result?.summary?.toUpperCase() ?? "MATCH OVER"}</span>
               ) : brk ? (
@@ -284,14 +295,17 @@ export default function OverlayBoard({ matchId }: { matchId: string }) {
                   </span>
                 </>
               )}
-              <div style={{ flex: 1 }} />
-              <div style={{ display: "flex", gap: 8 }}>
-                {overBalls.map((b) => (
-                  <span key={b.sequence} style={{ width: 50, height: 50, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", ...FIG, fontSize: b.label.length > 2 ? 18 : 25, boxShadow: "inset 0 -3px 0 rgba(0,0,0,.25)", ...ballStyle(b) }}>
-                    {b.label}
-                  </span>
-                ))}
-              </div>
+              {!done && !brk && (
+              <>
+              <span style={{ opacity: 0.85 }}>
+                P'SHIP<span style={{ ...FIG, fontSize: 40, marginLeft: 8 }}>{sb.partnership.runs}</span>
+                <span style={{ opacity: 0.62, fontSize: 22, marginLeft: 4 }}>({sb.partnership.balls})</span>
+              </span>
+              <span style={{ opacity: 0.85 }}>
+                EXTRAS<span style={{ ...FIG, fontSize: 40, marginLeft: 8 }}>{sb.extrasTotal}</span>
+              </span>
+              </>
+              )}
               <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 18, fontWeight: 800, letterSpacing: 3 }}>
                 <img src="/brand/glyph-gold.png" alt="" style={{ height: 34 }} />
                 INNINGS
