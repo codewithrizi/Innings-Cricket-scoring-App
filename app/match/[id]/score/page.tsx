@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowLeftRight, CloudRain, Smartphone, BarChart3, Eye, Flag, Languages, MoreVertical, Radio, Sun, Undo2, Volume2, VolumeX, Zap } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, CloudRain, Smartphone, BarChart3, MonitorPlay, Eye, Flag, Languages, MoreVertical, Radio, Sun, Undo2, Volume2, VolumeX, Zap } from "lucide-react";
 import BottomSheet, { ChoiceGrid } from "@/components/BottomSheet";
 import SafeAdSlot from "@/components/SafeAdSlot";
 import BallFx from "@/components/BallFx";
 import MatchGraphs from "@/components/MatchGraphs";
 import OddsPanel from "@/components/OddsPanel";
 import MatchPrefsPanel from "@/components/MatchPrefsSheet";
+import StreamPanel from "@/components/StreamPanel";
 import { BallDot, ScoreBand, ScoreTables, WinMeter } from "@/components/LiveScore";
 import { useTeamRecords } from "@/hooks/useTeamRecords";
 import { useSpeech } from "@/hooks/useSpeech";
@@ -100,6 +101,7 @@ export default function ScoreMatchPage() {
   const [lang, setLang] = useState<CommentaryLang>("en");
   const [highContrast, setHighContrast] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [streamOpen, setStreamOpen] = useState(false);
   const { speak, muted, toggleMute } = useSpeech();
 
   const [wicketOpen, setWicketOpen] = useState(false);
@@ -552,6 +554,9 @@ export default function ScoreMatchPage() {
       <BottomSheet open={prefsOpen} title="Match preferences" onClose={() => setPrefsOpen(false)}>
         <MatchPrefsPanel />
       </BottomSheet>
+      <BottomSheet open={streamOpen} title="Live stream" onClose={() => setStreamOpen(false)}>
+        {streamOpen && <StreamPanel matchId={params.id} />}
+      </BottomSheet>
       <BottomSheet open={menuOpen} title="Match options" onClose={() => setMenuOpen(false)}>
         <div className="space-y-2">
           <button onClick={toggleContrast} className="btn-ghost w-full justify-start">
@@ -559,6 +564,9 @@ export default function ScoreMatchPage() {
           </button>
           <button onClick={() => { setMenuOpen(false); setPrefsOpen(true); }} className="btn-ghost w-full justify-start">
             <BarChart3 size={18} /> Match preferences
+          </button>
+          <button onClick={() => { setMenuOpen(false); setStreamOpen(true); }} className="btn-ghost w-full justify-start">
+            <MonitorPlay size={18} /> Live stream scoreboard
           </button>
           <button disabled={state.phase === "COMPLETED"} onClick={() => setEndConfirm(true)} className="btn-ghost w-full justify-start text-leather disabled:opacity-40">
             <Flag size={18} /> End innings

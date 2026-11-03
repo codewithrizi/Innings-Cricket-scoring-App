@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Languages, PenLine, Settings2 } from "lucide-react";
+import { ArrowLeft, Languages, MonitorPlay, PenLine, Settings2 } from "lucide-react";
+import StreamPanel from "@/components/StreamPanel";
 import BallFx from "@/components/BallFx";
 import BottomSheet from "@/components/BottomSheet";
 import MatchGraphs from "@/components/MatchGraphs";
@@ -37,6 +38,7 @@ export default function LiveMatchPage() {
   const [tab, setTab] = useState<Tab>("live");
   const [lang, setLang] = useState<CommentaryLang>("en");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [streamOpen, setStreamOpen] = useState(false);
   const [fx, setFx] = useState<{ ball: BallRecord | null; nonce: number }>({ ball: null, nonce: 0 });
   const { snapshot, connected } = useMatchChannel(id, "spectator");
 
@@ -149,6 +151,9 @@ export default function LiveMatchPage() {
               <Languages size={15} /> {lang === "en" ? "EN" : "UR"}
             </span>
           </button>
+          <button onClick={() => setStreamOpen(true)} aria-label="Live stream scoreboard" className="rounded-full p-2 active:bg-white/10">
+            <MonitorPlay size={18} />
+          </button>
           <button onClick={() => setSettingsOpen(true)} aria-label="Settings" className="rounded-full p-2 active:bg-white/10">
             <Settings2 size={18} />
           </button>
@@ -229,6 +234,9 @@ export default function LiveMatchPage() {
 
       <BottomSheet open={settingsOpen} title="Match preferences" onClose={() => setSettingsOpen(false)}>
         <MatchPrefsPanel />
+      </BottomSheet>
+      <BottomSheet open={streamOpen} title="Live stream" onClose={() => setStreamOpen(false)}>
+        {streamOpen && <StreamPanel matchId={id} />}
       </BottomSheet>
     </div>
   );
