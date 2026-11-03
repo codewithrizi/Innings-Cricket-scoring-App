@@ -75,7 +75,7 @@ Choose your app colours in Settings. Works offline while you score and syncs whe
 | --- | --- | --- |
 | App icon | `play-store-icon-512.png` | 512 × 512 |
 | Feature graphic | `feature-graphic-1024x500.png` | 1024 × 500 |
-| Phone screenshots | `screenshot-1.png` … `screenshot-7.png` | 1080 × 1920 |
+| Phone screenshots | `screenshot-1.png` … `screenshot-8.png` | 1080 × 1920 |
 
 ## App content (Policy → App content)
 
