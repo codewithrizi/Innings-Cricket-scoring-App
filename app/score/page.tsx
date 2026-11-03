@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight, Coins, Lock, Minus, Plus, Shield } from "lucide-react";
 import BallIcon, { BALLS, BALL_NAME } from "@/components/BallIcon";
 import { newId, saveMatch } from "@/lib/local-matches";
+import { myQuickTeams, quickTeamByCode, type QuickTeam } from "@/app/quick-actions";
 import { DEFAULT_EXTRAS, DEFAULT_LOCAL_RULES, gullyPuffRules, presetRules, validateSetup, type BallKind, type MatchPreset, type MatchSetup, type PlayerRef } from "@/lib/scoring-engine";
 
 type Step = "BALL" | "TEAMS" | "RULES" | "LINEUP" | "TOSS";
@@ -16,6 +17,11 @@ interface TeamDraft {
   captain: number;
   keeper: number;
   bench: number[];
+  /** Loaded from a Team ID: logo, colour and linked accounts (name → user id) */
+  code?: string;
+  logoUrl?: string;
+  color?: string;
+  linked?: Record<string, string>;
 }
 
 const defaultPlayers = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix} Player ${i + 1}`).join("\n");
@@ -152,10 +158,17 @@ export default function NewMatchPage() {
   const buildSetup = (): MatchSetup => {
     const mkTeam = (id: string, d: TeamDraft, names: string[]) => {
       const playing: PlayerRef[] = names
-        .map((n, i) => ({ id: `${id}${i + 1}`, name: n, isCaptain: i === d.captain, isWicketKeeper: i === d.keeper, _i: i }))
+        .map((n, i) => ({ id: `${id}${i + 1}`, name: n, isCaptain: i === d.captain, isWicketKeeper: i === d.keeper, ...(d.linked?.[n] ? { userId: d.linked[n] } : {}), _i: i }))
         .filter((p) => !d.bench.includes(p._i))
         .map(({ _i, ...p }) => p);
-      return { id, name: d.name.trim() || (id === "A" ? "Team A" : "Team B"), shortName: (d.short.trim() || shortFrom(d.name)).slice(0, 4).toUpperCase(), players: playing };
+      return {
+        id,
+        name: d.name.trim() || (id === "A" ? "Team A" : "Team B"),
+        shortName: (d.short.trim() || shortFrom(d.name)).slice(0, 4).toUpperCase(),
+        players: playing,
+        ...(d.logoUrl ? { logoUrl: d.logoUrl } : {}),
+        ...(d.color ? { color: d.color } : {}),
+      };
     };
     const teamA = mkTeam("A", a, playersA);
     const teamB = mkTeam("B", b, playersB);
@@ -276,8 +289,28 @@ export default function NewMatchPage() {
           ] as const).map(([key, d, set, list]) => (
             <section key={key} className="metal-card space-y-3 p-4">
               <span className="label">Team {key}</span>
+              <TeamIdLoader
+                loaded={d.code}
+                onLoad={(t) => {
+                  const names = t.players.map((p) => p.name);
+                  const cap = Math.max(0, t.players.findIndex((p) => p.captain));
+                  const wk = t.players.findIndex((p) => p.keeper);
+                  set({
+                    name: t.name,
+                    short: t.shortName,
+                    playersText: names.join("\n"),
+                    captain: cap,
+                    keeper: wk >= 0 ? wk : Math.min(1, names.length - 1),
+                    bench: [],
+                    code: t.code,
+                    logoUrl: t.logoUrl ?? undefined,
+                    color: t.color,
+                    linked: Object.fromEntries(t.players.filter((p) => p.userId).map((p) => [p.name, p.userId!])),
+                  });
+                }}
+              />
               <div className="grid grid-cols-[1fr_80px] gap-2">
-                <input className="field" placeholder="Team name" value={d.name} onChange={(e) => set({ ...d, name: e.target.value, short: shortFrom(e.target.value) })} />
+                <input className="field" placeholder="Team name" value={d.name} onChange={(e) => set({ ...d, name: e.target.value, short: shortFrom(e.target.value), code: undefined })} />
                 <input className="field text-center uppercase" maxLength={4} placeholder="ABC" value={d.short} onChange={(e) => set({ ...d, short: e.target.value })} />
               </div>
               <textarea
@@ -459,6 +492,53 @@ export default function NewMatchPage() {
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Fill a side from a Team ID, or from one of your own teams. */
+function TeamIdLoader({ loaded, onLoad }: { loaded?: string; onLoad: (t: QuickTeam) => void }) {
+  const [code, setCode] = useState("");
+  const [mine, setMine] = useState<{ code: string; name: string }[]>([]);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void myQuickTeams().then(setMine).catch(() => undefined);
+  }, []);
+  const go = async (c: string) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await quickTeamByCode(c);
+      if ("error" in r) setMsg(r.error);
+      else {
+        onLoad(r);
+        setCode("");
+      }
+    } catch {
+      setMsg("Couldn't load the team. Check your internet.");
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="space-y-2 rounded-xl bg-canvas p-3">
+      <div className="flex gap-2">
+        <input className="field flex-1 !py-2.5 uppercase placeholder:normal-case" placeholder="Team ID, e.g. T-ABC123" value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" aria-label="Team ID" />
+        <button type="button" disabled={busy || code.trim().length < 5} onClick={() => go(code)} className="btn-primary shrink-0 !px-4 !py-2.5 text-[14px]">
+          {busy ? "…" : "Load"}
+        </button>
+      </div>
+      {mine.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {mine.map((t) => (
+            <button key={t.code} type="button" disabled={busy} onClick={() => go(t.code)} className={`rounded-full px-3 py-1.5 text-[12px] font-semibold ${loaded === t.code ? "bg-navy text-white" : "bg-white text-ink"}`}>
+              {t.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {loaded && <p className="text-[12px] font-semibold text-pitch-deep">Loaded {loaded}. Players with an account keep their stats.</p>}
+      {msg && <p className="text-[12px] font-semibold text-leather">{msg}</p>}
     </div>
   );
 }
