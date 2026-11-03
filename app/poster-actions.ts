@@ -11,3 +11,9 @@ export async function uploadPoster(dataUrl: string): Promise<{ url?: string; err
   const url = await storeImage(dataUrl, "posters");
   return url && url.startsWith("http") ? { url } : { error: "Could not save the poster. Try again." };
 }
+
+/** Latest bracket + tables for the format poster (teams move up as results come in). */
+export async function freshFormat(tournamentId: string) {
+  const { tournamentFormat } = await import("@/lib/format-data");
+  return tournamentFormat(tournamentId);
+}

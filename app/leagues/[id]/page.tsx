@@ -151,9 +151,14 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
 
       {isHead && (
         <div className="px-4 pt-4">
-          <Link href={`/leagues/${id}/poster`} className="btn-ghost w-full !py-2.5 text-[14px]">
-            <ImageIcon size={16} /> Make a {t.seriesType ? "series" : "tournament"} poster
-          </Link>
+          <div className="flex gap-2">
+            <Link href={`/leagues/${id}/poster`} className="btn-ghost flex-1 !py-2.5 text-[14px]">
+              <ImageIcon size={16} /> {t.seriesType ? "Series" : "Tournament"} poster
+            </Link>
+            <Link href={`/leagues/${id}/format`} className="btn-ghost flex-1 !py-2.5 text-[14px]">
+              <Trophy size={16} /> Format poster
+            </Link>
+          </div>
         </div>
       )}
 
