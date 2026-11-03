@@ -7,6 +7,8 @@ import { ArrowLeft, Languages, PenLine, Settings2 } from "lucide-react";
 import BallFx from "@/components/BallFx";
 import BottomSheet from "@/components/BottomSheet";
 import MatchGraphs from "@/components/MatchGraphs";
+import RateGraph from "@/components/RateGraph";
+import { RATES_ENABLED } from "@/lib/odds";
 import OddsPanel from "@/components/OddsPanel";
 import MatchPrefsPanel from "@/components/MatchPrefsSheet";
 import { BallDot, ScoreBand, ScoreTables, WinMeter } from "@/components/LiveScore";
@@ -216,7 +218,10 @@ export default function LiveMatchPage() {
 
       {tab === "graphs" && (
         <div className="p-3">
-          <MatchGraphs state={state} />
+          <div className="space-y-3">
+            {RATES_ENABLED && source && <RateGraph setup={source.setup} events={source.events} finished={state.phase === "COMPLETED"} />}
+            <MatchGraphs state={state} />
+          </div>
         </div>
       )}
 

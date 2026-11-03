@@ -1107,6 +1107,19 @@ function applyInPlace(state: MatchState, ev: ScoringEvent): MatchState {
   return state;
 }
 
+/** Replay the log once, calling `onBall` with the live state after every delivery (read-only use). */
+export function replayEachBall(setup: MatchSetup, events: readonly ScoringEvent[], onBall: (state: MatchState) => void): void {
+  const s = createInitialState(setup);
+  for (const ev of events) {
+    try {
+      applyInPlace(s, clone(ev));
+    } catch {
+      return;
+    }
+    if (ev.kind === "DELIVERY") onBall(s);
+  }
+}
+
 /** Deterministically rebuild state from the setup and the full event log. */
 export function replay(setup: MatchSetup, events: readonly ScoringEvent[]): MatchState {
   // One working copy updated event by event: linear time, instead of copying the
