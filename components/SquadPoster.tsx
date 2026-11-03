@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, Loader2, Scissors, Share2 } from "lucide-react";
 import { drawPoster, type Design, type Pic, type PosterData, type PosterSize } from "@/lib/poster-draw";
 import { cutout } from "@/lib/cutout";
-import { uploadPoster } from "@/app/poster-actions";
+import { downloadPoster as download, isCancel, loadImg, posterFonts, sharePoster } from "@/lib/poster-share";
 
 export interface PosterInput {
   team: string;
@@ -16,23 +16,11 @@ export interface PosterInput {
   players: { name: string; tag: string | null; captain: boolean; photo: string | null }[];
 }
 
-/** Photos from storage go through our own server so the canvas can be exported. */
-function proxied(u: string) {
-  return /^https?:\/\//.test(u) ? `/api/img?u=${encodeURIComponent(u)}` : u;
-}
-function loadImg(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((res) => {
-    const i = new Image();
-    i.crossOrigin = "anonymous";
-    i.onload = () => res(i);
-    i.onerror = () => res(null);
-    i.src = proxied(src);
-  });
-}
-
 const DESIGNS: { id: Design; label: string }[] = [
   { id: "board", label: "Team sheet" },
   { id: "spotlight", label: "Captain spotlight" },
+  { id: "floodlit", label: "Floodlights" },
+  { id: "gold", label: "Gold frame" },
 ];
 const SIZES: { id: PosterSize; label: string }[] = [
   { id: "post", label: "Post 4:5" },
@@ -54,7 +42,7 @@ export default function SquadPoster({ input, fileName }: { input: PosterInput; f
   useEffect(() => {
     let live = true;
     (async () => {
-      await Promise.all([document.fonts.load('800 40px "Barlow Condensed"'), document.fonts.load('800 20px "Manrope Variable"')]).catch(() => undefined);
+      await posterFonts();
       const [photos, logo, glyph] = await Promise.all([Promise.all(input.players.map((p) => (p.photo ? loadImg(p.photo) : Promise.resolve(null)))), input.logo ? loadImg(input.logo) : Promise.resolve(null), loadImg("/brand/glyph-gold.png")]);
       if (live) setPics({ photos, logo, glyph });
     })();
@@ -119,55 +107,19 @@ export default function SquadPoster({ input, fileName }: { input: PosterInput; f
     setMsg(null);
     setBusy("share");
     try {
-      const dataUrl = exportJpeg();
-      const name = `${fileName}-${design}-${size}.jpg`;
-      const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; isPluginAvailable?: (n: string) => boolean } }).Capacitor;
-      // 1. App with the share plugin: save to cache and open the share sheet (WhatsApp, Gallery…)
-      if (cap?.isNativePlatform?.() && cap.isPluginAvailable?.("Share") && cap.isPluginAvailable?.("Filesystem")) {
-        const { Filesystem, Directory } = await import("@capacitor/filesystem");
-        const { Share } = await import("@capacitor/share");
-        const f = await Filesystem.writeFile({ path: name, data: dataUrl.split(",")[1], directory: Directory.Cache });
-        await Share.share({ title: `${input.team} squad`, files: [f.uri] });
-        return;
-      }
-      // 2. Browser that can share files
-      const blob = await (await fetch(dataUrl)).blob();
-      const file = new File([blob], name, { type: "image/jpeg" });
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: `${input.team} squad` });
-        return;
-      }
-      // 3. Older app version: open the poster where it can be saved / shared
-      if (cap?.isNativePlatform?.()) {
-        const r = await uploadPoster(dataUrl);
-        if (!r.url) throw new Error(r.error);
-        const { Browser } = await import("@capacitor/browser");
-        await Browser.open({ url: r.url, toolbarColor: "#006A4E" });
-        setMsg("Long-press the poster to save or share it.");
-        return;
-      }
-      download(dataUrl, name);
+      setMsg(await sharePoster(exportJpeg(), `${fileName}-${design}-${size}.jpg`, `${input.team} squad`));
     } catch (e) {
-      if ((e as Error)?.name !== "AbortError" && !/cancel/i.test(String((e as Error)?.message))) setMsg((e as Error)?.message || "Couldn't share. Try Save.");
+      if (!isCancel(e)) setMsg((e as Error)?.message || "Couldn't share. Try Save.");
     } finally {
       setBusy(null);
     }
   }
 
-  function download(dataUrl: string, name: string) {
-    const a = document.createElement("a");
-    a.href = dataUrl;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  }
-
   return (
     <div className="px-4 pb-10 pt-4">
-      <div className="flex gap-2">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4">
         {DESIGNS.map((x) => (
-          <button key={x.id} type="button" onClick={() => setDesign(x.id)} className={`flex-1 rounded-xl border py-2.5 text-[14px] font-semibold ${design === x.id ? "border-pitch bg-pitch/10 text-pitch-deep" : "border-black/10 bg-white text-ink"}`}>
+          <button key={x.id} type="button" onClick={() => setDesign(x.id)} className={`shrink-0 rounded-xl border px-4 py-2.5 text-[14px] font-semibold ${design === x.id ? "border-pitch bg-pitch/10 text-pitch-deep" : "border-black/10 bg-white text-ink"}`}>
             {x.label}
           </button>
         ))}

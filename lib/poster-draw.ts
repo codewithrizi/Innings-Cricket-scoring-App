@@ -1,7 +1,8 @@
 /** Squad poster renderer (canvas). Layout fits any squad size automatically. */
+import { badge, metalText, sparkles, stadium, alpha as al } from "@/lib/poster-bg";
 
 export type Pic = HTMLImageElement | HTMLCanvasElement;
-export type Design = "board" | "spotlight";
+export type Design = "board" | "spotlight" | "floodlit" | "gold";
 export type PosterSize = "post" | "story";
 
 export interface PosterPlayer {
@@ -510,6 +511,200 @@ function spotlight(ctx: CanvasRenderingContext2D, d: PosterData, W: number, H: n
   spaced(ctx, 0);
 }
 
+
+/** Biggest card size that fits n cards (width s, height s*ar) in the box. */
+function gridFit(n: number, w: number, h: number, ar: number, gap: number) {
+  let best = { s: 40, cols: 1, rows: n };
+  for (let cols = 1; cols <= Math.max(1, n); cols++) {
+    const rows = Math.ceil(n / cols);
+    const s = Math.min((w - (cols - 1) * gap) / cols, (h - (rows - 1) * gap) / rows / ar);
+    if (s > best.s) best = { s, cols, rows };
+  }
+  return { ...best, s: Math.min(best.s, 280) };
+}
+
+function header(ctx: CanvasRenderingContext2D, d: PosterData, W: number, tint: string | undefined, glow: string, top: number) {
+  ctx.textAlign = "center";
+  let y = top;
+  if (d.logo) {
+    badge(ctx, d.logo, d.short, d.color, W / 2, y + 50, 52);
+    y += 120;
+  }
+  ctx.font = `800 120px ${COND}`;
+  const lines = wrap(ctx, d.team.toUpperCase(), W - 140, 2);
+  for (const l of lines) {
+    const sz = fit(ctx, l, W - 140, lines.length > 1 ? 96 : 120);
+    y += sz * 0.86;
+    metalText(ctx, l, W / 2, y, sz, { tint, glow });
+    y += 4;
+  }
+  ctx.fillStyle = GOLD;
+  ctx.font = `800 54px ${COND}`;
+  spaced(ctx, 10);
+  ctx.fillText("SQUAD", W / 2, y + 56);
+  spaced(ctx, 0);
+  y += 70;
+  const strip = [d.event, d.city].filter(Boolean).join(" · ").toUpperCase();
+  if (strip) {
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    spaced(ctx, 3);
+    fit(ctx, strip, W - 160, 26, BODY, 800);
+    ctx.fillText(strip, W / 2, y + 26);
+    spaced(ctx, 0);
+    y += 34;
+  }
+  return y;
+}
+
+function brandLine(ctx: CanvasRenderingContext2D, d: PosterData, W: number, y: number) {
+  ctx.save();
+  ctx.fillStyle = "rgba(255,255,255,.75)";
+  ctx.font = `800 22px ${COND}`;
+  spaced(ctx, 3);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const t = "MADE WITH INNINGS";
+  const tw = ctx.measureText(t).width;
+  if (d.glyph) {
+    const h = 28, w = (h * d.glyph.width) / d.glyph.height;
+    ctx.drawImage(d.glyph, W / 2 - tw / 2 - w - 10, y - h / 2, w, h);
+  }
+  ctx.fillText(t, W / 2, y);
+  ctx.restore();
+}
+
+// ── Design C: floodlit stadium with glass cards ────────────────────────────
+function floodlit(ctx: CanvasRenderingContext2D, d: PosterData, W: number, H: number) {
+  stadium(ctx, W, H, { sky: luminance(d.color) > 0.4 ? darken(d.color, 0.5) : d.color, glow: GOLD, seed: 13, horizon: 0.34, lights: 2 });
+  const y0 = header(ctx, d, W, undefined, al(GOLD, 0.6), 50);
+  const N = d.players.length;
+  const top = y0 + 30, bottom = H - 80, gap = 16;
+  const g = gridFit(N, W - 80, bottom - top, 1.28, gap);
+  const rowsW = (c: number) => c * g.s + (c - 1) * gap;
+  d.players.forEach((p, i) => {
+    const r = Math.floor(i / g.cols), c = i % g.cols;
+    const inRow = r === g.rows - 1 ? N - r * g.cols : g.cols;
+    const x = (W - rowsW(inRow)) / 2 + c * (g.s + gap);
+    const y = top + r * (g.s * 1.28 + gap) + Math.max(0, (bottom - top - (g.rows * g.s * 1.28 + (g.rows - 1) * gap)) / 2);
+    const s = g.s, h = s * 1.28;
+    ctx.save();
+    rr(ctx, x, y, s, h, s * 0.08);
+    ctx.fillStyle = "rgba(255,255,255,.08)";
+    ctx.fill();
+    ctx.clip();
+    const lg = ctx.createLinearGradient(x, y, x, y + h);
+    lg.addColorStop(0, al(GOLD, 0.25));
+    lg.addColorStop(0.6, "rgba(0,0,0,0)");
+    ctx.fillStyle = lg;
+    ctx.fillRect(x, y, s, h);
+    if (p.photo) cover(ctx, p.photo, x, y, s, h * 0.8, d.cut ? 1 : 0.25);
+    else silhouette(ctx, x, y + h * 0.05, s, h * 0.75, lighten(d.color, 0.05), i);
+    const sh = ctx.createLinearGradient(0, y + h * 0.55, 0, y + h);
+    sh.addColorStop(0, "rgba(0,0,0,0)");
+    sh.addColorStop(1, "rgba(0,0,0,.9)");
+    ctx.fillStyle = sh;
+    ctx.fillRect(x, y + h * 0.5, s, h * 0.5);
+    ctx.restore();
+    rr(ctx, x, y, s, h, s * 0.08);
+    ctx.strokeStyle = al(GOLD, p.captain ? 0.95 : 0.45);
+    ctx.lineWidth = p.captain ? 4 : 2;
+    ctx.stroke();
+    const [l1, l2] = nameLines(p);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fff";
+    const fs = Math.min(fit(ctx, l1, s * 0.9, s * 0.14), l2 ? fit(ctx, l2, s * 0.9, s * 0.14) : 999);
+    ctx.font = `800 ${fs}px ${COND}`;
+    ctx.fillText(l1, x + s / 2, y + h - (l2 ? fs * 1.25 : fs * 0.45));
+    if (l2) {
+      ctx.fillStyle = GOLD;
+      ctx.fillText(l2, x + s / 2, y + h - fs * 0.3);
+    }
+  });
+  brandLine(ctx, d, W, H - 40);
+}
+
+// ── Design D: team colour with gold frame and round photos ─────────────────
+function goldFrame(ctx: CanvasRenderingContext2D, d: PosterData, W: number, H: number) {
+  const base = luminance(d.color) > 0.4 ? darken(d.color, 0.6) : d.color;
+  const g = ctx.createRadialGradient(W / 2, H * 0.3, 40, W / 2, H * 0.5, H);
+  g.addColorStop(0, lighten(base, 0.12));
+  g.addColorStop(0.6, darken(base, 0.45));
+  g.addColorStop(1, darken(base, 0.8));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W / 2, H * 0.12);
+  for (let i = 0; i < 28; i++) {
+    ctx.rotate((Math.PI * 2) / 28);
+    ctx.fillStyle = i % 2 ? "rgba(242,201,76,.06)" : "rgba(242,201,76,.015)";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-70, H * 1.2);
+    ctx.lineTo(70, H * 1.2);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.strokeStyle = al(GOLD, 0.85);
+  ctx.lineWidth = 4;
+  ctx.strokeRect(30, 30, W - 60, H - 60);
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(44, 44, W - 88, H - 88);
+  const y0 = header(ctx, d, W, "#f7d67a", "rgba(0,0,0,.5)", 70);
+  const N = d.players.length;
+  const top = y0 + 36, bottom = H - 100, gap = 18;
+  const gf = gridFit(N, W - 140, bottom - top, 1.32, gap);
+  const s = Math.min(gf.s, 230);
+  const rowH = s * 1.32;
+  const usedH = gf.rows * rowH + (gf.rows - 1) * gap;
+  d.players.forEach((p, i) => {
+    const r = Math.floor(i / gf.cols), c = i % gf.cols;
+    const inRow = r === gf.rows - 1 ? N - r * gf.cols : gf.cols;
+    const x = (W - (inRow * s + (inRow - 1) * gap)) / 2 + c * (s + gap);
+    const y = top + (bottom - top - usedH) / 2 + r * (rowH + gap);
+    const cx = x + s / 2, cy = y + s / 2, rad = s * 0.46;
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,.5)";
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fillStyle = lighten(d.color, 0.55);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.clip();
+    if (p.photo) cover(ctx, p.photo, cx - rad, cy - rad, rad * 2, rad * 2, d.cut ? 1 : 0.25);
+    else silhouette(ctx, cx - rad, cy - rad, rad * 2, rad * 2, base, i);
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.strokeStyle = GOLD;
+    ctx.lineWidth = p.captain ? 7 : 4;
+    ctx.stroke();
+    if (p.tag) {
+      const t = p.tag;
+      ctx.font = `800 ${Math.max(14, s * 0.11)}px ${BODY}`;
+      const tw = ctx.measureText(t).width + 16;
+      rr(ctx, cx - tw / 2, cy + rad - s * 0.09, tw, s * 0.15, s * 0.07);
+      ctx.fillStyle = GOLD;
+      ctx.fill();
+      ctx.fillStyle = "#1a1405";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(t, cx, cy + rad - s * 0.015);
+      ctx.textBaseline = "alphabetic";
+    }
+    const nm = p.name.toUpperCase();
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "center";
+    fit(ctx, nm, s * 1.05, s * 0.13);
+    ctx.fillText(nm, cx, y + s + s * 0.2);
+  });
+  sparkles(ctx, W, H, GOLD, 9, 30);
+  brandLine(ctx, d, W, H - 62);
+}
+
 export function drawPoster(canvas: HTMLCanvasElement, d: PosterData, design: Design, size: PosterSize) {
   const [W, H] = POSTER_SIZE[size];
   canvas.width = W;
@@ -518,5 +713,7 @@ export function drawPoster(canvas: HTMLCanvasElement, d: PosterData, design: Des
   ctx.clearRect(0, 0, W, H);
   ctx.imageSmoothingQuality = "high";
   if (design === "board") board(ctx, d, W, H);
-  else spotlight(ctx, d, W, H);
+  else if (design === "spotlight") spotlight(ctx, d, W, H);
+  else if (design === "floodlit") floodlit(ctx, d, W, H);
+  else goldFrame(ctx, d, W, H);
 }

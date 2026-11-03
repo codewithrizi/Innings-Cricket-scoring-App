@@ -9,7 +9,7 @@ import { adminOf } from "@/lib/tournament-admin";
 import { scoringTeamIds } from "@/lib/scoring-access";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, MapPin, Pencil, Play, Plus, Shuffle, Trophy } from "lucide-react";
+import { CalendarDays, ImageIcon, MapPin, Pencil, Play, Plus, Shuffle, Trophy } from "lucide-react";
 import DbNotice from "@/components/DbNotice";
 import AddTeamForm from "@/components/AddTeamForm";
 import EnrollByCode from "@/components/EnrollByCode";
@@ -149,6 +149,14 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
         </nav>
       </header>
 
+      {isHead && (
+        <div className="px-4 pt-4">
+          <Link href={`/leagues/${id}/poster`} className="btn-ghost w-full !py-2.5 text-[14px]">
+            <ImageIcon size={16} /> Make a {t.seriesType ? "series" : "tournament"} poster
+          </Link>
+        </div>
+      )}
+
       {t.status === "DRAFT" && isHead && (
         <div className="mx-4 mt-4 rounded-2xl border-2 border-amberx bg-amberx/10 p-4">
           <p className="text-[15px] font-bold text-ink">
@@ -261,6 +269,11 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                               {canTakeOver && (
                                 <Link href={`/match/${live!.id}/takeover`} className="btn-primary flex-1 !py-2.5 text-[14px]">
                                   <Play size={15} /> Score
+                                </Link>
+                              )}
+                              {isHead && m.homeTeamId && m.awayTeamId && m.status !== "COMPLETED" && (
+                                <Link href={`/leagues/${id}/fixtures/${m.id}/poster`} aria-label="Match poster" className="btn-ghost !px-3.5 !py-2.5 text-[14px]">
+                                  <ImageIcon size={15} />
                                 </Link>
                               )}
                               {isHead && (
