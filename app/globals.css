@@ -43,12 +43,18 @@ body {
   overscroll-behavior-y: none;
 }
 
+html {
+  /* Height of the Android status bar when the app draws under it (0 when it doesn't).
+     Chromium's env() and Capacitor's injected variable can each be 0 on some phones, so take the larger. */
+  --top-inset: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+}
+
 body {
   min-height: 100dvh;
   /* status-bar area stays navy like the app bar */
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--top-inset);
   background-image: linear-gradient(rgb(var(--c-navy)), rgb(var(--c-navy)));
-  background-size: 100% env(safe-area-inset-top);
+  background-size: 100% var(--top-inset);
   background-repeat: no-repeat;
 }
 

@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "8mb" },
     // Keep pages you just visited in the in-app cache so switching tabs is instant;
     // live sections still refresh themselves in the background.
-    staleTimes: { dynamic: 45, static: 300 },
+    staleTimes: { dynamic: 60, static: 300 },
   },
   eslint: { ignoreDuringBuilds: true },
   async headers() {

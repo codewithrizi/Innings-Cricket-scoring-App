@@ -44,7 +44,7 @@ export default function RecentMatches({ limit, manage = false }: { limit?: numbe
     return (
       <div className="rounded-3xl border border-dashed border-black/10 p-6 text-center">
         <p className="text-[15px] font-medium">No matches yet</p>
-        <p className="muted mt-1 text-[13px]">Tap the green Score button to begin.</p>
+        <p className="muted mt-1 text-[13px]">Tap the Score button to begin.</p>
       </div>
     );
 

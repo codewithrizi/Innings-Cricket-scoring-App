@@ -112,10 +112,10 @@ export function sessionLines(state: MatchState): SessionLine[] {
 }
 
 /**
- * Number view (favourite rate, decimals) is switched off until the app is live on Play.
- * Turn on later with NEXT_PUBLIC_RATES_ENABLED=true (website setting, no new APK).
+ * Number view (favourite rate, decimals) in Match preferences.
+ * On; set NEXT_PUBLIC_RATES_ENABLED=false to switch it off everywhere (website setting, no new APK).
  */
-export const RATES_ENABLED = process.env.NEXT_PUBLIC_RATES_ENABLED === "true";
+export const RATES_ENABLED = process.env.NEXT_PUBLIC_RATES_ENABLED !== "false";
 
 export interface MatchPrefs {
   /** How the win chance is shown */

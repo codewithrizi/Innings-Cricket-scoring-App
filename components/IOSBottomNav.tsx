@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
 import { House, Radio, Shield, Trophy, Plus } from "lucide-react";
 import { listMatchIds, loadMatch } from "@/lib/local-matches";
 
@@ -32,7 +33,7 @@ function useHasLiveMatch(pathname: string): boolean {
 function TabItem({ tab, active, live, onTap }: { tab: Tab; active: boolean; live?: boolean; onTap: (href: string) => void }) {
   const Icon = tab.icon;
   return (
-    <Link href={tab.href} onPointerDown={() => onTap(tab.href)} onClick={() => onTap(tab.href)} aria-current={active ? "page" : undefined} className="relative flex min-w-[56px] flex-1 flex-col items-center justify-center gap-[3px] pt-2">
+    <Link href={tab.href} prefetch={true} onPointerDown={() => onTap(tab.href)} onClick={() => onTap(tab.href)} aria-current={active ? "page" : undefined} className="relative flex min-w-[56px] flex-1 flex-col items-center justify-center gap-[3px] pt-2">
       <span className="relative">
         <Icon size={23} strokeWidth={active ? 2.4 : 1.8} className={active ? "text-navy" : "text-steel-500"} />
         {live && (
@@ -57,7 +58,14 @@ export default function IOSBottomNav() {
   useEffect(() => setPending(null), [pathname]);
   // Warm up every tab so switching feels instant.
   useEffect(() => {
-    for (const href of ["/", "/matches", "/score", "/leagues", "/clubs"]) router.prefetch(href);
+    // Full prefetch (page data too, not just the skeleton) so switching tabs is instant.
+    const warm = () => {
+      for (const href of ["/", "/matches", "/score", "/leagues", "/clubs"]) router.prefetch(href, { kind: PrefetchKind.FULL });
+    };
+    warm();
+    const onVisible = () => document.visibilityState === "visible" && warm();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
   }, [router]);
   const isActive = (t: Tab) => (pending ? pending === t.href : t.match(pathname));
   if (pathname.endsWith("/score") && pathname.startsWith("/match/")) return null;
