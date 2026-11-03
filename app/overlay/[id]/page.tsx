@@ -1,5 +1,5 @@
 import { prisma, hasDatabase } from "@/lib/prisma";
-import { OVERLAY_LOCKED } from "@/lib/stream";
+import { overlayLocked } from "@/lib/settings";
 import OverlayBoard from "@/components/OverlayBoard";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export default async function OverlayPage({ params, searchParams }: { params: Pr
   let ok = false;
   if (hasDatabase && k) {
     const m = await prisma.liveMatch.findUnique({ where: { id }, select: { overlayKey: true, overlayUnlocked: true, status: true, tournament: { select: { overlayUnlocked: true } } } });
-    ok = !!m && m.status !== "RESET" && m.overlayKey === k && (!OVERLAY_LOCKED || m.overlayUnlocked || !!m.tournament?.overlayUnlocked);
+    ok = !!m && m.status !== "RESET" && m.overlayKey === k && (!(await overlayLocked()) || m.overlayUnlocked || !!m.tournament?.overlayUnlocked);
   }
   return (
     <>

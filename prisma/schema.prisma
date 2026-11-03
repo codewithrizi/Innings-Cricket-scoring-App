@@ -859,3 +859,12 @@ model ClientError {
   @@index([createdAt])
   @@map("client_errors")
 }
+
+/// App-wide switches the super admin can flip without a redeploy (e.g. live stream access codes on/off)
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("app_settings")
+}

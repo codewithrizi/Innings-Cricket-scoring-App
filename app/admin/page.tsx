@@ -6,6 +6,8 @@ import DbNotice from "@/components/DbNotice";
 import AdminRow, { type AdminItem } from "@/components/AdminRow";
 import AdminTeam from "@/components/AdminTeam";
 import AdminBroadcast from "@/components/AdminBroadcast";
+import StreamLockSwitch from "@/components/StreamLockSwitch";
+import { overlayLocked } from "@/lib/settings";
 import { adminFor, OWNER_ID } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
@@ -90,6 +92,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
       </PageHeader>
 
+      {tab === "match" && !q && <StreamLockSwitch locked={await overlayLocked()} />}
       {me.isOwner && tab === "match" && !q && <AdminTeam admins={admins} />}
       {tab === "match" && !q && <AdminBroadcast phones={await prisma.pushToken.count()} />}
       {tab === "match" && !q && (

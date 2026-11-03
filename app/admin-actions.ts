@@ -6,6 +6,7 @@ import { adminFor, logAdmin, OWNER_ID } from "@/lib/admin";
 import { getSessionUser } from "@/lib/session";
 import { cleanUsername, playerIdKeys, usernameError } from "@/lib/username";
 import { pushConfigured, pushToAll } from "@/lib/push";
+import { setOverlayLocked } from "@/lib/settings";
 
 export type AdminKind = "match" | "tournament" | "club" | "team" | "user";
 export type AdminResult = { ok?: string; error?: string };
@@ -176,6 +177,19 @@ export async function adminSetStreamFree(userId: string, on: boolean): Promise<A
     await logAdmin(a.id, on ? "stream free on" : "stream free off", userId);
     revalidatePath("/admin");
     return { ok: on ? "Live stream is free for this player." : "Access code needed again." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Live stream access codes on (codes / videos needed) or off (Go Live and scoreboard free for everyone). */
+export async function adminSetStreamLock(on: boolean): Promise<AdminResult> {
+  try {
+    const a = await guard();
+    await setOverlayLocked(on);
+    await logAdmin(a.id, on ? "stream lock on" : "stream lock off", "all");
+    revalidatePath("/admin");
+    return { ok: on ? "Access codes are on again." : "Go Live and the scoreboard are free for everyone." };
   } catch (e) {
     return fail(e);
   }

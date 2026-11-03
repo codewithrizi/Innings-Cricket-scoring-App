@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { OVERLAY_LOCKED } from "@/lib/stream";
+import { overlayLocked } from "@/lib/settings";
 
 /**
  * The match a user's fixed scoreboard link shows right now (live matches first, newest first):
@@ -26,7 +26,7 @@ export async function currentOverlayMatch(userKey: string): Promise<string | nul
     : [];
   const fixtureIds = fixtures.map((f) => f.id);
   const ownEvents = events.map((e) => e.id);
-  const unlocked = OVERLAY_LOCKED ? { OR: [{ overlayUnlocked: true }, { tournament: { overlayUnlocked: true } }] } : {};
+  const unlocked = (await overlayLocked()) ? { OR: [{ overlayUnlocked: true }, { tournament: { overlayUnlocked: true } }] } : {};
   const rows = await prisma.liveMatch.findMany({
     where: {
       status: { not: "RESET" },
