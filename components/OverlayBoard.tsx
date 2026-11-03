@@ -60,6 +60,24 @@ export default function OverlayBoard({ matchId }: { matchId: string }) {
   const [tick, setTick] = useState(0);
   const [flash, setFlash] = useState<{ text: string; key: number } | null>(null);
   const lastSeq = useRef<number | null>(null);
+  const [series, setSeries] = useState<{ label: string; headline: string | null; matchText: string | null } | null>(null);
+
+  // Series context (refreshed every 30 seconds)
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const r = await fetch(`/api/live/${matchId}/series`, { cache: "no-store" });
+        if (r.ok && alive) setSeries(((await r.json()) as { series: typeof series }).series);
+      } catch {}
+    };
+    void load();
+    const t = setInterval(load, 30000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [matchId]);
 
   // Instant updates: the scorer's phone broadcasts every ball over Supabase Realtime.
   const { snapshot: rt } = useMatchChannel(matchId, "spectator");
@@ -146,6 +164,18 @@ export default function OverlayBoard({ matchId }: { matchId: string }) {
   const name = (s: string) => s.toUpperCase();
   // Rotating info
   const info: { k: string; v: React.ReactNode }[] = [];
+  if (series) {
+    info.push({
+      k: series.label.toUpperCase(),
+      v: (
+        <>
+          {series.matchText && <span>{series.matchText.toUpperCase()}</span>}
+          {series.headline && <span style={{ color: "#E3B23C" }}>{series.headline.toUpperCase()}</span>}
+          {!series.matchText && !series.headline && <span>{(snap?.tournament?.title ?? "").toUpperCase()}</span>}
+        </>
+      ),
+    });
+  }
   if (inn.legalBalls > 0) info.push({ k: "PARTNERSHIP", v: <><span style={{ ...FIG, fontSize: 38 }}>{sb.partnership.runs}</span><span style={{ opacity: 0.62, fontSize: 22 }}>({sb.partnership.balls} balls)</span></> });
   if (chasing && other && inn.legalBalls > 0) {
     const s = atStage(other, inn.legalBalls);
