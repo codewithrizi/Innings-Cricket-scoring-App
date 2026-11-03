@@ -1,5 +1,5 @@
 {
-  "name": "innings",
+  "name": "innings-cricket-scoring-app",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-10-01",
   // Keep variables added in the Cloudflare dashboard on every deploy
