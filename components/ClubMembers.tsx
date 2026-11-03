@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Trash2, UserPlus } from "lucide-react";
 import { CLUB_PERMS, CLUB_ROLES, DEFAULT_PERMS, ROLE_LABEL, type ClubPerm, type ClubRoleId } from "@/lib/club-roles";
-import { addClubMember, removeClubMember, setClubMemberAccess } from "@/app/team-actions";
+import { addClubMember, addFollowerAsMember, removeClubMember, setClubMemberAccess } from "@/app/team-actions";
 
 export interface MemberRow {
   id: string;
@@ -154,6 +154,60 @@ export function MemberItem({ m, canEditAccess, canRemove }: { m: MemberRow; canE
         </div>
       )}
       {!open && msg && <p className="mt-1 text-[12px] text-leather">{msg}</p>}
+    </li>
+  );
+}
+
+export interface FollowerRow {
+  userId: string;
+  name: string;
+  photo: string | null;
+  code: string | null;
+}
+
+/** A follower who is not a member yet: add them with a role in one tap. */
+export function FollowerItem({ clubId, f, canAdd, canGiveRoles }: { clubId: string; f: FollowerRow; canAdd: boolean; canGiveRoles: boolean }) {
+  const router = useRouter();
+  const [role, setRole] = useState<ClubRoleId>("PLAYER");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <li className="px-4 py-3">
+      <div className="flex items-center gap-3">
+        {f.photo ? <img src={f.photo} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-canvas font-bold text-steel-500">{f.name.slice(0, 1).toUpperCase()}</span>}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-semibold text-ink">{f.name}</p>
+          {f.code && <p className="truncate text-[12px] text-steel-500">@{f.code}</p>}
+        </div>
+        {canAdd && (
+          <>
+            {canGiveRoles && (
+              <select value={role} onChange={(e) => setRole(e.target.value as ClubRoleId)} className="rounded-lg border border-black/15 bg-white px-2 py-1.5 text-[13px]" aria-label={`Role for ${f.name}`}>
+                {CLUB_ROLES.filter((r) => r.id !== "OWNER").map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                start(async () => {
+                  const r = await addFollowerAsMember(clubId, f.userId, role);
+                  setMsg(r?.error ?? null);
+                  if (r?.ok) router.refresh();
+                })
+              }
+              className="btn-primary shrink-0 !px-3 !py-2 text-[13px]"
+            >
+              <UserPlus size={15} /> {pending ? "…" : "Add"}
+            </button>
+          </>
+        )}
+      </div>
+      {msg && <p className="mt-1 text-[12px] text-leather">{msg}</p>}
     </li>
   );
 }

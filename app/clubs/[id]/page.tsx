@@ -10,7 +10,7 @@ import { getSessionUser, hasDatabase } from "@/lib/session";
 import { tournamentLeaders, type Leader } from "@/lib/tournament-leaders";
 import { toggleFollowClub } from "@/app/team-actions";
 import ClubTabs, { type ClubTab } from "@/components/ClubTabs";
-import { AddMember, MemberItem, type MemberRow } from "@/components/ClubMembers";
+import { AddMember, FollowerItem, MemberItem, type FollowerRow, type MemberRow } from "@/components/ClubMembers";
 import { cleanPerms, clubHas, type ClubRoleId } from "@/lib/club-roles";
 import type { LiveSummary } from "@/lib/live-summary";
 
@@ -51,6 +51,13 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
     // Count a visit (not the club's own staff)
     !canEdit ? prisma.club.update({ where: { id }, data: { views: { increment: 1 } }, select: { id: true } }).catch(() => null) : null,
   ]);
+  // Followers who are not members yet (owner / member managers can add them)
+  const memberUserIds = new Set(club.members.map((m) => m.userId).filter(Boolean));
+  const followerRows: FollowerRow[] = (
+    await prisma.clubFollow.findMany({ where: { clubId: id }, orderBy: { createdAt: "desc" }, take: 200, select: { user: { select: { id: true, name: true, photoUrl: true, image: true, playerCode: true } } } }).catch(() => [])
+  )
+    .filter((f) => !memberUserIds.has(f.user.id))
+    .map((f) => ({ userId: f.user.id, name: f.user.name ?? "Player", photo: f.user.photoUrl ?? f.user.image, code: f.user.playerCode }));
   const following = user ? !!(await prisma.clubFollow.findUnique({ where: { clubId_userId: { clubId: id, userId: user.id } } })) : false;
 
   // The tournament the club is running now (or the most recent one)
@@ -381,6 +388,22 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
             <MemberItem key={m.id} m={m} canEditAccess={isOwner} canRemove={canMembers} />
           ))}
         </ul>
+      </section>
+      <section className="metal-card">
+        <div className="flex items-center justify-between px-4 pb-1 pt-4">
+          <h2 className="text-[16px] font-bold text-ink">Followers</h2>
+          <span className="text-[13px] text-steel-500">{club._count.followers}</span>
+        </div>
+        {canMembers && followerRows.length > 0 && <p className="px-4 text-[12px] text-steel-500">{isOwner ? "Pick a role and tap Add to make a follower a member, manager or admin." : "Tap Add to make a follower a club member."}</p>}
+        {followerRows.length === 0 ? (
+          <p className="px-4 pb-4 pt-1 text-[13px] text-steel-500">{club._count.followers > 0 ? "Every follower is already a member." : "No followers yet."}</p>
+        ) : (
+          <ul className="divide-y divide-black/[0.06]">
+            {followerRows.map((f) => (
+              <FollowerItem key={f.userId} clubId={id} f={f} canAdd={canMembers} canGiveRoles={isOwner} />
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

@@ -1,7 +1,7 @@
 "use server";
 
 import { isTournamentAdmin } from "@/lib/tournament-admin";
-import { ALL_PERMS, CLUB_STAFF_SELECT, cleanPerms, clubHas } from "@/lib/club-roles";
+import { ALL_PERMS, CLUB_ROLES, CLUB_STAFF_SELECT, DEFAULT_PERMS, cleanPerms, clubHas, type ClubRoleId } from "@/lib/club-roles";
 import { playerIdKeys } from "@/lib/username";
 
 import { redirect } from "next/navigation";
@@ -221,6 +221,37 @@ export async function addClubMember(clubId: string, rawCode: string): Promise<Fo
   });
   revalidatePath(`/clubs/${clubId}`);
   return { ok: `${u.name ?? "Player"} added to the club.` };
+}
+
+/** Add a follower to the club. Only the owner can give a role other than Player (with that role's default permissions). */
+export async function addFollowerAsMember(clubId: string, userId: string, rawRole: string): Promise<FormResult> {
+  if (!hasDatabase) return { error: "Database is not connected yet." };
+  const me = await requireUserId();
+  const club = await clubForMembers(clubId);
+  if (!clubHas(club, me, "MEMBERS")) return { error: "Only the club owner, or a member allowed to manage members, can add people." };
+  const role = (CLUB_ROLES.some((r) => r.id === rawRole) && rawRole !== "OWNER" ? rawRole : "PLAYER") as ClubRoleId;
+  if (role !== "PLAYER" && club?.ownerId !== me) return { error: "Only the club owner can give roles." };
+  const follows = await prisma.clubFollow.findUnique({ where: { clubId_userId: { clubId, userId } }, select: { id: true } });
+  if (!follows) return { error: "This player doesn't follow the club." };
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, photoUrl: true, image: true, playingRole: true, battingStyle: true, bowlingStyle: true } });
+  if (!u) return { error: "Player not found." };
+  const dup = await prisma.clubMember.findFirst({ where: { clubId, userId }, select: { id: true } });
+  if (dup) return { error: `${u.name ?? "This player"} is already in the club.` };
+  await prisma.clubMember.create({
+    data: {
+      clubId,
+      userId,
+      displayName: u.name ?? "Player",
+      photoUrl: u.photoUrl ?? u.image ?? null,
+      role,
+      permissions: [...(DEFAULT_PERMS[role] ?? [])],
+      ...(u.playingRole ? { speciality: u.playingRole } : {}),
+      ...(u.battingStyle ? { battingStyle: u.battingStyle } : {}),
+      ...(u.bowlingStyle ? { bowlingStyle: u.bowlingStyle } : {}),
+    },
+  });
+  revalidatePath(`/clubs/${clubId}`);
+  return { ok: `${u.name ?? "Player"} added as ${CLUB_ROLES.find((r) => r.id === role)?.label ?? "Player"}.` };
 }
 
 /** Owner only: set a member's role and permissions. */

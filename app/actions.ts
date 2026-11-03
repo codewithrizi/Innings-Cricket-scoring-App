@@ -215,7 +215,7 @@ export async function createTournament(_: ActionState, form: FormData): Promise<
     });
   }
   await prisma.user.update({ where: { id: user.id }, data: { role: "ORGANIZER" } }).catch(() => undefined);
-  redirect(`/leagues/${t.id}`);
+  redirect(`/leagues/${t.id}?tab=manage#teams`);
 }
 
 export async function addTeam(tournamentId: string, _: ActionState, form: FormData): Promise<ActionState> {

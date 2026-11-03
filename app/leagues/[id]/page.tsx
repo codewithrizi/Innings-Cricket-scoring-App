@@ -160,7 +160,12 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
             <div className="metal-card p-5 text-center">
               <CalendarDays className="mx-auto text-steel-500" />
               <p className="mt-2 font-semibold text-ink">Fixtures not created yet</p>
-              <p className="mt-1 text-[13px] text-steel-500">{isHead ? "Approve teams, then create fixtures from Manage." : "The organiser will publish the schedule soon."}</p>
+              <p className="mt-1 text-[13px] text-steel-500">{isHead ? "Add your teams, then create the fixtures." : "The organiser will publish the schedule soon."}</p>
+              {isHead && (
+                <Link href={`/leagues/${id}?tab=manage#teams`} className="btn-primary mt-4 w-full">
+                  <Plus size={17} /> Add teams
+                </Link>
+              )}
             </div>
           )}
           {stages.map((stage) => {
@@ -361,6 +366,11 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
 
       {tab === "teams" && (
         <div className="space-y-2 p-4">
+          {isHead && (
+            <Link href={`/leagues/${id}?tab=manage#teams`} className="btn-primary w-full">
+              <Plus size={17} /> Add teams
+            </Link>
+          )}
           {approved.length === 0 && <p className="text-center text-[14px] text-steel-500">No approved teams yet.</p>}
           {approved.map((tm) => (
             <Link key={tm.id} href={`/teams/${tm.id}`} className="metal-card flex items-center gap-3 p-3.5">
@@ -405,7 +415,7 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
             </section>
           )}
 
-          <section>
+          <section id="teams" className="scroll-mt-4">
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-[15px] font-bold text-ink">All teams</h2>
               {t.format === "GROUP_STAGE_KNOCKOUT" && (
