@@ -7,6 +7,7 @@ import { getSessionUser } from "@/lib/session";
 import { applyResult, getPriors, teamKey } from "@/lib/team-ratings";
 import { applyPlayerStats } from "@/lib/player-stats";
 import { autoAdvanceIfPoolsDone } from "@/lib/playoffs";
+import { notifyFixture } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
 
@@ -97,6 +98,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   });
 
   if (fixtureId) await syncFixture(fixtureId, state, body.setup);
+  // Push: first upload of a fixture = match started; first time it's completed = result
+  if (fixtureId && !existing) notifyFixture("start", id, fixtureId, { a: data.teamAName, b: data.teamBName });
+  if (fixtureId && data.status === "COMPLETED" && !existing?.ratedAt) notifyFixture("result", id, fixtureId, { a: data.teamAName, b: data.teamBName, result: data.resultSummary });
   if (fixtureId && tournamentId && state.phase === "COMPLETED") await autoAdvanceIfPoolsDone(tournamentId).catch(() => undefined);
   if (data.status === "COMPLETED" && !existing?.ratedAt) {
     const ratingDelta = await applyResult(state);

@@ -5,6 +5,7 @@ import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import AdminRow, { type AdminItem } from "@/components/AdminRow";
 import AdminTeam from "@/components/AdminTeam";
+import AdminBroadcast from "@/components/AdminBroadcast";
 import { adminFor, OWNER_ID } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
@@ -89,6 +90,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </PageHeader>
 
       {me.isOwner && tab === "match" && !q && <AdminTeam admins={admins} />}
+      {tab === "match" && !q && <AdminBroadcast phones={await prisma.pushToken.count()} />}
       {tab === "match" && !q && (
         <Link href="/admin/tokens" className="metal-card mx-4 mt-4 flex items-center gap-3 px-4 py-3.5 text-[15px] font-semibold text-ink">
           <KeyRound size={18} className="text-pitch-deep" /> Live stream access codes

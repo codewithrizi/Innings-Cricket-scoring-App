@@ -5,6 +5,7 @@ import { adminOf, isTournamentAdmin } from "@/lib/tournament-admin";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { notifyAddedToTeam } from "@/lib/notify";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma, hasDatabase } from "@/lib/prisma";
@@ -163,7 +164,8 @@ export async function saveSquad(teamId: string | null, payload: string): Promise
     if (!id) return { error: "Could not create the team, try again." };
   }
 
-  const existing = await prisma.teamPlayer.findMany({ where: { teamId: id }, select: { id: true } });
+  const existing = await prisma.teamPlayer.findMany({ where: { teamId: id }, select: { id: true, userId: true } });
+  const before = new Set(existing.map((e) => e.userId).filter(Boolean));
   const keep = new Set(players.filter((p) => p.id).map((p) => p.id!));
   await prisma.$transaction([
     prisma.team.update({ where: { id }, data: { name: d.name, shortName: d.shortName.toUpperCase(), city: d.city || null, primaryColor: d.color, logoUrl, ...(clubId ? { clubId } : {}) } }),
@@ -175,6 +177,9 @@ export async function saveSquad(teamId: string | null, payload: string): Promise
     ),
   ]);
   revalidatePath(`/squads/${id}`);
+  // tell players added by username (not the captain)
+  const fresh = players.map((p) => p.userId).filter((u): u is string => !!u && u !== me && !before.has(u));
+  notifyAddedToTeam(fresh, d.name, "your new team", `/squads/${id}`);
   return { ok: "Team saved.", id };
 }
 

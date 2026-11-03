@@ -5,6 +5,7 @@ import { prisma, hasDatabase } from "@/lib/prisma";
 import { adminFor, logAdmin, OWNER_ID } from "@/lib/admin";
 import { getSessionUser } from "@/lib/session";
 import { cleanUsername, playerIdKeys, usernameError } from "@/lib/username";
+import { pushConfigured, pushToAll } from "@/lib/push";
 
 export type AdminKind = "match" | "tournament" | "club" | "team" | "user";
 export type AdminResult = { ok?: string; error?: string };
@@ -145,6 +146,23 @@ export async function revokeAdmin(userId: string): Promise<AdminResult> {
     await logAdmin(a.id, "revoke admin", userId);
     revalidatePath("/admin");
     return { ok: "Admin removed." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Send a notification to every phone with the app. */
+export async function adminBroadcast(title: string, body: string, url: string): Promise<AdminResult> {
+  try {
+    const a = await guard();
+    const t = title.trim(), b = body.trim(), u = url.trim() || "/";
+    if (t.length < 3 || t.length > 80) return { error: "Title needs 3–80 characters." };
+    if (b.length < 3 || b.length > 240) return { error: "Message needs 3–240 characters." };
+    if (!u.startsWith("/")) return { error: "Link must be an app page, like /leagues" };
+    if (!pushConfigured()) return { error: "Notifications aren't set up on the server yet (FIREBASE_SERVICE_ACCOUNT)." };
+    const n = await pushToAll({ title: t, body: b, url: u });
+    await logAdmin(a.id, "broadcast", "all", `${t} (${n} phones)`);
+    return { ok: `Sent to ${n} phone${n === 1 ? "" : "s"}.` };
   } catch (e) {
     return fail(e);
   }

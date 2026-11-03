@@ -6,6 +6,7 @@ import { playerIdKeys } from "@/lib/username";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { notifyUsers } from "@/lib/notify";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma, hasDatabase } from "@/lib/prisma";
@@ -228,6 +229,8 @@ export async function addClubMember(clubId: string, rawCode: string): Promise<Fo
     },
   });
   revalidatePath(`/clubs/${clubId}`);
+  const cn = await prisma.club.findUnique({ where: { id: clubId }, select: { name: true } });
+  notifyUsers([u.id], { title: `🙌 Welcome to ${cn?.name ?? "the club"}!`, body: "Aap club ke member ban gaye. Matches, events aur stats sab ek jagah.", url: `/clubs/${clubId}` });
   return { ok: `${u.name ?? "Player"} added to the club.` };
 }
 
@@ -259,7 +262,10 @@ export async function addFollowerAsMember(clubId: string, userId: string, rawRol
     },
   });
   revalidatePath(`/clubs/${clubId}`);
-  return { ok: `${u.name ?? "Player"} added as ${CLUB_ROLES.find((r) => r.id === role)?.label ?? "Player"}.` };
+  const label = CLUB_ROLES.find((r) => r.id === role)?.label ?? "Player";
+  const cn = await prisma.club.findUnique({ where: { id: clubId }, select: { name: true } });
+  notifyUsers([userId], { title: `🙌 You're in ${cn?.name ?? "the club"}!`, body: role === "PLAYER" ? "Welcome to the squad. Matches, events aur stats sab ek jagah." : `Aap ab club ke ${label} hain. Let's build something big!`, url: `/clubs/${clubId}` });
+  return { ok: `${u.name ?? "Player"} added as ${label}.` };
 }
 
 /** Owner only: set a member's role and permissions. */

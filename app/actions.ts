@@ -8,6 +8,7 @@ import { advanceRound, createIplPlayoffs, relinkPlayoffs, seedPlayoffs } from "@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { notifyUsers } from "@/lib/notify";
 import { AuthError } from "next-auth";
 import { z } from "zod";
 import { auth, hashPassword, signIn, signOut } from "@/auth";
@@ -272,7 +273,14 @@ export async function publishTournament(tournamentId: string): Promise<void> {
   requireDb();
   const user = await requireUser();
   if (!(await isTournamentAdmin(user.id, tournamentId))) return;
-  await prisma.tournament.updateMany({ where: { id: tournamentId, status: "DRAFT" }, data: { status: "REGISTRATION" } });
+  const r = await prisma.tournament.updateMany({ where: { id: tournamentId, status: "DRAFT" }, data: { status: "REGISTRATION" } });
+  if (r.count) {
+    const t = await prisma.tournament.findUnique({ where: { id: tournamentId }, select: { title: true, seriesType: true, clubId: true, club: { select: { name: true } } } });
+    if (t?.clubId) {
+      const fans = await prisma.clubFollow.findMany({ where: { clubId: t.clubId }, select: { userId: true } });
+      notifyUsers(fans.map((f) => f.userId), { title: `🏆 New ${t.seriesType ? "series" : "tournament"}: ${t.title}`, body: `${t.club?.name ?? "Your club"} ne announce kar diya! Teams, fixtures aur format dekho.`, url: `/leagues/${tournamentId}` });
+    }
+  }
   revalidatePath(`/leagues/${tournamentId}`);
   revalidatePath("/leagues");
 }

@@ -188,6 +188,8 @@ model User {
   photoUrl      String?
   /// Same photo with the background removed (made on the phone when the photo is set)
   photoCutUrl   String?
+  /// Fun reminders ("Saturday night = cricket night") on/off
+  notifyTips    Boolean   @default(true)
   /// Secret for the user's fixed live-stream scoreboard link (/overlay/u/<key>)
   overlayKey    String?   @unique
   createdAt     DateTime  @default(now())
@@ -211,6 +213,20 @@ model User {
   streamTokensMade     StreamToken[] @relation("TokenCreator")
   streamTokensUsed     StreamToken[] @relation("TokenRedeemer")
   adminLogs            AdminLog[]
+  pushTokens           PushToken[]
+}
+
+/// Firebase Cloud Messaging token of one phone
+model PushToken {
+  token     String   @id
+  userId    String
+  platform  String   @default("android")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_tokens")
 }
 
 /// Every super-admin action (delete / edit / grant), so nothing happens silently
