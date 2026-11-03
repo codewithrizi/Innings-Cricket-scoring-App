@@ -92,6 +92,10 @@ enum TeamRegistrationStatus {
 enum ClubRole {
   OWNER
   ADMIN
+  MANAGER
+  SCORER
+  CAPTAIN
+  COACH
   PLAYER
 }
 
@@ -602,6 +606,8 @@ model ClubMember {
   displayName  String
   photoUrl     String?
   role         ClubRole         @default(PLAYER)
+  /// Rights the owner gave this member: EDIT_CLUB, MEMBERS, TOURNAMENTS, SCORE
+  permissions  String[]         @default([])
   speciality   PlayerSpeciality @default(ALL_ROUNDER)
   battingStyle BattingStyle     @default(RIGHT_HAND)
   bowlingStyle BowlingStyle     @default(NONE)
@@ -610,6 +616,7 @@ model ClubMember {
   joinedAt     DateTime         @default(now())
 
   @@index([clubId])
+  @@index([userId])
   @@map("club_members")
 }
 

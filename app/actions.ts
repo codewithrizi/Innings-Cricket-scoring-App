@@ -1,5 +1,6 @@
 "use server";
 
+import { CLUB_STAFF_SELECT, clubHas } from "@/lib/club-roles";
 import { isTournamentAdmin } from "@/lib/tournament-admin";
 import { createIplPlayoffs, relinkPlayoffs, seedPlayoffs } from "@/lib/playoffs";
 
@@ -422,6 +423,6 @@ export async function addTeamsBulk(tournamentId: string, _: ActionState, form: F
 
 async function ownedClubId(clubId: string, userId: string): Promise<string | null> {
   if (!clubId) return null;
-  const c = await prisma.club.findUnique({ where: { id: clubId }, select: { ownerId: true } });
-  return c?.ownerId === userId ? clubId : null;
+  const c = await prisma.club.findUnique({ where: { id: clubId }, select: CLUB_STAFF_SELECT });
+  return clubHas(c, userId, "TOURNAMENTS") ? clubId : null;
 }

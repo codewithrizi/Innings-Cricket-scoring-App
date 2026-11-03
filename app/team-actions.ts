@@ -1,6 +1,8 @@
 "use server";
 
 import { isTournamentAdmin } from "@/lib/tournament-admin";
+import { ALL_PERMS, CLUB_STAFF_SELECT, cleanPerms, clubHas } from "@/lib/club-roles";
+import { playerIdKeys } from "@/lib/username";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -129,7 +131,7 @@ const clubSchema = z.object({
   about: z.string().trim().max(300).optional().default(""),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   logo: z.string().nullable(),
-  players: z.array(playerSchema).max(60),
+  players: z.array(playerSchema).max(60).optional().default([]),
 });
 
 export async function saveClub(clubId: string | null, payload: string): Promise<FormResult & { id?: string }> {
@@ -142,34 +144,108 @@ export async function saveClub(clubId: string | null, payload: string): Promise<
     return { error: e instanceof z.ZodError ? e.issues[0]?.message ?? "Check the form" : "Check the form" };
   }
   if (clubId) {
-    const club = await prisma.club.findUnique({ where: { id: clubId } });
-    if (!club || club.ownerId !== userId) return { error: "Only the club owner can edit it." };
+    const club = await prisma.club.findUnique({ where: { id: clubId }, select: CLUB_STAFF_SELECT });
+    if (!clubHas(club, userId, "EDIT_CLUB")) return { error: "Only the club owner, or a member allowed to edit the club, can change it." };
   }
   const logoUrl = await storeImage(data.logo, "clubs");
-  const players = await Promise.all(data.players.map(async (p) => ({ ...p, photoUrl: await storeImage(p.photo, "players") })));
+  const details = { name: data.name, city: data.city, about: data.about || null, primaryColor: data.color, ...(logoUrl || !data.logo ? { logoUrl } : {}) };
 
-  const id =
-    clubId ??
-    (
-      await prisma.club.create({
-        data: { name: data.name, slug: `${slugify(data.name)}-${secureToken(3).toLowerCase()}`, city: data.city, about: data.about || null, primaryColor: data.color, logoUrl, ownerId: userId },
-      })
-    ).id;
-
-  const existing = await prisma.clubMember.findMany({ where: { clubId: id }, select: { id: true } });
-  const keepIds = new Set(players.filter((p) => p.id).map((p) => p.id!));
-  await prisma.$transaction([
-    prisma.club.update({ where: { id }, data: { name: data.name, city: data.city, about: data.about || null, primaryColor: data.color, logoUrl } }),
-    prisma.clubMember.deleteMany({ where: { id: { in: existing.map((e) => e.id).filter((x) => !keepIds.has(x)) } } }),
-    ...players.map((p) =>
-      p.id && keepIds.has(p.id)
-        ? prisma.clubMember.update({ where: { id: p.id }, data: { displayName: p.name, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle } })
-        : prisma.clubMember.create({ data: { clubId: id, displayName: p.name, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle } }),
-    ),
-  ]);
-  revalidatePath(`/clubs/${id}`);
+  if (clubId) {
+    await prisma.club.update({ where: { id: clubId }, data: details });
+  } else {
+    const me = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, photoUrl: true, image: true, playingRole: true, battingStyle: true, bowlingStyle: true } });
+    const club = await prisma.club.create({
+      data: {
+        ...details,
+        slug: `${slugify(data.name)}-${secureToken(3).toLowerCase()}`,
+        ownerId: userId,
+        // The person who creates the club joins it as its owner
+        members: {
+          create: {
+            userId,
+            displayName: me?.name ?? "Club owner",
+            photoUrl: me?.photoUrl ?? me?.image ?? null,
+            role: "OWNER",
+            permissions: [...ALL_PERMS],
+            ...(me?.playingRole ? { speciality: me.playingRole } : {}),
+            ...(me?.battingStyle ? { battingStyle: me.battingStyle } : {}),
+            ...(me?.bowlingStyle ? { bowlingStyle: me.bowlingStyle } : {}),
+          },
+        },
+      },
+    });
+    clubId = club.id;
+  }
+  revalidatePath(`/clubs/${clubId}`);
   revalidatePath("/clubs");
-  return { ok: "Club saved.", id };
+  return { ok: "Club saved.", id: clubId };
+}
+
+// ── Club members: roles and permissions (owner decides) ─────────────────────────
+
+const roleSchema = z.enum(["ADMIN", "MANAGER", "SCORER", "CAPTAIN", "COACH", "PLAYER"]);
+
+async function clubForMembers(clubId: string) {
+  return prisma.club.findUnique({ where: { id: clubId }, select: CLUB_STAFF_SELECT });
+}
+
+/** Add a member by username / Player ID. Owner, or members with "Manage members". New members join as Player. */
+export async function addClubMember(clubId: string, rawCode: string): Promise<FormResult> {
+  if (!hasDatabase) return { error: "Database is not connected yet." };
+  const me = await requireUserId();
+  const club = await clubForMembers(clubId);
+  if (!clubHas(club, me, "MEMBERS")) return { error: "Only the club owner, or a member allowed to manage members, can add people." };
+  const keys = playerIdKeys(rawCode);
+  if (keys.length === 0) return { error: "Type the player's username, for example @username" };
+  const u = await prisma.user.findFirst({ where: { playerCode: { in: keys } }, select: { id: true, name: true, photoUrl: true, image: true, playingRole: true, battingStyle: true, bowlingStyle: true } });
+  if (!u) return { error: `No player found with username ${rawCode.trim()}.` };
+  const dup = await prisma.clubMember.findFirst({ where: { clubId, userId: u.id }, select: { id: true } });
+  if (dup) return { error: `${u.name ?? "This player"} is already in the club.` };
+  await prisma.clubMember.create({
+    data: {
+      clubId,
+      userId: u.id,
+      displayName: u.name ?? "Player",
+      photoUrl: u.photoUrl ?? u.image ?? null,
+      role: "PLAYER",
+      permissions: [],
+      ...(u.playingRole ? { speciality: u.playingRole } : {}),
+      ...(u.battingStyle ? { battingStyle: u.battingStyle } : {}),
+      ...(u.bowlingStyle ? { bowlingStyle: u.bowlingStyle } : {}),
+    },
+  });
+  revalidatePath(`/clubs/${clubId}`);
+  return { ok: `${u.name ?? "Player"} added to the club.` };
+}
+
+/** Owner only: set a member's role and permissions. */
+export async function setClubMemberAccess(memberId: string, role: string, permissions: string[]): Promise<FormResult> {
+  if (!hasDatabase) return { error: "Database is not connected yet." };
+  const me = await requireUserId();
+  const m = await prisma.clubMember.findUnique({ where: { id: memberId }, select: { clubId: true, role: true, userId: true, club: { select: { ownerId: true } } } });
+  if (!m) return { error: "Member not found." };
+  if (m.club.ownerId !== me) return { error: "Only the club owner can give roles and permissions." };
+  if (m.role === "OWNER" || m.userId === m.club.ownerId) return { error: "The owner always has every permission." };
+  const r = roleSchema.safeParse(role);
+  if (!r.success) return { error: "Pick a role." };
+  await prisma.clubMember.update({ where: { id: memberId }, data: { role: r.data, permissions: cleanPerms(permissions) } });
+  revalidatePath(`/clubs/${m.clubId}`);
+  return { ok: "Saved." };
+}
+
+/** Remove a member. Owner, or members with "Manage members" (they cannot remove the owner or other staff). */
+export async function removeClubMember(memberId: string): Promise<FormResult> {
+  if (!hasDatabase) return { error: "Database is not connected yet." };
+  const me = await requireUserId();
+  const m = await prisma.clubMember.findUnique({ where: { id: memberId }, select: { clubId: true, role: true, userId: true, permissions: true } });
+  if (!m) return { error: "Member not found." };
+  const club = await clubForMembers(m.clubId);
+  if (!clubHas(club, me, "MEMBERS")) return { error: "You can't remove members from this club." };
+  if (m.role === "OWNER" || m.userId === club?.ownerId) return { error: "The club owner can't be removed." };
+  if (club?.ownerId !== me && m.permissions.length > 0) return { error: "Only the owner can remove a member who has permissions." };
+  await prisma.clubMember.delete({ where: { id: memberId } });
+  revalidatePath(`/clubs/${m.clubId}`);
+  return { ok: "Member removed." };
 }
 
 // ── Scoring access: captain (or admin) chooses who can score the team's matches ──

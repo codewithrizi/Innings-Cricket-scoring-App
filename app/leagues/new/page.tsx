@@ -20,7 +20,7 @@ export default async function NewLeaguePage({ searchParams }: { searchParams: Pr
   }
   const user = await getSessionUser();
   if (!user) redirect("/login?next=/leagues/new");
-  const clubs = await prisma.club.findMany({ where: { ownerId: user.id }, orderBy: { createdAt: "desc" }, select: { id: true, name: true, city: true } });
+  const clubs = await prisma.club.findMany({ where: { OR: [{ ownerId: user.id }, { members: { some: { userId: user.id, permissions: { has: "TOURNAMENTS" } } } }] }, orderBy: { createdAt: "desc" }, select: { id: true, name: true, city: true } });
   const picked = club && clubs.some((c) => c.id === club) ? club : null;
   return (
     <div>

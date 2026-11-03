@@ -15,7 +15,7 @@ export default async function NewClubPage({ searchParams }: { searchParams: Prom
   return (
     <div>
       <PageHeader title="Create club" subtitle={next === "/leagues/new" ? "Step 1: your club. Step 2: the tournament" : undefined} back="/clubs" />
-      <ClubForm next={next === "/leagues/new" ? "tournament" : null} clubId={null} initial={{ name: "", city: "", about: "", color: "#12A150", logo: null, players: [] }} />
+      <ClubForm next={next === "/leagues/new" ? "tournament" : null} clubId={null} initial={{ name: "", city: "", about: "", color: "#12A150", logo: null }} />
     </div>
   );
 }

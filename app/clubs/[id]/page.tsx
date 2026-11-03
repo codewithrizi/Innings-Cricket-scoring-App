@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { BarChart3, CalendarDays, Info, MapPin, Pencil, Plus, Radio, Settings, Shield, Trophy, Users } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
-import RosterList from "@/components/RosterList";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
 import { tournamentLeaders, type Leader } from "@/lib/tournament-leaders";
 import { toggleFollowClub } from "@/app/team-actions";
+import ClubTabs, { type ClubTab } from "@/components/ClubTabs";
+import { AddMember, MemberItem, type MemberRow } from "@/components/ClubMembers";
+import { cleanPerms, clubHas, type ClubRoleId } from "@/lib/club-roles";
 import type { LiveSummary } from "@/lib/live-summary";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +31,7 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
     where: { id },
     include: {
       owner: { select: { name: true } },
-      members: { orderBy: { joinedAt: "asc" } },
+      members: { orderBy: { joinedAt: "asc" }, include: { user: { select: { playerCode: true } } } },
       tournaments: { orderBy: { createdAt: "desc" }, select: { id: true, title: true, status: true, format: true, startDate: true, endDate: true, _count: { select: { teams: true } } } },
       teams: { orderBy: { createdAt: "desc" }, select: { id: true, name: true, shortName: true, logoUrl: true, primaryColor: true, code: true } },
       _count: { select: { followers: true } },
@@ -37,6 +39,10 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
   });
   if (!club) notFound();
   const isOwner = user?.id === club.ownerId;
+  const staff = { ownerId: club.ownerId, members: club.members.map((m) => ({ userId: m.userId, permissions: m.permissions })) };
+  const canEdit = clubHas(staff, user?.id, "EDIT_CLUB");
+  const canMembers = clubHas(staff, user?.id, "MEMBERS");
+  const canRun = clubHas(staff, user?.id, "TOURNAMENTS");
   const following = user ? !!(await prisma.clubFollow.findUnique({ where: { clubId_userId: { clubId: id, userId: user.id } } })) : false;
 
   // The tournament the club is running now (or the most recent one)
@@ -64,70 +70,9 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
   const matchList = [...liveNow, ...upcoming.slice(0, Math.max(2, 5 - liveNow.length)), ...results.slice(0, 2)].slice(0, 6);
   const hasLeaders = !!leaders && (leaders.runs.length > 0 || leaders.wickets.length > 0);
 
-  const shortcuts = [
-    { href: "#matches", label: "Matches", icon: CalendarDays },
-    { href: "#tournaments", label: "Events", icon: Trophy },
-    { href: "#stats", label: "Stats", icon: BarChart3 },
-    { href: "#teams", label: "Teams", icon: Shield },
-    { href: "#players", label: "Players", icon: Users },
-    { href: "#about", label: "About", icon: Info },
-  ];
-
-  return (
-    <div className="pb-8">
-      <PageHeader
-        title={club.name}
-        subtitle={club.city}
-        back="/clubs"
-        action={
-          isOwner ? (
-            <Link href={`/clubs/${id}/edit`} aria-label="Club settings" className="rounded-full p-2 text-white/90 active:bg-white/10">
-              <Settings size={20} />
-            </Link>
-          ) : undefined
-        }
-      >
-        <div className="mt-4 flex items-center gap-4">
-          {club.logoUrl ? (
-            <img src={club.logoUrl} alt="" className="h-20 w-20 shrink-0 rounded-2xl bg-white object-cover ring-2 ring-white/30" />
-          ) : (
-            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl text-white ring-2 ring-white/30" style={{ background: club.primaryColor }}>
-              <Shield size={34} />
-            </span>
-          )}
-          <div className="min-w-0">
-            <p className="flex items-center gap-1 text-[13px] text-white/70">
-              <MapPin size={12} /> {club.city} · {club._count.followers} follower{club._count.followers === 1 ? "" : "s"}
-            </p>
-            <p className="text-[13px] text-white/60">Run by {club.owner.name ?? "club owner"}</p>
-            <div className="mt-2.5 flex gap-2">
-              {user ? (
-                <form action={toggleFollowClub.bind(null, id)}>
-                  <button className={`flex h-9 items-center rounded-xl px-4 text-[14px] font-bold ${following ? "bg-amberx text-ink" : "bg-white text-navy"}`}>{following ? "Following" : "Follow"}</button>
-                </form>
-              ) : (
-                <Link href={`/login?next=/clubs/${id}`} className="flex h-9 items-center rounded-xl bg-white px-4 text-[14px] font-bold text-navy">
-                  Follow
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <nav aria-label="Club sections" className="mt-5 grid grid-cols-6 gap-1">
-          {shortcuts.map(({ href, label, icon: Icon }) => (
-            <a key={href} href={href} className="flex flex-col items-center gap-1.5 text-[11px] font-semibold text-white/85">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full text-amberx ring-2 ring-inset ring-amberx/80">
-                <Icon size={19} />
-              </span>
-              {label}
-            </a>
-          ))}
-        </nav>
-      </PageHeader>
-
+  const STATS = current && (
+    <>
       {/* ── Current tournament with leaders ── */}
-      {current && (
         <section id="stats" className="metal-card m-4 scroll-mt-4 p-4">
           <Link href={`/leagues/${current.id}`} className="flex items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amberx text-ink">
@@ -163,10 +108,11 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
             Points table and all matches
           </Link>
         </section>
-      )}
-
+    </>
+  );
+  const MATCHES = current && (
+    <>
       {/* ── Tournament matches ── */}
-      {current && (
         <section id="matches" className="m-4 scroll-mt-4">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-[16px] font-bold text-ink">Tournament matches</h2>
@@ -216,27 +162,13 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
             </div>
           )}
         </section>
-      )}
-
-      {club.about && (
-        <section id="about" className="metal-card m-4 scroll-mt-4 p-4">
-          <h2 className="text-[16px] font-bold text-ink">About</h2>
-          <p className="mt-1 text-[14px] text-ink-2">{club.about}</p>
-        </section>
-      )}
-
-      {isOwner && (
-        <div className="px-4">
-          <Link href={`/clubs/${id}/edit`} className="btn-primary w-full">
-            <Pencil size={17} /> Edit club & players
-          </Link>
-        </div>
-      )}
-
+    </>
+  );
+  const TOURNAMENTS = (
       <section id="tournaments" className="metal-card m-4 scroll-mt-4">
         <div className="flex items-center justify-between px-4 pt-4">
           <h2 className="text-[16px] font-bold text-ink">Tournaments</h2>
-          {isOwner && (
+          {canRun && (
             <Link href={`/leagues/new?club=${id}`} className="flex items-center gap-1 text-[13px] font-semibold text-link">
               <Plus size={14} /> New tournament
             </Link>
@@ -262,11 +194,12 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
           </ul>
         )}
       </section>
-
+  );
+  const TEAMS = (
       <section id="teams" className="metal-card m-4 scroll-mt-4">
         <div className="flex items-center justify-between px-4 pt-4">
           <h2 className="text-[16px] font-bold text-ink">Club teams</h2>
-          {isOwner && (
+          {canRun && (
             <Link href={`/squads/new?club=${id}`} className="flex items-center gap-1 text-[13px] font-semibold text-link">
               <Plus size={14} /> New team
             </Link>
@@ -288,14 +221,113 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
           </ul>
         )}
       </section>
+  );
+  const memberRows: MemberRow[] = club.members.map((m) => ({
+    id: m.id,
+    name: m.displayName,
+    photo: m.photoUrl,
+    code: m.user?.playerCode ?? null,
+    role: (m.userId && m.userId === club.ownerId ? "OWNER" : m.role) as ClubRoleId,
+    permissions: cleanPerms(m.permissions),
+    isOwner: !!m.userId && m.userId === club.ownerId,
+  }));
+  const empty = (text: string) => <p className="metal-card m-4 p-4 text-[13px] text-steel-500">{text}</p>;
 
-      <section id="players" className="metal-card m-4 scroll-mt-4">
-        <div className="flex items-center justify-between px-4 pt-4">
-          <h2 className="text-[16px] font-bold text-ink">Players</h2>
-          <span className="text-[13px] text-steel-500">{club.members.length}</span>
+  const tabs: ClubTab[] = [
+    {
+      id: "matches",
+      label: "Matches",
+      icon: <CalendarDays size={19} />,
+      content: current ? <div className="pt-1">{MATCHES}</div> : empty(canRun ? "No tournament yet. Create one from Events." : "Matches show here once the club runs a tournament."),
+    },
+    { id: "events", label: "Events", icon: <Trophy size={19} />, content: TOURNAMENTS },
+    { id: "stats", label: "Stats", icon: <BarChart3 size={19} />, content: current ? STATS : empty("Top run scorer and top wicket taker show here once the club's tournament matches are scored.") },
+    { id: "teams", label: "Teams", icon: <Shield size={19} />, content: TEAMS },
+    {
+      id: "members",
+      label: "Members",
+      icon: <Users size={19} />,
+      content: (
+        <section className="metal-card m-4">
+          <div className="flex items-center justify-between px-4 pb-2 pt-4">
+            <h2 className="text-[16px] font-bold text-ink">Members</h2>
+            <span className="text-[13px] text-steel-500">{memberRows.length}</span>
+          </div>
+          {canMembers && <AddMember clubId={id} />}
+          {isOwner && <p className="px-4 pt-3 text-[12px] text-steel-500">Tap ▾ next to a member to give a role and choose what they can do.</p>}
+          <ul className="divide-y divide-black/[0.06]">
+            {memberRows.map((m) => (
+              <MemberItem key={m.id} m={m} canEditAccess={isOwner} canRemove={canMembers} />
+            ))}
+          </ul>
+        </section>
+      ),
+    },
+    {
+      id: "about",
+      label: "About",
+      icon: <Info size={19} />,
+      content: (
+        <section className="metal-card m-4 space-y-3 p-4">
+          <h2 className="text-[16px] font-bold text-ink">About</h2>
+          <p className="text-[14px] text-ink-2">{club.about || "No description yet."}</p>
+          <p className="flex items-center gap-1.5 text-[13px] text-steel-500">
+            <MapPin size={13} /> {club.city}
+          </p>
+          <p className="text-[13px] text-steel-500">Owner: {club.owner.name ?? "club owner"}</p>
+          {canEdit && (
+            <Link href={`/clubs/${id}/edit`} className="btn-primary w-full">
+              <Pencil size={17} /> Edit club details
+            </Link>
+          )}
+        </section>
+      ),
+    },
+  ];
+
+  return (
+    <div className="pb-8">
+      <PageHeader
+        title={club.name}
+        subtitle={club.city}
+        back="/clubs"
+        action={
+          canEdit ? (
+            <Link href={`/clubs/${id}/edit`} aria-label="Club settings" className="rounded-full p-2 text-white/90 active:bg-white/10">
+              <Settings size={20} />
+            </Link>
+          ) : undefined
+        }
+      >
+        <div className="mt-4 flex items-center gap-4">
+          {club.logoUrl ? (
+            <img src={club.logoUrl} alt="" className="h-20 w-20 shrink-0 rounded-2xl bg-white object-cover ring-2 ring-white/30" />
+          ) : (
+            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl text-white ring-2 ring-white/30" style={{ background: club.primaryColor }}>
+              <Shield size={34} />
+            </span>
+          )}
+          <div className="min-w-0">
+            <p className="flex items-center gap-1 text-[13px] text-white/70">
+              <MapPin size={12} /> {club.city} · {club._count.followers} follower{club._count.followers === 1 ? "" : "s"}
+            </p>
+            <p className="text-[13px] text-white/60">Run by {club.owner.name ?? "club owner"}</p>
+            <div className="mt-2.5 flex gap-2">
+              {user ? (
+                <form action={toggleFollowClub.bind(null, id)}>
+                  <button className={`flex h-9 items-center rounded-xl px-4 text-[14px] font-bold ${following ? "bg-amberx text-ink" : "bg-white text-navy"}`}>{following ? "Following" : "Follow"}</button>
+                </form>
+              ) : (
+                <Link href={`/login?next=/clubs/${id}`} className="flex h-9 items-center rounded-xl bg-white px-4 text-[14px] font-bold text-navy">
+                  Follow
+                </Link>
+              )}
+            </div>
+          </div>
         </div>
-        <RosterList players={club.members.map((p) => ({ id: p.id, name: p.displayName, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, tag: p.role === "OWNER" ? "(C)" : null }))} />
-      </section>
+
+      </PageHeader>
+      <ClubTabs tabs={tabs} initial={current ? "matches" : "members"} />
     </div>
   );
 }

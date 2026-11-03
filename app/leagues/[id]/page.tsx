@@ -1,3 +1,4 @@
+import { CLUB_STAFF_SELECT } from "@/lib/club-roles";
 import { PLAYOFF_ORDER, STAGE_LABEL, matchName } from "@/lib/stages";
 import AddMatchForm from "@/components/AddMatchForm";
 import TournamentStatsView from "@/components/TournamentStatsView";
@@ -46,7 +47,7 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
       teams: { orderBy: { seed: "asc" }, include: { captain: { select: { name: true } }, squad: { where: { isActive: true }, orderBy: { joinedAt: "asc" } } } },
       matches: { orderBy: { matchNumber: "asc" }, include: { innings: { orderBy: { number: "asc" } } } },
       liveMatches: { select: { id: true, fixtureId: true, status: true, summary: true } },
-      club: { select: { id: true, name: true, ownerId: true } },
+      club: { select: { id: true, name: true, ...CLUB_STAFF_SELECT } },
     },
   });
   if (!t) notFound();

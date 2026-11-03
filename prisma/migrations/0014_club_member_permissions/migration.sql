@@ -1,0 +1,1 @@
+ALTER TABLE "club_members" ADD COLUMN IF NOT EXISTS "permissions" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];

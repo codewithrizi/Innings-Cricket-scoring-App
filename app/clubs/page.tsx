@@ -16,7 +16,7 @@ export default async function ClubsPage({ searchParams }: { searchParams: Promis
     ? await prisma.club.findMany({
         where: {
           ...(term ? { OR: [{ name: { contains: term, mode: "insensitive" as const } }, { city: { contains: term, mode: "insensitive" as const } }] } : {}),
-          ...(mine && user ? { ownerId: user.id } : {}),
+          ...(mine && user ? { OR: [{ ownerId: user.id }, { members: { some: { userId: user.id } } }] } : {}),
         },
         orderBy: { createdAt: "desc" },
         take: 50,

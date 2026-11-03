@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import ClubForm from "@/components/ClubForm";
+import { clubHas } from "@/lib/club-roles";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
 
@@ -12,9 +13,9 @@ export default async function EditClubPage({ params }: { params: Promise<{ id: s
   if (!hasDatabase) return <DbNotice />;
   const user = await getSessionUser();
   if (!user) redirect(`/login?next=/clubs/${id}/edit`);
-  const club = await prisma.club.findUnique({ where: { id }, include: { members: { orderBy: { joinedAt: "asc" } } } });
+  const club = await prisma.club.findUnique({ where: { id }, include: { members: { where: { userId: { not: null }, NOT: { permissions: { isEmpty: true } } }, select: { userId: true, permissions: true } } } });
   if (!club) notFound();
-  if (club.ownerId !== user.id) redirect(`/clubs/${id}`);
+  if (!clubHas(club, user.id, "EDIT_CLUB")) redirect(`/clubs/${id}`);
   return (
     <div>
       <PageHeader title="Edit club" subtitle={club.name} back={`/clubs/${id}`} />
@@ -26,7 +27,6 @@ export default async function EditClubPage({ params }: { params: Promise<{ id: s
           about: club.about ?? "",
           color: club.primaryColor,
           logo: club.logoUrl,
-          players: club.members.map((p) => ({ key: p.id, id: p.id, name: p.displayName, photo: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle })),
         }}
       />
     </div>

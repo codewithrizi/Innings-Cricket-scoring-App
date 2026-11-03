@@ -1,3 +1,4 @@
+import { CLUB_STAFF_SELECT } from "@/lib/club-roles";
 import { adminOf } from "@/lib/tournament-admin";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -28,7 +29,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
   const team = await prisma.tournamentTeam.findUnique({
     where: { id },
     include: {
-      tournament: { select: { id: true, title: true, organizerId: true, club: { select: { ownerId: true } } } },
+      tournament: { select: { id: true, title: true, organizerId: true, club: { select: CLUB_STAFF_SELECT } } },
       captain: { select: { name: true } },
       squad: { where: { isActive: true }, orderBy: [{ role: "asc" }, { joinedAt: "asc" }] },
     },

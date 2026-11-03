@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Save } from "lucide-react";
 import ImagePick from "@/components/ImagePick";
-import RosterEditor, { type PlayerDraft } from "@/components/RosterEditor";
 import { saveClub } from "@/app/team-actions";
 
 const COLORS = ["#12A150", "#1A6FE0", "#C81E3A", "#F5B700", "#7C3AED", "#E0479E", "#0E9AA7", "#111827"];
@@ -15,7 +14,6 @@ export interface ClubInitial {
   about: string;
   color: string;
   logo: string | null;
-  players: PlayerDraft[];
 }
 
 export default function ClubForm({ clubId, initial, next }: { clubId: string | null; initial: ClubInitial; next?: "tournament" | null }) {
@@ -25,7 +23,7 @@ export default function ClubForm({ clubId, initial, next }: { clubId: string | n
   const [pending, start] = useTransition();
   const save = () =>
     start(async () => {
-      const res = await saveClub(clubId, JSON.stringify({ ...f, players: f.players.map(({ key: _k, ...p }) => p) }));
+      const res = await saveClub(clubId, JSON.stringify(f));
       if (res?.error) return setMsg(res.error);
       if (res?.id) router.push(next === "tournament" ? `/leagues/new?club=${res.id}` : `/clubs/${res.id}`);
     });
@@ -46,13 +44,7 @@ export default function ClubForm({ clubId, initial, next }: { clubId: string | n
           ))}
         </div>
       </section>
-      <section className="metal-card p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <p className="text-[15px] font-bold text-ink">Players</p>
-          <span className="text-[12px] text-steel-500">{f.players.length} added</span>
-        </div>
-        <RosterEditor players={f.players} onChange={(players) => setF({ ...f, players })} />
-      </section>
+      {!clubId && <p className="px-1 text-[13px] text-steel-500">You join the club as its owner. Add members and give them roles from the club page after it is created.</p>}
       {msg && <p className="rounded-xl bg-leather/10 px-4 py-3 text-[14px] text-leather">{msg}</p>}
       <button type="button" disabled={pending} onClick={save} className="btn-primary w-full">
         <Save size={17} /> {pending ? "Saving…" : clubId ? "Save club" : "Create club"}

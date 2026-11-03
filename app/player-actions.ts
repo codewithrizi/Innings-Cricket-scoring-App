@@ -1,5 +1,6 @@
 "use server";
 
+import { CLUB_STAFF_SELECT, clubHas } from "@/lib/club-roles";
 import { isTournamentAdmin } from "@/lib/tournament-admin";
 
 import { redirect } from "next/navigation";
@@ -117,8 +118,8 @@ export async function saveSquad(teamId: string | null, payload: string): Promise
   }
   let clubId: string | null = null;
   if (d.clubId) {
-    const c = await prisma.club.findUnique({ where: { id: d.clubId }, select: { ownerId: true } });
-    if (c?.ownerId === me) clubId = d.clubId;
+    const c = await prisma.club.findUnique({ where: { id: d.clubId }, select: CLUB_STAFF_SELECT });
+    if (clubHas(c, me, "TOURNAMENTS", "EDIT_CLUB")) clubId = d.clubId;
   }
   // A linked account may only appear once per team
   const seen = new Set<string>();
