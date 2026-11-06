@@ -10,6 +10,7 @@ import SplashIntro from "@/components/SplashIntro";
 import ErrorReporter from "@/components/ErrorReporter";
 import AppAuthBridge from "@/components/AppAuthBridge";
 import PushBridge from "@/components/PushBridge";
+import SyncBridge from "@/components/SyncBridge";
 
 export const metadata: Metadata = {
   title: { default: "Innings — Cricket Scoring", template: "%s · Innings" },
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ErrorReporter />
         <AppAuthBridge />
         <PushBridge />
+        <SyncBridge />
         <SplashIntro />
         {/* Status bar backdrop while scrolling (body padding keeps content below it) */}
         <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[55] bg-navy" style={{ height: "var(--top-inset)" }} />

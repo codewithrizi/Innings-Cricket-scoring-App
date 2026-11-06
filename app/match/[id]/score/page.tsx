@@ -15,6 +15,7 @@ import { BallDot, ScoreBand, ScoreTables, WinMeter } from "@/components/LiveScor
 import { useTeamRecords } from "@/hooks/useTeamRecords";
 import { useSpeech } from "@/hooks/useSpeech";
 import { useMatchChannel } from "@/hooks/useMatchChannel";
+import { useSyncState } from "@/hooks/useSyncState";
 import { calloutFor, type CommentaryLang } from "@/lib/commentary";
 import CommentaryFeed from "@/components/CommentaryFeed";
 import { HANDED_OVER_EVENT, loadMatch, newScorerKey, saveMatch, syncLive, type StoredMatch } from "@/lib/local-matches";
@@ -183,6 +184,7 @@ export default function ScoreMatchPage() {
 
   const storedRef = useRef(stored);
   storedRef.current = stored;
+  const { sync, online, stuck } = useSyncState(matchId);
   const { publish, connected, viewers } = useMatchChannel(matchId, "scorer", () =>
     storedRef.current ? { setup: storedRef.current.setup, events: storedRef.current.events, sentAt: Date.now() } : null,
   );
@@ -304,13 +306,17 @@ export default function ScoreMatchPage() {
         <div className="min-w-0 flex-1">
           <p className="truncate text-[16px] font-bold">{state.setup.title}</p>
           <p className="flex items-center gap-1.5 text-[11px] text-white/60">
-            {connected ? (
+            {!online || stuck ? (
+              <>
+                <span className="h-1.5 w-1.5 rounded-full bg-amberx" /> {online ? "Weak internet · saved on this phone, uploading…" : "No internet · saved on this phone, uploads when online"}
+              </>
+            ) : connected ? (
               <>
                 <span className="h-1.5 w-1.5 animate-livepulse rounded-full bg-[#FF5A6E]" /> Live · <Eye size={11} /> {viewers} watching
               </>
             ) : (
               <>
-                <Radio size={11} /> Saved on this phone
+                <Radio size={11} /> {sync === "uploading" ? "Uploading…" : "Saved online"}
               </>
             )}
           </p>
