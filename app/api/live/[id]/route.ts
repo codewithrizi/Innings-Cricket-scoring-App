@@ -11,21 +11,48 @@ import { notifyFixture, notifyUsers } from "@/lib/notify";
 import { playerOfMatch } from "@/lib/awards";
 import { careerNumbers } from "@/lib/badges-db";
 import { newBadges } from "@/lib/badges";
+import { getFlags } from "@/lib/feature-flags";
 
 export const dynamic = "force-dynamic";
 
 const sha = (v: string) => createHash("sha256").update(v).digest("hex");
 
 /** Public snapshot — anyone can follow a match without signing in. */
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!hasDatabase) return NextResponse.json({ error: "Database not connected" }, { status: 503 });
+  const q = new URL(req.url).searchParams;
+  const have = Number(q.get("have") ?? "-1");
+  const ch = q.get("h"), csh = q.get("sh");
+
+  // Light polling (overlay, spectators): the database only sends what's new.
+  //  - nothing changed → tiny "same" reply
+  //  - new balls only → just those balls
+  //  - anything else (undo, setup edit) → the full match
+  if (Number.isInteger(have) && have >= 0 && ch && csh) {
+    const rows = await prisma.$queryRaw<{ status: string; at: Date; sh: string; eh: string; n: number; ph: string | null }[]>`
+      select status, "updatedAt" as at, md5(setup::text) as sh, md5(events::text) as eh, jsonb_array_length(events)::int as n,
+        (select md5(coalesce(jsonb_agg(e order by o), '[]'::jsonb)::text) from jsonb_array_elements(events) with ordinality t(e, o) where o <= ${have}) as ph
+      from live_matches where id = ${id}`;
+    const r = rows[0];
+    if (!r || r.status === "RESET") return NextResponse.json({ error: "Match not found" }, { status: 404 });
+    const noStore = { headers: { "Cache-Control": "no-store" } };
+    if (r.eh === ch && r.sh === csh) return NextResponse.json({ same: true }, noStore);
+    if (r.sh === csh && r.ph === ch && r.n >= have) {
+      const tail = await prisma.$queryRaw<{ ev: unknown[] | null }[]>`
+        select (select jsonb_agg(e order by o) from jsonb_array_elements(events) with ordinality t(e, o) where o > ${have}) as ev
+        from live_matches where id = ${id}`;
+      return NextResponse.json({ delta: true, from: have, events: tail[0]?.ev ?? [], sentAt: r.at.getTime(), h: r.eh }, noStore);
+    }
+  }
+
   const m = await prisma.liveMatch.findUnique({
     where: { id },
     select: { id: true, setup: true, events: true, status: true, updatedAt: true, tournament: { select: { id: true, title: true } } },
   });
   if (!m || m.status === "RESET") return NextResponse.json({ error: "Match not found" }, { status: 404 });
-  return NextResponse.json({ setup: m.setup, events: m.events, sentAt: m.updatedAt.getTime(), tournament: m.tournament }, { headers: { "Cache-Control": "no-store" } });
+  const hs = await prisma.$queryRaw<{ sh: string; eh: string }[]>`select md5(setup::text) as sh, md5(events::text) as eh from live_matches where id = ${id}`;
+  return NextResponse.json({ setup: m.setup, events: m.events, sentAt: m.updatedAt.getTime(), tournament: m.tournament, h: hs[0]?.eh ?? null, sh: hs[0]?.sh ?? null }, { headers: { "Cache-Control": "no-store" } });
 }
 
 interface PutBody {
@@ -113,13 +140,14 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     await applyPlayerStats(state);
     const potm = playerOfMatch({ id, status: "COMPLETED", setup: body.setup, events: body.events });
     await prisma.liveMatch.update({ where: { id }, data: { ratedAt: new Date(), ratingDelta, potm: potm ? (potm as unknown as object) : undefined } });
-    if (potm?.userId) notifyUsers([potm.userId], { title: "⭐ Player of the Match!", body: `${potm.line} in ${data.teamAShort} vs ${data.teamBShort}. Apna poster bana ke share karo!`, url: `/match/${id}/share` });
+    const flags = await getFlags();
+    if (potm?.userId && flags.potm) notifyUsers([potm.userId], { title: "⭐ Player of the Match!", body: `${potm.line} in ${data.teamAShort} vs ${data.teamBShort}. Apna poster bana ke share karo!`, url: `/match/${id}/share` });
     const after = await careerNumbers(linked).catch(() => new Map());
     for (const uid of linked) {
       const b0 = before.get(uid), a0 = after.get(uid);
       if (!b0 || !a0) continue;
       const fresh = newBadges(b0, a0);
-      if (fresh.length) notifyUsers([uid], { title: `🏅 New badge: ${fresh[0].title}!`, body: fresh.length > 1 ? `You unlocked ${fresh.length} badges. See them on your profile.` : `${fresh[0].desc}. See all your badges on your profile.`, url: "/account#badges" });
+      if (fresh.length && flags.badges) notifyUsers([uid], { title: `🏅 New badge: ${fresh[0].title}!`, body: fresh.length > 1 ? `You unlocked ${fresh.length} badges. See them on your profile.` : `${fresh[0].desc}. See all your badges on your profile.`, url: "/account#badges" });
     }
   }
   return NextResponse.json({ ok: true, status: data.status });

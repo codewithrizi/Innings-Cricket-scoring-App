@@ -11,6 +11,8 @@ import MatchGraphs from "@/components/MatchGraphs";
 import RateGraph from "@/components/RateGraph";
 import { RATES_ENABLED } from "@/lib/odds";
 import { matchPerformers } from "@/lib/awards";
+import { useFeatures } from "@/lib/use-features";
+import { livePoller } from "@/lib/live-poll";
 import OddsPanel from "@/components/OddsPanel";
 import MatchPrefsPanel from "@/components/MatchPrefsSheet";
 import { BallDot, ScoreBand, ScoreTables, WinMeter } from "@/components/LiveScore";
@@ -55,19 +57,17 @@ export default function LiveMatchPage() {
   // Database fallback: works on any device even when the realtime socket is quiet.
   useEffect(() => {
     let alive = true;
+    const poller = livePoller(id);
     const pull = async () => {
       try {
-        const r = await fetch(`/api/live/${encodeURIComponent(id)}`, { cache: "no-store" });
-        if (r.status === 404) {
+        const j = await poller.poll();
+        if (j === "missing") {
           if (alive) setNotFound(true);
           return;
         }
-        if (r.ok) {
-          const j = (await r.json()) as MatchSnapshot;
-          if (alive) {
-            setNotFound(false);
-            setRemote(j);
-          }
+        if (j && alive) {
+          setNotFound(false);
+          setRemote(j as MatchSnapshot);
         }
       } catch {
         /* offline */
@@ -96,7 +96,9 @@ export default function LiveMatchPage() {
   }, [source]);
 
   const records = useTeamRecords(state?.setup);
-  const potm = useMemo(() => (source && state?.phase === "COMPLETED" ? (matchPerformers({ id, status: "COMPLETED", setup: source.setup, events: source.events }, 1)[0] ?? null) : null), [source, state, id]);
+  const feat = useFeatures();
+  const canShare = !!feat && (feat.scorecardShare || feat.potm);
+  const potm = useMemo(() => (feat?.potm && source && state?.phase === "COMPLETED" ? (matchPerformers({ id, status: "COMPLETED", setup: source.setup, events: source.events }, 1)[0] ?? null) : null), [feat, source, state, id]);
 
   // Celebrate each new delivery as it arrives.
   const lastSeq = useRef<string | null>(null);
@@ -153,9 +155,11 @@ export default function LiveMatchPage() {
               <Languages size={15} /> {lang === "en" ? "EN" : "UR"}
             </span>
           </button>
-          <Link href={`/match/${id}/share`} aria-label="Share scorecard and posters" className="rounded-full p-2 active:bg-white/10">
-            <Share2 size={18} />
-          </Link>
+          {canShare && (
+            <Link href={`/match/${id}/share`} aria-label="Share scorecard and posters" className="rounded-full p-2 active:bg-white/10">
+              <Share2 size={18} />
+            </Link>
+          )}
           <button onClick={() => setStreamOpen(true)} aria-label="Live stream scoreboard" className="rounded-full p-2 active:bg-white/10">
             <MonitorPlay size={18} />
           </button>
@@ -239,11 +243,13 @@ export default function LiveMatchPage() {
       {tab === "scorecard" && (
         <>
           <Scorecard state={state} />
-          <div className="px-4 pt-3">
-            <Link href={`/match/${id}/share`} className="btn-primary w-full">
-              <Share2 size={18} /> Share scorecard (image / PDF){state.phase === "COMPLETED" ? " & Player of the Match" : ""}
-            </Link>
-          </div>
+          {feat?.scorecardShare && (
+            <div className="px-4 pt-3">
+              <Link href={`/match/${id}/share`} className="btn-primary w-full">
+                <Share2 size={18} /> Share scorecard (image / PDF){feat.potm && state.phase === "COMPLETED" ? " & Player of the Match" : ""}
+              </Link>
+            </div>
+          )}
         </>
       )}
 

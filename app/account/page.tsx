@@ -9,6 +9,7 @@ import { displayPlayerId, isLegacyCode } from "@/lib/username";
 import PlayerStats from "@/components/PlayerStats";
 import BadgeGrid from "@/components/BadgeGrid";
 import { careerNumbers } from "@/lib/badges-db";
+import { featureOn } from "@/lib/feature-flags";
 import DbNotice from "@/components/DbNotice";
 import { BATTING_LABEL, BOWLING_LABEL, SPECIALITY_LABEL } from "@/lib/player-labels";
 import { adminFor } from "@/lib/admin";
@@ -28,7 +29,7 @@ export default async function AccountPage() {
   if (!u) redirect("/login");
   const photo = u.photoUrl ?? u.image;
   const isAdmin = !!(await adminFor(u.id));
-  const career = (await careerNumbers([u.id]).catch(() => null))?.get(u.id);
+  const career = (await featureOn("badges")) ? (await careerNumbers([u.id]).catch(() => null))?.get(u.id) : null;
   return (
     <div className="pb-8">
       {photo && !u.photoCutUrl && <CutoutBackfill photo={photo} />}

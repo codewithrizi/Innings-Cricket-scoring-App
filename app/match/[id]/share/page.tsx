@@ -11,6 +11,7 @@ import { renderScorecard } from "@/lib/scorecard-image";
 import { dataUrlBytes, jpegToPdf } from "@/lib/pdf";
 import { isCancel, loadImg, posterFonts, shareBlob, sharePoster } from "@/lib/poster-share";
 import { loadMatch } from "@/lib/local-matches";
+import { useFeatures } from "@/lib/use-features";
 import { replay, type MatchSetup, type MatchState, type ScoringEvent } from "@/lib/scoring-engine";
 import type { Pic } from "@/lib/poster-bg";
 
@@ -26,6 +27,7 @@ export default function MatchSharePage() {
   const [busy, setBusy] = useState<"img" | "pdf" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const cardCanvas = useRef<HTMLCanvasElement | null>(null);
+  const feat = useFeatures();
 
   useEffect(() => {
     (async () => {
@@ -71,7 +73,7 @@ export default function MatchSharePage() {
       ]);
       if (!live) return;
       const logos: Record<string, Pic | null> = { [state.setup.teamA.id]: la, [state.setup.teamB.id]: lb };
-      const top = done ? performers[0] : null;
+      const top = done && feat?.potm ? performers[0] : null;
       const c = renderScorecard(state, { tournament: snap?.tournament?.title ?? null, potm: top ? { name: top.name, line: top.line } : null, logos, glyph });
       cardCanvas.current = c;
       setCard(c.toDataURL("image/jpeg", 0.9));
@@ -79,7 +81,7 @@ export default function MatchSharePage() {
     return () => {
       live = false;
     };
-  }, [state, performers, done, snap]);
+  }, [state, performers, done, snap, feat]);
 
   const award = performers[pick] ?? null;
   const input: AwardInput | null = useMemo(() => {
@@ -141,9 +143,10 @@ export default function MatchSharePage() {
           <Loader2 className="animate-spin text-pitch-deep" />
         </div>
       )}
-      {state && (
+      {state && feat && !feat.scorecardShare && !feat.potm && <p className="p-6 text-center text-[15px] text-steel-700">Sharing is switched off right now.</p>}
+      {state && feat && (
         <div className="space-y-6 px-4 pt-4">
-          <section>
+          {feat.scorecardShare && <section>
             <h2 className="text-[18px] font-bold text-ink">Scorecard</h2>
             <p className="mt-0.5 text-[13px] text-steel-500">Both innings with batting, bowling, extras and fall of wickets.</p>
             <div className="mt-3 max-h-[60vh] overflow-y-auto rounded-2xl border border-black/10 bg-white">
@@ -158,9 +161,9 @@ export default function MatchSharePage() {
               </button>
             </div>
             {msg && <p className="mt-2 text-center text-[13px] text-steel-700">{msg}</p>}
-          </section>
+          </section>}
 
-          <section>
+          {feat.potm && <section>
             <h2 className="text-[18px] font-bold text-ink">Player of the Match poster</h2>
             {!done ? (
               <p className="mt-1 text-[14px] text-steel-500">The poster is ready as soon as the match finishes.</p>
@@ -180,7 +183,7 @@ export default function MatchSharePage() {
                 <AwardPoster input={input} />
               </>
             )}
-          </section>
+          </section>}
         </div>
       )}
     </div>

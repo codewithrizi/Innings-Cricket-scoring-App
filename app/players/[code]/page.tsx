@@ -4,6 +4,7 @@ import PageHeader from "@/components/PageHeader";
 import PlayerStats from "@/components/PlayerStats";
 import BadgeGrid from "@/components/BadgeGrid";
 import { careerNumbers } from "@/lib/badges-db";
+import { featureOn } from "@/lib/feature-flags";
 import DbNotice from "@/components/DbNotice";
 import PlayerCard from "@/components/PlayerCard";
 import { prisma, hasDatabase } from "@/lib/prisma";
@@ -21,7 +22,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ code: s
     select: { id: true, playerCode: true, name: true, city: true, photoUrl: true, image: true, playingRole: true, battingStyle: true, bowlingStyle: true, stats: true, teamPlayers: { select: { team: { select: { id: true, name: true, shortName: true, primaryColor: true, logoUrl: true } } } } },
   });
   if (!u) notFound();
-  const career = (await careerNumbers([u.id]).catch(() => null))?.get(u.id);
+  const career = (await featureOn("badges")) ? (await careerNumbers([u.id]).catch(() => null))?.get(u.id) : null;
   return (
     <div className="pb-8">
       <PageHeader title={u.name ?? "Player"} subtitle={displayPlayerId(u.playerCode)} back="/search" />

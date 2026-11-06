@@ -5,6 +5,7 @@ import AwardsStudio, { type AwardsEntry } from "@/components/AwardsStudio";
 import { awardChips, tournamentAwards, type Award } from "@/lib/awards";
 import { prisma } from "@/lib/prisma";
 import { hasDatabase } from "@/lib/session";
+import { featureOn } from "@/lib/feature-flags";
 import type { MatchSetup, TeamSetup } from "@/lib/scoring-engine";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export const metadata = { title: "Tournament awards" };
 export default async function AwardsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!hasDatabase) return <DbNotice />;
+  if (!(await featureOn("awards"))) notFound();
   const t = await prisma.tournament.findUnique({ where: { id }, select: { id: true, title: true, seriesType: true } });
   if (!t) notFound();
   const rows = await prisma.liveMatch.findMany({ where: { tournamentId: id, status: "COMPLETED" }, select: { id: true, status: true, setup: true, events: true }, take: 400 });

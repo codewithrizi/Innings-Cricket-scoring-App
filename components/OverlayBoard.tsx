@@ -4,6 +4,7 @@ import "@fontsource/saira-condensed/700.css";
 import "@fontsource/saira-condensed/800.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMatchChannel } from "@/hooks/useMatchChannel";
+import { livePoller } from "@/lib/live-poll";
 import { replay, scoreboard, formatOvers, type BallRecord, type MatchSetup, type MatchState, type ScoringEvent } from "@/lib/scoring-engine";
 
 /**
@@ -89,11 +90,11 @@ export default function OverlayBoard({ matchId }: { matchId: string }) {
   // Backup: read the saved match every 3 seconds (if Realtime is blocked or drops)
   useEffect(() => {
     let alive = true;
+    const poller = livePoller(matchId);
     const load = async () => {
       try {
-        const r = await fetch(`/api/live/${matchId}`, { cache: "no-store" });
-        if (!r.ok || !alive) return;
-        const d = (await r.json()) as Snap;
+        const d = (await poller.poll()) as Snap | "missing" | null;
+        if (!d || d === "missing" || !alive) return;
         setSnap((cur) => (cur && (cur.sentAt ?? 0) > (d.sentAt ?? 0) ? { ...cur, tournament: d.tournament ?? cur.tournament } : d));
       } catch {}
     };
