@@ -29,7 +29,7 @@ export default function SquadPoster({ input, fileName, saveTo }: { input: Poster
   const canvas = useRef<HTMLCanvasElement>(null);
   const [design, setDesign] = useState<Design>("board");
   const [size, setSize] = useState<PosterSize>("post");
-  const [cut, setCut] = useState(false);
+  const [cut, setCut] = useState(true);
   const [pics, setPics] = useState<{ photos: (Pic | null)[]; cuts: (Pic | null)[]; logo: Pic | null; glyph: Pic | null } | null>(null);
   const [cutPics, setCutPics] = useState<(Pic | null)[] | null>(null);
   const [cutting, setCutting] = useState<string | null>(null);
@@ -145,8 +145,8 @@ export default function SquadPoster({ input, fileName, saveTo }: { input: Poster
       <label className="metal-card mt-3 flex items-center gap-3 px-4 py-3">
         <Scissors size={18} className="text-pitch-deep" />
         <span className="flex-1">
-          <span className="block text-[15px] font-semibold text-ink">Cut-out style (remove backgrounds)</span>
-          <span className="block text-[12px] text-steel-500">{cutting ?? (cut ? "Players stand on the poster without their photo background." : "Off: each player's profile picture is shown exactly as it is.")}</span>
+          <span className="block text-[15px] font-semibold text-ink">Remove photo backgrounds</span>
+          <span className="block text-[12px] text-steel-500">{cutting ?? (cut ? "Each player's profile picture exactly as it is, just without the background." : "Off: profile pictures with their background.")}</span>
         </span>
         <input type="checkbox" className="h-5 w-5 accent-[#16A34A]" checked={cut} disabled={!!cutting} onChange={(e) => setCut(e.target.checked)} />
       </label>

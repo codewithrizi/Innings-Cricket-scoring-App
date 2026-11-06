@@ -1,5 +1,5 @@
 /** Squad poster renderer (canvas). Layout fits any squad size automatically. */
-import { badge, dp, metalText, sparkles, stadium, alpha as al } from "@/lib/poster-bg";
+import { badge, cutDp, dp, metalText, sparkles, stadium, alpha as al } from "@/lib/poster-bg";
 import { lightBg, paintBg, shapePath, shapedPic, type Bg, type Shape } from "@/lib/poster-themes";
 
 export type Pic = HTMLImageElement | HTMLCanvasElement;
@@ -85,7 +85,7 @@ function cover(ctx: CanvasRenderingContext2D, img: Pic, x: number, y: number, w:
 
 /** Cut-outs stand on the bottom of the box; profile pictures are shown whole. */
 function pic(ctx: CanvasRenderingContext2D, img: Pic, x: number, y: number, w: number, h: number, isCut: boolean) {
-  if (isCut) cover(ctx, img, x, y, w, h, 1);
+  if (isCut) cutDp(ctx, img, x, y, w, h);
   else dp(ctx, img, x, y, w, h);
 }
 
@@ -367,7 +367,7 @@ function spotlight(ctx: CanvasRenderingContext2D, d: PosterData, W: number, H: n
     ctx.rect(0, 0, lw, H);
     ctx.clip();
     if (cap.photo) {
-      if (d.cut) cover(ctx, cap.photo, -lw * 0.25, py, lw * 1.5, ph, 1);
+      if (d.cut) cutDp(ctx, cap.photo, 0, py, lw, ph);
       else {
         dp(ctx, cap.photo, 0, py, lw, ph);
         const f = ctx.createLinearGradient(0, py + ph * 0.6, 0, py + ph);

@@ -61,6 +61,16 @@ export function dp(ctx: CanvasRenderingContext2D, img: Pic, x: number, y: number
   ctx.restore();
 }
 
+/**
+ * A background-removed profile picture framed exactly like the profile picture (nothing cut off or zoomed):
+ * the whole square fits the box, standing on its bottom edge.
+ */
+export function cutDp(ctx: CanvasRenderingContext2D, img: Pic, x: number, y: number, w: number, h: number) {
+  const s = Math.min(w / img.width, h / img.height);
+  const dw = img.width * s, dh = img.height * s;
+  ctx.drawImage(img, x + (w - dw) / 2, y + h - dh, dw, dh);
+}
+
 export function fit(ctx: CanvasRenderingContext2D, text: string, maxW: number, size: number, family = COND, weight: number | string = 800) {
   let s = size;
   do {
