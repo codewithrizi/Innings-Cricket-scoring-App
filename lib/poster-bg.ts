@@ -36,6 +36,31 @@ export function cover(ctx: CanvasRenderingContext2D, img: Pic, x: number, y: num
   ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) * anchorY, dw, dh);
 }
 
+/**
+ * A player's profile picture exactly as they set it (nothing cut off): the whole photo fits the box,
+ * and any space left over is filled with a soft blurred copy of the same photo.
+ */
+export function dp(ctx: CanvasRenderingContext2D, img: Pic, x: number, y: number, w: number, h: number) {
+  const ar = img.width / img.height, br = w / h;
+  if (Math.abs(ar - br) / br < 0.08) return cover(ctx, img, x, y, w, h, 0.4);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  try {
+    ctx.filter = "blur(18px) brightness(.75)";
+  } catch {
+    /* old webview */
+  }
+  cover(ctx, img, x - 20, y - 20, w + 40, h + 40, 0.5);
+  ctx.filter = "none";
+  const s = Math.min(w / img.width, h / img.height);
+  const dw = img.width * s, dh = img.height * s;
+  // portrait boxes keep the face near the top
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) * (br < ar ? 0.2 : 0.5), dw, dh);
+  ctx.restore();
+}
+
 export function fit(ctx: CanvasRenderingContext2D, text: string, maxW: number, size: number, family = COND, weight: number | string = 800) {
   let s = size;
   do {

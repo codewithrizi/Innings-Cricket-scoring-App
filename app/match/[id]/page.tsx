@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Languages, MonitorPlay, PenLine, Settings2 } from "lucide-react";
+import { ArrowLeft, Languages, MonitorPlay, PenLine, Settings2, Share2 } from "lucide-react";
 import StreamPanel from "@/components/StreamPanel";
 import BallFx from "@/components/BallFx";
 import BottomSheet from "@/components/BottomSheet";
 import MatchGraphs from "@/components/MatchGraphs";
 import RateGraph from "@/components/RateGraph";
 import { RATES_ENABLED } from "@/lib/odds";
+import { matchPerformers } from "@/lib/awards";
 import OddsPanel from "@/components/OddsPanel";
 import MatchPrefsPanel from "@/components/MatchPrefsSheet";
 import { BallDot, ScoreBand, ScoreTables, WinMeter } from "@/components/LiveScore";
@@ -95,6 +96,7 @@ export default function LiveMatchPage() {
   }, [source]);
 
   const records = useTeamRecords(state?.setup);
+  const potm = useMemo(() => (source && state?.phase === "COMPLETED" ? (matchPerformers({ id, status: "COMPLETED", setup: source.setup, events: source.events }, 1)[0] ?? null) : null), [source, state, id]);
 
   // Celebrate each new delivery as it arrives.
   const lastSeq = useRef<string | null>(null);
@@ -151,6 +153,9 @@ export default function LiveMatchPage() {
               <Languages size={15} /> {lang === "en" ? "EN" : "UR"}
             </span>
           </button>
+          <Link href={`/match/${id}/share`} aria-label="Share scorecard and posters" className="rounded-full p-2 active:bg-white/10">
+            <Share2 size={18} />
+          </Link>
           <button onClick={() => setStreamOpen(true)} aria-label="Live stream scoreboard" className="rounded-full p-2 active:bg-white/10">
             <MonitorPlay size={18} />
           </button>
@@ -183,6 +188,18 @@ export default function LiveMatchPage() {
         <BallFx ball={fx.ball} nonce={fx.nonce} />
       </div>
       {state.result && <div className="bg-white px-4 py-3 text-center text-[16px] font-bold text-pitch">{state.result.summary}</div>}
+      {potm && (
+        <Link href={`/match/${id}/share`} className="flex items-center gap-3 border-t border-black/[0.05] bg-[#FFF8E1] px-4 py-2.5">
+          <span className="text-[20px]">⭐</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-[#7a5a00]">Player of the Match</span>
+            <span className="block truncate text-[15px] font-bold text-ink">
+              {potm.name} <span className="font-medium text-steel-500">· {potm.line}</span>
+            </span>
+          </span>
+          <span className="shrink-0 rounded-lg bg-[#F2C94C] px-2.5 py-1.5 text-[12px] font-bold text-[#1a1405]">Poster</span>
+        </Link>
+      )}
       {state.phase === "INNINGS_BREAK" && !local && (
         <div className="flex items-center gap-3 bg-[#E8F1FF] px-4 py-3">
           <p className="flex-1 text-[13px] leading-snug text-link">Innings break. Want to score the 2nd innings on this phone?</p>
@@ -219,7 +236,16 @@ export default function LiveMatchPage() {
         </div>
       )}
 
-      {tab === "scorecard" && <Scorecard state={state} />}
+      {tab === "scorecard" && (
+        <>
+          <Scorecard state={state} />
+          <div className="px-4 pt-3">
+            <Link href={`/match/${id}/share`} className="btn-primary w-full">
+              <Share2 size={18} /> Share scorecard (image / PDF){state.phase === "COMPLETED" ? " & Player of the Match" : ""}
+            </Link>
+          </div>
+        </>
+      )}
 
       {tab === "graphs" && (
         <div className="p-3">

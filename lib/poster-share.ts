@@ -59,6 +59,33 @@ export async function sharePoster(dataUrl: string, name: string, title: string):
   return null;
 }
 
+/** Share or save any file (PDF etc.) the same way as posters. */
+export async function shareBlob(blob: Blob, name: string, title: string): Promise<string | null> {
+  const cap = (window as unknown as { Capacitor?: Cap }).Capacitor;
+  if (cap?.isNativePlatform?.() && cap.isPluginAvailable?.("Share") && cap.isPluginAvailable?.("Filesystem")) {
+    const b64: string = await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(",")[1]);
+      r.onerror = rej;
+      r.readAsDataURL(blob);
+    });
+    const { Filesystem, Directory } = await import("@capacitor/filesystem");
+    const { Share } = await import("@capacitor/share");
+    const f = await Filesystem.writeFile({ path: name, data: b64, directory: Directory.Cache });
+    await Share.share({ title, files: [f.uri] });
+    return null;
+  }
+  const file = new File([blob], name, { type: blob.type });
+  if (navigator.canShare?.({ files: [file] })) {
+    await navigator.share({ files: [file], title });
+    return null;
+  }
+  const url = URL.createObjectURL(blob);
+  downloadPoster(url, name);
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  return null;
+}
+
 export function isCancel(e: unknown) {
   return (e as Error)?.name === "AbortError" || /cancel/i.test(String((e as Error)?.message));
 }

@@ -1,5 +1,5 @@
 /** More backgrounds, frame shapes and cricket artwork for poster templates. */
-import { GOLD, alpha, darken, lighten, luminance, rng, sparkles, stadium, trophy, vignette, type Pic } from "@/lib/poster-bg";
+import { GOLD, alpha, dp, darken, lighten, luminance, rng, sparkles, stadium, trophy, vignette, type Pic } from "@/lib/poster-bg";
 
 export type Bg = "stadium-blue" | "stadium-warm" | "stadium-team" | "neon" | "carbon" | "pop" | "white" | "stars" | "split" | "rays";
 export type Art = "trophy" | "bats" | "stumps" | "ball";
@@ -279,9 +279,15 @@ export function shapedPic(ctx: CanvasRenderingContext2D, img: Pic, shape: Shape,
     ctx.fillStyle = g;
     ctx.fillRect(x, y, w, h);
   }
+  if (!isCut) {
+    // profile picture exactly as set: whole photo
+    dp(ctx, img, x, y, w, h);
+    ctx.restore();
+    return;
+  }
   const s = Math.max(w / img.width, h / img.height);
   const dw = img.width * s, dh = img.height * s;
-  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) * (isCut ? 1 : 0.25), dw, dh);
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh), dw, dh);
   ctx.restore();
 }
 

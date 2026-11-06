@@ -162,6 +162,16 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
         </div>
       )}
 
+      <div className="px-4 pt-3">
+        <Link href={`/leagues/${id}/awards`} className="flex items-center gap-3 rounded-2xl bg-[#FFF8E1] px-4 py-3">
+          <span className="text-[22px]">🏆</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold text-ink">{t.seriesType ? "Series" : "Tournament"} awards</span>
+            <span className="block text-[12px] text-steel-500">Player of the {t.seriesType ? "Series" : "Tournament"}, best batter, best bowler posters</span>
+          </span>
+        </Link>
+      </div>
+
       {t.status === "DRAFT" && isHead && (
         <div className="mx-4 mt-4 rounded-2xl border-2 border-amberx bg-amberx/10 p-4">
           <p className="text-[15px] font-bold text-ink">

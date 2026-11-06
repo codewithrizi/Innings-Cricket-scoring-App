@@ -736,6 +736,8 @@ model LiveMatch {
   overlayKey    String?
   /// Live-stream overlay unlocked for this match (access code)
   overlayUnlocked Boolean   @default(false)
+  /// Player of the Match, worked out when the match finishes ({ name, team, userId, points, line })
+  potm          Json?
   tournament    Tournament? @relation(fields: [tournamentId], references: [id], onDelete: SetNull)
   scorer        User?       @relation("LiveScorer", fields: [scorerId], references: [id], onDelete: SetNull)
   startedAt     DateTime    @default(now())

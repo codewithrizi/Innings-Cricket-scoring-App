@@ -7,7 +7,10 @@ import { getSessionUser } from "@/lib/session";
 import { applyResult, getPriors, teamKey } from "@/lib/team-ratings";
 import { applyPlayerStats } from "@/lib/player-stats";
 import { autoAdvanceIfPoolsDone } from "@/lib/playoffs";
-import { notifyFixture } from "@/lib/notify";
+import { notifyFixture, notifyUsers } from "@/lib/notify";
+import { playerOfMatch } from "@/lib/awards";
+import { careerNumbers } from "@/lib/badges-db";
+import { newBadges } from "@/lib/badges";
 
 export const dynamic = "force-dynamic";
 
@@ -103,9 +106,21 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if (fixtureId && data.status === "COMPLETED" && !existing?.ratedAt) notifyFixture("result", id, fixtureId, { a: data.teamAName, b: data.teamBName, result: data.resultSummary });
   if (fixtureId && tournamentId && state.phase === "COMPLETED") await autoAdvanceIfPoolsDone(tournamentId).catch(() => undefined);
   if (data.status === "COMPLETED" && !existing?.ratedAt) {
+    // Linked players' career numbers before this match, to spot new badges
+    const linked = [...new Set([...body.setup.teamA.players, ...body.setup.teamB.players].map((p) => p.userId).filter((x): x is string => !!x))];
+    const before = await careerNumbers(linked).catch(() => new Map());
     const ratingDelta = await applyResult(state);
     await applyPlayerStats(state);
-    await prisma.liveMatch.update({ where: { id }, data: { ratedAt: new Date(), ratingDelta } });
+    const potm = playerOfMatch({ id, status: "COMPLETED", setup: body.setup, events: body.events });
+    await prisma.liveMatch.update({ where: { id }, data: { ratedAt: new Date(), ratingDelta, potm: potm ? (potm as unknown as object) : undefined } });
+    if (potm?.userId) notifyUsers([potm.userId], { title: "⭐ Player of the Match!", body: `${potm.line} in ${data.teamAShort} vs ${data.teamBShort}. Apna poster bana ke share karo!`, url: `/match/${id}/share` });
+    const after = await careerNumbers(linked).catch(() => new Map());
+    for (const uid of linked) {
+      const b0 = before.get(uid), a0 = after.get(uid);
+      if (!b0 || !a0) continue;
+      const fresh = newBadges(b0, a0);
+      if (fresh.length) notifyUsers([uid], { title: `🏅 New badge: ${fresh[0].title}!`, body: fresh.length > 1 ? `You unlocked ${fresh.length} badges. See them on your profile.` : `${fresh[0].desc}. See all your badges on your profile.`, url: "/account#badges" });
+    }
   }
   return NextResponse.json({ ok: true, status: data.status });
 }

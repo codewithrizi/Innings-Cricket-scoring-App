@@ -1,5 +1,5 @@
 /** Squad poster renderer (canvas). Layout fits any squad size automatically. */
-import { badge, metalText, sparkles, stadium, alpha as al } from "@/lib/poster-bg";
+import { badge, dp, metalText, sparkles, stadium, alpha as al } from "@/lib/poster-bg";
 import { lightBg, paintBg, shapePath, shapedPic, type Bg, type Shape } from "@/lib/poster-themes";
 
 export type Pic = HTMLImageElement | HTMLCanvasElement;
@@ -81,6 +81,12 @@ function cover(ctx: CanvasRenderingContext2D, img: Pic, x: number, y: number, w:
   const s = Math.max(w / img.width, h / img.height);
   const dw = img.width * s, dh = img.height * s;
   ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) * anchorY, dw, dh);
+}
+
+/** Cut-outs stand on the bottom of the box; profile pictures are shown whole. */
+function pic(ctx: CanvasRenderingContext2D, img: Pic, x: number, y: number, w: number, h: number, isCut: boolean) {
+  if (isCut) cover(ctx, img, x, y, w, h, 1);
+  else dp(ctx, img, x, y, w, h);
 }
 
 const SIL_BODY = new Path2D("M8 110 C10 82 28 74 50 74 C72 74 90 82 92 110Z");
@@ -169,7 +175,7 @@ function playerPic(ctx: CanvasRenderingContext2D, d: PosterData, p: PosterPlayer
     ctx.fillStyle = g;
     ctx.fillRect(x, y, w, h);
   }
-  if (p.photo) cover(ctx, p.photo, x, y, w, h, d.cut ? 1 : 0.25);
+  if (p.photo) pic(ctx, p.photo, x, y, w, h, d.cut);
   else silhouette(ctx, x, y, w, h, deep(d.color), i);
   ctx.restore();
 }
@@ -363,7 +369,7 @@ function spotlight(ctx: CanvasRenderingContext2D, d: PosterData, W: number, H: n
     if (cap.photo) {
       if (d.cut) cover(ctx, cap.photo, -lw * 0.25, py, lw * 1.5, ph, 1);
       else {
-        cover(ctx, cap.photo, 0, py, lw, ph, 0.25);
+        dp(ctx, cap.photo, 0, py, lw, ph);
         const f = ctx.createLinearGradient(0, py + ph * 0.6, 0, py + ph);
         f.addColorStop(0, "rgba(0,0,0,0)");
         f.addColorStop(1, darken(team, 0.3));
@@ -485,7 +491,7 @@ function spotlight(ctx: CanvasRenderingContext2D, d: PosterData, W: number, H: n
         ctx.save();
         rr(ctx, x + s * 0.14, yy + s * 0.08, s * 0.72, s * 0.86, s * 0.08);
         ctx.clip();
-        cover(ctx, p.photo, x + s * 0.14, yy + s * 0.08, s * 0.72, s * 0.86, 0.25);
+        dp(ctx, p.photo, x + s * 0.14, yy + s * 0.08, s * 0.72, s * 0.86);
         ctx.restore();
         rr(ctx, x + s * 0.14, yy + s * 0.08, s * 0.72, s * 0.86, s * 0.08);
         ctx.strokeStyle = "#fff";
@@ -629,7 +635,7 @@ function floodlit(ctx: CanvasRenderingContext2D, d: PosterData, W: number, H: nu
     lg.addColorStop(0.6, "rgba(0,0,0,0)");
     ctx.fillStyle = lg;
     ctx.fillRect(x, y, s, h);
-    if (p.photo) cover(ctx, p.photo, x, y, s, h * 0.8, d.cut ? 1 : 0.25);
+    if (p.photo) pic(ctx, p.photo, x, y, s, h * 0.8, d.cut);
     else silhouette(ctx, x, y + h * 0.05, s, h * 0.75, lighten(d.color, 0.05), i);
     const sh = ctx.createLinearGradient(0, y + h * 0.55, 0, y + h);
     sh.addColorStop(0, "rgba(0,0,0,0)");
@@ -706,7 +712,7 @@ function goldFrame(ctx: CanvasRenderingContext2D, d: PosterData, W: number, H: n
     ctx.beginPath();
     ctx.arc(cx, cy, rad, 0, Math.PI * 2);
     ctx.clip();
-    if (p.photo) cover(ctx, p.photo, cx - rad, cy - rad, rad * 2, rad * 2, d.cut ? 1 : 0.25);
+    if (p.photo) pic(ctx, p.photo, cx - rad, cy - rad, rad * 2, rad * 2, d.cut);
     else silhouette(ctx, cx - rad, cy - rad, rad * 2, rad * 2, base, i);
     ctx.restore();
     ctx.beginPath();
@@ -915,7 +921,7 @@ function roster(ctx: CanvasRenderingContext2D, d: PosterData, W: number, H: numb
     ctx.clip();
     ctx.fillStyle = lighten(d.color, 0.5);
     ctx.fillRect(pcx - pr, pcy - pr, pr * 2, pr * 2);
-    if (p.photo) cover(ctx, p.photo, pcx - pr, pcy - pr, pr * 2, pr * 2, d.cut ? 1 : 0.25);
+    if (p.photo) pic(ctx, p.photo, pcx - pr, pcy - pr, pr * 2, pr * 2, d.cut);
     else silhouette(ctx, pcx - pr, pcy - pr, pr * 2, pr * 2, team, i);
     ctx.restore();
     ctx.beginPath();

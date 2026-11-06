@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { adsActive, showRewarded } from "@/lib/ads";
 
 /** Templates that never need a video. Everything else is premium once ads are switched on. */
-export const FREE_TEMPLATES: Record<"squad" | "match" | "tournament" | "format", string[]> = {
+export const FREE_TEMPLATES: Record<"squad" | "match" | "tournament" | "format" | "award", string[]> = {
+  award: ["a-gold", "a-stadium"],
   squad: ["board", "spotlight"],
   match: ["m-faceoff", "m-classic"],
   tournament: ["t-floodlit", "t-gold"],
