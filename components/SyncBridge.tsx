@@ -10,8 +10,8 @@ export default function SyncBridge() {
       if (hasUnsynced()) void flushUnsynced();
     };
     go();
-    // Offline support: keeps the app opening and the score screen working without internet
-    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    // The offline service worker is retired (it broke the Android app): remove it wherever it was installed
+    if ("serviceWorker" in navigator) void navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => void r.unregister())).catch(() => undefined);
     window.addEventListener("online", go);
     const vis = () => document.visibilityState === "visible" && go();
     document.addEventListener("visibilitychange", vis);

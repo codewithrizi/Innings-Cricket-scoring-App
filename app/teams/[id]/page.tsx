@@ -13,6 +13,7 @@ import SquadManager from "@/components/SquadManager";
 import { secureToken } from "@/lib/tokens";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
+import { canEntryPoster } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
   });
   if (!team) notFound();
   const isCaptain = user?.id === team.captainId;
+  const canPoster = await canEntryPoster(user?.id, team.id);
   const isHead = adminOf(user?.id, team.tournament);
   const st = STATUS[team.registrationStatus];
   // Captain / admin: make sure every player who hasn't joined has a personal link
@@ -75,7 +77,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
         </div>
       )}
 
-      {team.squad.length > 0 && (
+      {canPoster && team.squad.length > 0 && (
         <div className="px-4 pt-4">
           <Link href={`/teams/${id}/poster`} className="btn-ghost w-full">
             <ImageIcon size={17} /> Squad poster

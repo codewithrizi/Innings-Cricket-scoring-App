@@ -1,9 +1,9 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import FormatPoster from "@/components/FormatPoster";
 import { CLUB_STAFF_SELECT } from "@/lib/club-roles";
-import { adminOf } from "@/lib/tournament-admin";
+import { canTournamentPoster } from "@/lib/access";
 import { tournamentFormat } from "@/lib/format-data";
 import { slugify } from "@/lib/tokens";
 import { prisma } from "@/lib/prisma";
@@ -18,7 +18,8 @@ export default async function FormatPosterPage({ params }: { params: Promise<{ i
   const t = await prisma.tournament.findUnique({ where: { id }, select: { status: true, title: true, organizerId: true, club: { select: CLUB_STAFF_SELECT } } });
   if (!t) notFound();
   const user = await getSessionUser();
-  if (t.status === "DRAFT" && !adminOf(user?.id, t)) notFound();
+  if (!user) redirect(`/login?next=/leagues/${id}/format`);
+  if (!(await canTournamentPoster(user.id, t))) redirect(`/leagues/${id}`);
   const input = await tournamentFormat(id);
   if (!input) notFound();
   return (

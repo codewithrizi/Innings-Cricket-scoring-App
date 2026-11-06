@@ -3,7 +3,7 @@ import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import PosterStudio from "@/components/PosterStudio";
 import { CLUB_STAFF_SELECT } from "@/lib/club-roles";
-import { adminOf } from "@/lib/tournament-admin";
+import { canTournamentPoster } from "@/lib/access";
 import { BALL_LABEL, pkDate } from "@/lib/poster-dates";
 import { slugify } from "@/lib/tokens";
 import { prisma } from "@/lib/prisma";
@@ -19,7 +19,7 @@ export default async function TournamentPosterPage({ params }: { params: Promise
   if (!user) redirect(`/login?next=/leagues/${id}/poster`);
   const t = await prisma.tournament.findUnique({ where: { id }, include: { club: { select: { ...CLUB_STAFF_SELECT, name: true, logoUrl: true } }, _count: { select: { teams: true } } } });
   if (!t) notFound();
-  if (!adminOf(user.id, t)) redirect(`/leagues/${id}`);
+  if (!(await canTournamentPoster(user.id, t))) redirect(`/leagues/${id}`);
   const teams = Math.max(t._count.teams, t.targetTeams ?? 0);
   const info = [teams ? `${teams} teams` : null, `${t.oversPerInnings} overs`, BALL_LABEL[t.ballType] ?? null].filter(Boolean).join(" · ");
   return (

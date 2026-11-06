@@ -13,7 +13,7 @@ export default async function GetAppPage({ searchParams }: { searchParams: Promi
   const host = (await headers()).get("host") ?? "innings-cricket-scoring-app.vercel.app";
   const openUrl = `intent://${host}${next}#Intent;scheme=https;package=${APP_PACKAGE};S.browser_fallback_url=${encodeURIComponent(DOWNLOAD_URL)};end`;
   // Older app versions: mark this WebView as the app, then continue where it was going.
-  const js = `try{var c=window.Capacitor;if(c&&c.isNativePlatform&&c.isNativePlatform()){document.cookie='innings-app=1; path=/; max-age=31536000; secure; samesite=lax';location.replace(${JSON.stringify(next)})}}catch(e){}`;
+  const js = `try{var c=window.Capacitor;if((c&&c.isNativePlatform&&c.isNativePlatform())||navigator.userAgent.indexOf('InningsApp')>-1){document.cookie='innings-app=1; path=/; max-age=31536000; secure; samesite=lax';location.replace(${JSON.stringify(next)})}}catch(e){}`;
   return (
     <div className="flex min-h-[80dvh] flex-col items-center justify-center px-6 text-center">
       <script dangerouslySetInnerHTML={{ __html: js }} />

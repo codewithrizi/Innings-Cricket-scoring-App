@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { canTeamPoster } from "@/lib/access";
 import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import SquadPoster from "@/components/SquadPoster";
@@ -19,6 +20,8 @@ export default async function SquadPosterPage({ params }: { params: Promise<{ id
   });
   if (!team) notFound();
   const me = await getSessionUser();
+  if (!me) redirect(`/login?next=/squads/${id}/poster`);
+  if (!(await canTeamPoster(me.id, team.id))) redirect(`/squads/${id}`);
   const canSave = me?.id === team.ownerId;
   const players = team.players
     .map((p) => {

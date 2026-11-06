@@ -3,7 +3,7 @@ import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import PosterStudio, { type StudioTeam } from "@/components/PosterStudio";
 import { CLUB_STAFF_SELECT } from "@/lib/club-roles";
-import { adminOf } from "@/lib/tournament-admin";
+import { canTournamentPoster } from "@/lib/access";
 import { matchName } from "@/lib/stages";
 import { BALL_LABEL, pkDate, pkTime } from "@/lib/poster-dates";
 import { slugify } from "@/lib/tokens";
@@ -32,7 +32,7 @@ export default async function MatchPosterPage({ params }: { params: Promise<{ id
     include: { tournament: { select: { id: true, title: true, city: true, venue: true, ballType: true, organizerId: true, club: { select: CLUB_STAFF_SELECT } } }, homeTeam: { select: teamSelect }, awayTeam: { select: teamSelect } },
   });
   if (!m || !m.tournament || m.tournament.id !== id || !m.homeTeam || !m.awayTeam) notFound();
-  if (!adminOf(user.id, m.tournament)) redirect(`/leagues/${id}`);
+  if (!(await canTournamentPoster(user.id, m.tournament))) redirect(`/leagues/${id}`);
   const side = (t: NonNullable<typeof m.homeTeam>): StudioTeam => {
     const c = t.squad[0];
     return { name: t.name, short: t.shortName, color: t.primaryColor, logo: t.logoUrl, captainPhoto: c?.user?.photoUrl ?? c?.user?.image ?? c?.photoUrl ?? t.captain?.photoUrl ?? t.captain?.image ?? null, captainCut: c ? (c.user ? c.user.photoCutUrl : c.photoCutUrl) : t.captain?.photoCutUrl ?? null };

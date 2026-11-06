@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import TeamRecordView from "@/components/TeamRecordView";
 import { getTeamRecord } from "@/lib/team-record-db";
 import { getSessionUser, hasDatabase } from "@/lib/session";
+import { canTeamPoster } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,7 @@ export default async function SquadPage({ params }: { params: Promise<{ id: stri
   });
   if (!team) notFound();
   const isCaptain = user?.id === team.ownerId;
+  const canPoster = await canTeamPoster(user?.id, team.id);
   const record = await getTeamRecord(team.id);
   const unlinked = team.players.filter((p) => !p.userId);
 
@@ -54,7 +56,7 @@ export default async function SquadPage({ params }: { params: Promise<{ id: stri
             <Pencil size={17} /> Edit team & players
           </Link>
         )}
-        {team.players.length > 0 && (
+        {canPoster && team.players.length > 0 && (
           <Link href={`/squads/${id}/poster`} className="btn-ghost w-full">
             <ImageIcon size={17} /> Squad poster
           </Link>
