@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ADS_ENABLED, hideBanner, showBannerAt } from "@/lib/ads";
+import { hideBanner, showBannerAt } from "@/lib/ads";
+import { loadFlags } from "@/lib/use-features";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -10,7 +11,12 @@ function useNativeShell(): boolean {
   const [native, setNative] = useState(false);
   useIsoLayoutEffect(() => {
     const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-    setNative(ADS_ENABLED && !!cap?.isNativePlatform?.());
+    if (!cap?.isNativePlatform?.()) return;
+    let live = true;
+    void loadFlags().then((f) => live && setNative(f.ads));
+    return () => {
+      live = false;
+    };
   }, []);
   return native;
 }

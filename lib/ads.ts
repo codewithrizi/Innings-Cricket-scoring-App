@@ -17,6 +17,16 @@
  */
 export const ADS_ENABLED = process.env.NEXT_PUBLIC_ADS_ENABLED === "true";
 
+/** Ads switch: the "Ads" feature in the admin panel (Features tab). Falls back to the env value. */
+async function adsSwitchOn(): Promise<boolean> {
+  try {
+    const { loadFlags } = await import("@/lib/use-features");
+    return (await loadFlags()).ads;
+  } catch {
+    return ADS_ENABLED;
+  }
+}
+
 export const ADMOB_IDS = {
   banner: process.env.NEXT_PUBLIC_ADMOB_BANNER_ID || "ca-app-pub-3849983574472084/9973644544",
   interstitial: process.env.NEXT_PUBLIC_ADMOB_INTERSTITIAL_ID || "ca-app-pub-3849983574472084/5379793410",
@@ -27,7 +37,7 @@ export const ADMOB_IDS = {
 let initialized = false;
 
 async function admob() {
-  if (!ADS_ENABLED) return null;
+  if (!(await adsSwitchOn())) return null;
   const { Capacitor } = await import("@capacitor/core");
   if (!Capacitor.isNativePlatform()) return null;
   const mod = await import("@capacitor-community/admob");
@@ -101,7 +111,7 @@ export const showMatchEndAd = showInningsBreakAd;
 
 /** True when ads run on this phone (ads switched on + inside the Android app). */
 export async function adsActive(): Promise<boolean> {
-  if (!ADS_ENABLED) return false;
+  if (!(await adsSwitchOn())) return false;
   return isNativeApp();
 }
 

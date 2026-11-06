@@ -1,5 +1,7 @@
 "use server";
 
+import { featureOn } from "@/lib/feature-flags";
+
 import { revalidatePath } from "next/cache";
 import { adminFor } from "@/lib/admin";
 import { prisma, hasDatabase } from "@/lib/prisma";
@@ -89,7 +91,7 @@ export async function redeemStreamToken(matchId: string, raw: string): Promise<O
 /** Unlock this match after the player watched a rewarded video (only while ads are switched on). */
 export async function unlockWithAd(matchId: string): Promise<OverlayInfo | { error: string }> {
   if (!hasDatabase) return { error: "Database is not connected yet." };
-  if (process.env.NEXT_PUBLIC_ADS_ENABLED !== "true") return { error: "Not available right now." };
+  if (!(await featureOn("ads"))) return { error: "Not available right now." };
   const me = await getSessionUser();
   if (!me) return { error: "Sign in first." };
   const m = await prisma.liveMatch.findUnique({ where: { id: matchId }, select: { id: true } });

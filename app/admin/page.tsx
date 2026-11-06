@@ -7,6 +7,8 @@ import AdminRow, { type AdminItem } from "@/components/AdminRow";
 import AdminTeam from "@/components/AdminTeam";
 import AdminBroadcast from "@/components/AdminBroadcast";
 import StreamLockSwitch from "@/components/StreamLockSwitch";
+import FeatureSwitches from "@/components/FeatureSwitches";
+import { getFlags } from "@/lib/feature-flags";
 import { overlayLocked } from "@/lib/settings";
 import { adminFor, OWNER_ID } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
@@ -16,6 +18,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Super admin" };
 
 const TABS = [
+  { id: "features", label: "Features" },
   { id: "match", label: "Matches" },
   { id: "tournament", label: "Tournaments" },
   { id: "series", label: "Series" },
@@ -102,8 +105,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       )}
 
       {tab === "user" && !q && <PlayerCounts />}
+      {tab === "features" && <FeatureSwitches flags={await getFlags()} canEdit={me.isOwner} />}
 
-      <section className="metal-card m-4">
+      {tab !== "features" && <section className="metal-card m-4">
         {tab === "log" ? (
           <ul className="divide-y divide-black/[0.06]">
             {logs.length === 0 && <li className="p-4 text-center text-[13px] text-steel-500">Nothing yet. Every edit and delete shows up here.</li>}
@@ -122,7 +126,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             ))}
           </ul>
         )}
-      </section>
+      </section>}
     </div>
   );
 }

@@ -7,6 +7,8 @@ import { getSessionUser } from "@/lib/session";
 import { cleanUsername, playerIdKeys, usernameError } from "@/lib/username";
 import { pushConfigured, pushToAll } from "@/lib/push";
 import { setOverlayLocked } from "@/lib/settings";
+import { setFlag } from "@/lib/feature-flags";
+import { FEATURES, type FeatureKey } from "@/lib/features";
 
 export type AdminKind = "match" | "tournament" | "club" | "team" | "user";
 export type AdminResult = { ok?: string; error?: string };
@@ -190,6 +192,22 @@ export async function adminSetStreamLock(on: boolean): Promise<AdminResult> {
     await logAdmin(a.id, on ? "stream lock on" : "stream lock off", "all");
     revalidatePath("/admin");
     return { ok: on ? "Access codes are on again." : "Go Live and the scoreboard are free for everyone." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Owner only: switch a feature on or off for everyone. */
+export async function adminSetFeature(key: FeatureKey, on: boolean): Promise<AdminResult> {
+  try {
+    const a = await guard();
+    if (!a.isOwner) return { error: "Only the owner can switch features." };
+    const f = FEATURES.find((x) => x.key === key);
+    if (!f) return { error: "Unknown feature." };
+    await setFlag(key, on);
+    await logAdmin(a.id, on ? "feature on" : "feature off", key, f.title);
+    revalidatePath("/admin");
+    return { ok: `${f.title}: ${on ? "on" : "off"} for everyone.` };
   } catch (e) {
     return fail(e);
   }
