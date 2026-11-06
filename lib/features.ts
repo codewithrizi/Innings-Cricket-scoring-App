@@ -7,6 +7,7 @@ export const FEATURES = [
   { key: "scorecardShare", title: "Scorecard share (image and PDF)", desc: "Share button on matches that makes a full scorecard image or PDF.", def: true },
   { key: "potm", title: "Player of the Match", desc: "Player of the Match strip on finished matches, the POTM poster and the POTM notification.", def: true },
   { key: "awards", title: "Tournament awards", desc: "Player of the Tournament, best batter and best bowler posters on tournament pages.", def: true },
+  { key: "registration", title: "Tournament registration with entry fee", desc: "Organisers open online registration with entry fee and payment details; teams register and send the payment proof.", def: true },
   { key: "badges", title: "Badges and achievements", desc: "Badges on player profiles and the \"New badge\" notification.", def: true },
 ] as const;
 

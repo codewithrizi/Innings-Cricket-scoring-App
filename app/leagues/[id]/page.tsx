@@ -16,6 +16,10 @@ import AddTeamForm from "@/components/AddTeamForm";
 import EnrollByCode from "@/components/EnrollByCode";
 import CopyLink from "@/components/CopyLink";
 import ReviewPanel from "@/components/ReviewPanel";
+import RegistrationSettings from "@/components/RegistrationSettings";
+import PaymentReview from "@/components/PaymentReview";
+import { pkDate } from "@/lib/poster-dates";
+import { registrationState, rupees, type PaymentMethod } from "@/lib/registration";
 import RosterList from "@/components/RosterList";
 import AutoRefresh from "@/components/AutoRefresh";
 import { autoAssignPools, fillPlayoffs, generateFixtures, publishTournament } from "@/app/actions";
@@ -66,6 +70,9 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
     );
   }
   const { teamIds: myTeamIds } = await scoringTeamIds(user?.id, t.id);
+  const regOn = await featureOn("registration");
+  const regTaken = t.teams.filter((x) => x.registrationStatus === "APPROVED" || x.registrationStatus === "SUBMITTED").length;
+  const regState = registrationState(t, regTaken);
   const tab: Tab = tabParam === "table" || tabParam === "stats" || tabParam === "teams" || (tabParam === "manage" && isHead) ? (tabParam as Tab) : "matches";
   const team = (tid: string | null) => t.teams.find((x) => x.id === tid);
   const approved = t.teams.filter((x) => x.registrationStatus === "APPROVED");
@@ -160,6 +167,23 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
               <Trophy size={16} /> Format poster
             </Link>
           </div>
+        </div>
+      )}
+
+      {regOn && regState.open && (
+        <div className="px-4 pt-3">
+          <Link href={`/leagues/${id}/register`} className="flex items-center gap-3 rounded-2xl bg-pitch px-4 py-3 text-white">
+            <span className="text-[22px]">📝</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold">Registration open</span>
+              <span className="block text-[12px] text-white/80">
+                {t.entryFee ? `Entry ${rupees(t.entryFee)}` : "Free entry"}
+                {t.targetTeams ? ` · ${regTaken}/${t.targetTeams} teams` : ""}
+                {t.registrationDeadline ? ` · till ${t.registrationDeadline.toLocaleDateString("en-GB", { timeZone: "Asia/Karachi", day: "numeric", month: "short" })}` : ""}
+              </span>
+            </span>
+            <span className="shrink-0 rounded-lg bg-white px-3 py-1.5 text-[13px] font-bold text-pitch-deep">Register</span>
+          </Link>
         </div>
       )}
 
@@ -454,6 +478,28 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
         <div className="space-y-5 p-4">
           <CopyLink label="Tournament link — anyone can follow without signing in" path={`/leagues/${id}`} shareText={`Follow ${t.title} live on Innings`} />
 
+          {regOn && (
+            <section>
+              <h2 className="mb-2 text-[15px] font-bold text-ink">Registration and entry fee</h2>
+              <RegistrationSettings
+                tournamentId={id}
+                initial={{
+                  open: t.registrationOpen,
+                  entryFee: t.entryFee,
+                  deadline: pkDate(t.registrationDeadline),
+                  methods: (Array.isArray(t.paymentMethods) ? t.paymentMethods : []) as unknown as PaymentMethod[],
+                  paymentLink: t.paymentLink ?? "",
+                  prizeInfo: t.prizeInfo ?? "",
+                  note: t.registrationNote ?? "",
+                  contactPhone: t.contactPhone ?? "",
+                }}
+              />
+              <div className="mt-2">
+                <CopyLink label="Registration link — share it in WhatsApp groups" path={`/leagues/${id}/register`} shareText={`Register your team for ${t.title}${t.entryFee ? ` (entry ${rupees(t.entryFee)})` : ""} on Innings`} />
+              </div>
+            </section>
+          )}
+
           {pending.length > 0 && (
             <section>
               <h2 className="mb-2 text-[15px] font-bold text-ink">Team requests</h2>
@@ -470,7 +516,9 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                       </div>
                     </div>
                     <RosterList players={tm.squad.map((p) => ({ id: p.id, name: p.displayName, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle }))} />
-                    <div className="border-t border-black/[0.06] p-4">
+                    <div className="space-y-3 border-t border-black/[0.06] p-4">
+                      {tm.selfRegistered && tm.reviewNote && <p className="rounded-lg bg-canvas px-3 py-2 text-[13px] text-steel-700">Message: {tm.reviewNote}</p>}
+                      {!!t.entryFee && tm.selfRegistered && <PaymentReview entryId={tm.id} status={tm.paymentStatus} paymentRef={tm.paymentRef} proofUrl={tm.paymentProofUrl} fee={rupees(t.entryFee)} />}
                       <ReviewPanel teamId={tm.id} />
                     </div>
                   </div>
@@ -508,7 +556,10 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
                       <Link href={`/teams/${tm.id}`} className="block truncate font-semibold text-ink">
                         {tm.name}
                       </Link>
-                      <p className="text-[12px] text-steel-500">{tm.registrationStatus.toLowerCase()}</p>
+                      <p className="text-[12px] text-steel-500">
+                        {tm.registrationStatus.toLowerCase()}
+                        {t.entryFee && tm.selfRegistered ? ` · fee ${tm.paymentStatus === "PAID" ? "paid ✓" : tm.paymentStatus === "WAIVED" ? "waived" : tm.paymentStatus === "CLAIMED" ? "to check" : "not paid"}` : ""}
+                      </p>
                     </div>
                     {t.format === "GROUP_STAGE_KNOCKOUT" && round1Groups.length > 0 && (
                       <form action={setTeamPool.bind(null, tm.id)} className="flex items-center gap-1">

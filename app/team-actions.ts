@@ -106,6 +106,7 @@ export async function reviewTeam(teamId: string, decision: "APPROVE" | "REJECT",
     where: { id: teamId },
     data: { registrationStatus: decision === "APPROVE" ? "APPROVED" : "REJECTED", reviewNote: decision === "APPROVE" ? null : note, reviewedAt: new Date() },
   });
+  notifyUsers([team.captainId], decision === "APPROVE" ? { title: `🎉 ${team.name} approved!`, body: "Your team is in. Check the fixtures and get ready!", url: `/leagues/${team.tournament.id}` } : { title: `✏️ ${team.name}: changes needed`, body: note.slice(0, 140), url: `/leagues/${team.tournament.id}/register` });
   revalidatePath(`/leagues/${team.tournament.id}`);
   revalidatePath(`/teams/${teamId}`);
   return { ok: decision === "APPROVE" ? `${team.name} approved.` : `Sent back to ${team.name}'s captain.` };

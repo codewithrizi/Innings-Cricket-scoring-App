@@ -353,6 +353,18 @@ model Tournament {
   overlayUnlocked        Boolean @default(false)
   seriesLength           Int?
 
+  // ── Online registration with entry fee ──
+  registrationOpen     Boolean   @default(false)
+  /// Entry fee per team in PKR (null = free)
+  entryFee             Int?
+  registrationDeadline DateTime?
+  /// [{ "method": "JazzCash", "title": "Ali Khan", "account": "0300…" }]
+  paymentMethods       Json?
+  paymentLink          String?
+  prizeInfo            String?
+  registrationNote     String?
+  contactPhone         String?
+
   /// Extras behaviour, shape: { wideRuns, noBallRuns, wideReball, noBallReball, freeHitOnNoBall, byesAllowed, legByesAllowed }
   extrasConfig Json @default("{\"wideRuns\":1,\"noBallRuns\":1,\"wideReball\":true,\"noBallReball\":true,\"freeHitOnNoBall\":true,\"byesAllowed\":true,\"legByesAllowed\":true}")
   /// Local rules, shape: { boxCricket: { directBoundaryRuns, oneTipOneHand }, netCatchOut, minusRunsPerWicket, retireAtRuns }
@@ -419,6 +431,12 @@ model TournamentTeam {
   reviewNote         String?
   submittedAt        DateTime?
   reviewedAt         DateTime?
+  /// Entry fee: NONE | CLAIMED (team says it paid) | PAID (organiser confirmed) | WAIVED
+  paymentStatus      String    @default("NONE")
+  paymentRef         String?
+  paymentProofUrl    String?
+  /// Team signed up itself from the public registration page
+  selfRegistered     Boolean   @default(false)
 
   captainId String?
   captain   User?   @relation("TeamCaptain", fields: [captainId], references: [id], onDelete: SetNull)
