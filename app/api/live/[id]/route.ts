@@ -141,7 +141,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const potm = playerOfMatch({ id, status: "COMPLETED", setup: body.setup, events: body.events });
     await prisma.liveMatch.update({ where: { id }, data: { ratedAt: new Date(), ratingDelta, potm: potm ? (potm as unknown as object) : undefined } });
     const flags = await getFlags();
-    if (potm?.userId && flags.potm) notifyUsers([potm.userId], { title: "⭐ Player of the Match!", body: `${potm.line} in ${data.teamAShort} vs ${data.teamBShort}. Apna poster bana ke share karo!`, url: `/match/${id}/share` });
+    if (potm?.userId && flags.potm) notifyUsers([potm.userId], { title: "⭐ Player of the Match!", body: `${potm.line} in ${data.teamAShort} vs ${data.teamBShort}. Zabardast khela, mubarak ho!`, url: `/match/${id}` });
     const after = await careerNumbers(linked).catch(() => new Map());
     for (const uid of linked) {
       const b0 = before.get(uid), a0 = after.get(uid);

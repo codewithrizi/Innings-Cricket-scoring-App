@@ -57,3 +57,15 @@ export async function canTournamentPoster(userId: string | null | undefined, t: 
   if (!userId) return false;
   return adminOf(userId, t) || isSuperAdmin(userId);
 }
+
+/**
+ * Player of the Match poster: the tournament organiser for tournament matches,
+ * the scorer for friendly matches, and super admins.
+ */
+export async function canAwardPoster(userId: string | null | undefined, liveMatchId: string): Promise<boolean> {
+  if (!userId) return false;
+  const m = await prisma.liveMatch.findUnique({ where: { id: liveMatchId }, select: { scorerId: true, tournament: { select: { organizerId: true, club: { select: CLUB_STAFF_SELECT } } } } });
+  if (!m) return false;
+  if (m.tournament ? adminOf(userId, m.tournament) : m.scorerId === userId) return true;
+  return isSuperAdmin(userId);
+}

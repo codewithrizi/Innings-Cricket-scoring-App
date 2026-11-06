@@ -1,4 +1,7 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getSessionUser } from "@/lib/session";
+import { canTournamentPoster } from "@/lib/access";
+import { CLUB_STAFF_SELECT } from "@/lib/club-roles";
 import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import AwardsStudio, { type AwardsEntry } from "@/components/AwardsStudio";
@@ -15,8 +18,11 @@ export default async function AwardsPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!hasDatabase) return <DbNotice />;
   if (!(await featureOn("awards"))) notFound();
-  const t = await prisma.tournament.findUnique({ where: { id }, select: { id: true, title: true, seriesType: true } });
+  const t = await prisma.tournament.findUnique({ where: { id }, select: { id: true, title: true, seriesType: true, organizerId: true, club: { select: CLUB_STAFF_SELECT } } });
   if (!t) notFound();
+  const me = await getSessionUser();
+  if (!me) redirect(`/login?next=/leagues/${id}/awards`);
+  if (!(await canTournamentPoster(me.id, t))) redirect(`/leagues/${id}`);
   const rows = await prisma.liveMatch.findMany({ where: { tournamentId: id, status: "COMPLETED" }, select: { id: true, status: true, setup: true, events: true }, take: 400 });
   const aw = tournamentAwards(rows);
   const teams = new Map<string, TeamSetup>();

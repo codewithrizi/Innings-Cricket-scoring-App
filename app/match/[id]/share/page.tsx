@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, ImageIcon, Loader2 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import AwardPoster, { type AwardInput } from "@/components/AwardPoster";
-import { awardPhotos } from "@/app/award-actions";
+import { awardPhotos, potmPosterAllowed } from "@/app/award-actions";
 import { awardChips, matchPerformers } from "@/lib/awards";
 import { renderScorecard } from "@/lib/scorecard-image";
 import { dataUrlBytes, jpegToPdf } from "@/lib/pdf";
@@ -28,6 +28,10 @@ export default function MatchSharePage() {
   const [msg, setMsg] = useState<string | null>(null);
   const cardCanvas = useRef<HTMLCanvasElement | null>(null);
   const feat = useFeatures();
+  const [potmOk, setPotmOk] = useState<boolean | null>(null);
+  useEffect(() => {
+    void potmPosterAllowed(id).then(setPotmOk).catch(() => setPotmOk(false));
+  }, [id]);
 
   useEffect(() => {
     (async () => {
@@ -163,7 +167,7 @@ export default function MatchSharePage() {
             {msg && <p className="mt-2 text-center text-[13px] text-steel-700">{msg}</p>}
           </section>}
 
-          {feat.potm && <section>
+          {feat.potm && potmOk && <section>
             <h2 className="text-[18px] font-bold text-ink">Player of the Match poster</h2>
             {!done ? (
               <p className="mt-1 text-[14px] text-steel-500">The poster is ready as soon as the match finishes.</p>

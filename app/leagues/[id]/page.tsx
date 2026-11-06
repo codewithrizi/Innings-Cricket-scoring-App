@@ -187,7 +187,7 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
         </div>
       )}
 
-      {(await featureOn("awards")) && <div className="px-4 pt-3">
+      {isHead && (await featureOn("awards")) && <div className="px-4 pt-3">
         <Link href={`/leagues/${id}/awards`} className="flex items-center gap-3 rounded-2xl bg-[#FFF8E1] px-4 py-3">
           <span className="text-[22px]">🏆</span>
           <span className="min-w-0 flex-1">

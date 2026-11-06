@@ -13,6 +13,7 @@ import { RATES_ENABLED } from "@/lib/odds";
 import { matchPerformers } from "@/lib/awards";
 import { useFeatures } from "@/lib/use-features";
 import { livePoller } from "@/lib/live-poll";
+import { potmPosterAllowed } from "@/app/award-actions";
 import OddsPanel from "@/components/OddsPanel";
 import MatchPrefsPanel from "@/components/MatchPrefsSheet";
 import { BallDot, ScoreBand, ScoreTables, WinMeter } from "@/components/LiveScore";
@@ -97,7 +98,11 @@ export default function LiveMatchPage() {
 
   const records = useTeamRecords(state?.setup);
   const feat = useFeatures();
-  const canShare = !!feat && (feat.scorecardShare || feat.potm);
+  const [potmOk, setPotmOk] = useState(false);
+  useEffect(() => {
+    void potmPosterAllowed(id).then(setPotmOk).catch(() => undefined);
+  }, [id]);
+  const canShare = !!feat && (feat.scorecardShare || (feat.potm && potmOk));
   const potm = useMemo(() => (feat?.potm && source && state?.phase === "COMPLETED" ? (matchPerformers({ id, status: "COMPLETED", setup: source.setup, events: source.events }, 1)[0] ?? null) : null), [feat, source, state, id]);
 
   // Celebrate each new delivery as it arrives.
@@ -193,7 +198,7 @@ export default function LiveMatchPage() {
       </div>
       {state.result && <div className="bg-white px-4 py-3 text-center text-[16px] font-bold text-pitch">{state.result.summary}</div>}
       {potm && (
-        <Link href={`/match/${id}/share`} className="flex items-center gap-3 border-t border-black/[0.05] bg-[#FFF8E1] px-4 py-2.5">
+        <Link href={potmOk ? `/match/${id}/share` : "#"} className="flex items-center gap-3 border-t border-black/[0.05] bg-[#FFF8E1] px-4 py-2.5">
           <span className="text-[20px]">⭐</span>
           <span className="min-w-0 flex-1">
             <span className="block text-[11px] font-bold uppercase tracking-wide text-[#7a5a00]">Player of the Match</span>
@@ -201,7 +206,7 @@ export default function LiveMatchPage() {
               {potm.name} <span className="font-medium text-steel-500">· {potm.line}</span>
             </span>
           </span>
-          <span className="shrink-0 rounded-lg bg-[#F2C94C] px-2.5 py-1.5 text-[12px] font-bold text-[#1a1405]">Poster</span>
+          {potmOk && <span className="shrink-0 rounded-lg bg-[#F2C94C] px-2.5 py-1.5 text-[12px] font-bold text-[#1a1405]">Poster</span>}
         </Link>
       )}
       {state.phase === "INNINGS_BREAK" && !local && (
@@ -246,7 +251,7 @@ export default function LiveMatchPage() {
           {feat?.scorecardShare && (
             <div className="px-4 pt-3">
               <Link href={`/match/${id}/share`} className="btn-primary w-full">
-                <Share2 size={18} /> Share scorecard (image / PDF){feat.potm && state.phase === "COMPLETED" ? " & Player of the Match" : ""}
+                <Share2 size={18} /> Share scorecard (image / PDF){feat.potm && potmOk && state.phase === "COMPLETED" ? " & Player of the Match" : ""}
               </Link>
             </div>
           )}
