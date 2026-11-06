@@ -12,6 +12,7 @@ import { toggleFollowClub } from "@/app/team-actions";
 import ClubTabs, { type ClubTab } from "@/components/ClubTabs";
 import { AddMember, FollowerItem, MemberItem, type FollowerRow, type MemberRow } from "@/components/ClubMembers";
 import { cleanPerms, clubHas, type ClubRoleId } from "@/lib/club-roles";
+import { isSuperAdmin } from "@/lib/access";
 import type { LiveSummary } from "@/lib/live-summary";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +47,8 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
   const canEdit = clubHas(staff, user?.id, "EDIT_CLUB");
   const canMembers = clubHas(staff, user?.id, "MEMBERS");
   const canRun = clubHas(staff, user?.id, "TOURNAMENTS");
+  // Members and followers lists: only the club's own admins (and super admins)
+  const isStaff = canEdit || canMembers || canRun || (await isSuperAdmin(user?.id));
   const [matchCount] = await Promise.all([
     prisma.match.count({ where: { tournament: { clubId: id }, status: "COMPLETED" } }).catch(() => 0),
     // Count a visit (not the club's own staff)
@@ -54,7 +57,7 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
   // Followers who are not members yet (owner / member managers can add them)
   const memberUserIds = new Set(club.members.map((m) => m.userId).filter(Boolean));
   const followerRows: FollowerRow[] = (
-    await prisma.clubFollow.findMany({ where: { clubId: id }, orderBy: { createdAt: "desc" }, take: 200, select: { user: { select: { id: true, name: true, photoUrl: true, image: true, playerCode: true } } } }).catch(() => [])
+    !isStaff ? [] : await prisma.clubFollow.findMany({ where: { clubId: id }, orderBy: { createdAt: "desc" }, take: 200, select: { user: { select: { id: true, name: true, photoUrl: true, image: true, playerCode: true } } } }).catch(() => [])
   )
     .filter((f) => !memberUserIds.has(f.user.id))
     .map((f) => ({ userId: f.user.id, name: f.user.name ?? "Player", photo: f.user.photoUrl ?? f.user.image, code: f.user.playerCode }));
@@ -378,7 +381,13 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
           </Link>
         )}
       </section>
-      <section className="metal-card">
+      {!isStaff && (
+        <section className="metal-card flex items-center justify-between p-4">
+          <span className="text-[15px] font-semibold text-ink">Members</span>
+          <span className="text-[15px] font-bold text-ink">{memberRows.length}</span>
+        </section>
+      )}
+      {isStaff && <section className="metal-card">
         <div className="flex items-center justify-between px-4 pb-2 pt-4">
           <h2 className="text-[16px] font-bold text-ink">Members</h2>
           <span className="text-[13px] text-steel-500">{memberRows.length}</span>
@@ -390,8 +399,8 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
             <MemberItem key={m.id} m={m} canEditAccess={isOwner} canRemove={canMembers} />
           ))}
         </ul>
-      </section>
-      <section className="metal-card">
+      </section>}
+      {isStaff && <section className="metal-card">
         <div className="flex items-center justify-between px-4 pb-1 pt-4">
           <h2 className="text-[16px] font-bold text-ink">Followers</h2>
           <span className="text-[13px] text-steel-500">{club._count.followers}</span>
@@ -406,7 +415,7 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
             ))}
           </ul>
         )}
-      </section>
+      </section>}
     </div>
   );
 
