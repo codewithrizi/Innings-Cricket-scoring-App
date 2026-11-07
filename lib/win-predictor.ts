@@ -11,14 +11,7 @@ import { maxWickets, type BallKind, type MatchState } from "./scoring-engine";
 
 const PAR_RPO: Record<BallKind, number> = { HARD: 7.6, TENNIS: 9.2, TAPE: 9.6, PUFF: 6.2 };
 
-const logistic = (x: number) => 1 / (1 + Math.exp(-x));
 const clampPct = (p: number) => Math.round(Math.min(97, Math.max(3, p * 100)));
-
-/** Share of scoring resources left with `wicketsLeft` of `maxW` wickets in hand. */
-function resource(wicketsLeft: number, maxW: number): number {
-  if (maxW <= 0) return 1;
-  return Math.pow(Math.max(0, wicketsLeft) / maxW, 0.55);
-}
 
 export interface WinProbability {
   /** Percent for each team id; sums to 100 */
@@ -51,13 +44,49 @@ export function winProbability(state: MatchState, priors?: Record<string, TeamPr
   return liveProbability(state);
 }
 
+/** Standard normal CDF (Abramowitz–Stegun). */
+function phi(z: number): number {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const d = 0.3989423 * Math.exp((-z * z) / 2);
+  const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return z > 0 ? 1 - p : p;
+}
+
+/**
+ * Batting rate estimate (runs per ball): this innings' rate pulled toward `priorRpb`.
+ * With few balls bowled it stays close to the prior, so 13 off 4 balls doesn't look like 19 an over.
+ */
+function rateEstimate(runs: number, balls: number, priorRpb: number, priorBalls: number): number {
+  return (runs + priorRpb * priorBalls) / (balls + priorBalls);
+}
+
+/**
+ * Expected runs (and spread) from `balls` balls with `wickets` of `maxW` in hand.
+ * Wickets matter more when lots of balls remain: a side usually loses ~80% of its wickets over a full innings.
+ */
+function remaining(balls: number, wickets: number, maxW: number, rpb: number, totalBalls: number): { mean: number; sd: number } {
+  if (balls <= 0 || wickets <= 0) return { mean: 0, sd: 0.01 };
+  const ballsPerWicket = totalBalls / Math.max(1, maxW * 0.8);
+  const wicketsNeeded = balls / ballsPerWicket;
+  const factor = wickets >= wicketsNeeded ? 1 : Math.pow(wickets / wicketsNeeded, 0.7);
+  const mean = balls * rpb * factor;
+  // ball-to-ball randomness + uncertainty about the rate itself
+  const sd = Math.sqrt(balls * (1.5 * rpb + 0.5) + Math.pow(0.15 * mean, 2)) + 1;
+  return { mean, sd };
+}
+
 function liveProbability(state: MatchState): WinProbability {
   const { teamA, teamB, rules } = state.setup;
   const ball: BallKind = state.setup.ballType ?? (rules.singleBatter ? "PUFF" : "TENNIS");
   const par = PAR_RPO[ball];
   const bpo = rules.ballsPerOver;
+  const parRpb = par / bpo;
   // Rain cut: the current innings may have fewer balls than the rules say
   const totalBalls = state.innings[Math.min(state.currentInningsIndex, 1)]?.maxBalls ?? rules.oversPerInnings * bpo;
+  const firstBalls = state.innings[0]?.maxBalls ?? rules.oversPerInnings * bpo;
+  // How strongly the expected rate holds against what's been scored: worth most of an innings,
+  // so a few big hits move it a little, a whole innings of them moves it a lot
+  const PRIOR_BALLS = Math.max(3 * bpo, Math.round(totalBalls * 0.75));
 
   if (state.result) {
     if (state.result.winnerTeamId) return { [state.result.winnerTeamId]: 100, [state.result.winnerTeamId === teamA.id ? teamB.id : teamA.id]: 0 };
@@ -75,7 +104,10 @@ function liveProbability(state: MatchState): WinProbability {
     let p: number;
     if (need <= 0) p = 1;
     else if (ballsLeft <= 0 || wktsLeft <= 0) p = 0;
-    else p = logistic((((ballsLeft / bpo) * par * 1.3) * resource(wktsLeft, cur.wicketLimit ?? 2) - need) / Math.max(3, need * 0.3 + 2));
+    else {
+      const r = remaining(ballsLeft, wktsLeft, cur.wicketLimit ?? 2, parRpb * 1.3, cur.maxBalls ?? bpo);
+      p = 1 - phi((need - 0.5 - r.mean) / r.sd);
+    }
     const c = clampPct(p);
     return { [cur.battingTeamId]: c, [cur.bowlingTeamId]: 100 - c };
   }
@@ -87,17 +119,16 @@ function liveProbability(state: MatchState): WinProbability {
 
   let pBatFirst: number;
   if (state.currentInningsIndex === 0) {
-    const progress = first.legalBalls / totalBalls;
     if (first.legalBalls === 0) return { [teamA.id]: 50, [teamB.id]: 50 };
     const maxW = maxWickets(state, first);
-    const crr = (first.runs / first.legalBalls) * bpo;
-    const rate = 0.55 * crr + 0.45 * par;
-    const remainingOvers = (totalBalls - first.legalBalls) / bpo;
-    const projected = first.runs + remainingOvers * rate * resource(maxW - first.wickets, maxW);
-    const parTotal = (par * totalBalls) / bpo;
-    const edge = (projected - parTotal) / Math.max(8, parTotal * 0.16);
-    // Early in the innings the projection is noisy: pull toward 50%.
-    pBatFirst = 0.5 + (logistic(edge) - 0.5) * Math.min(1, 0.35 + progress);
+    const rpb1 = rateEstimate(first.runs, first.legalBalls, parRpb, PRIOR_BALLS);
+    const rest = remaining(totalBalls - first.legalBalls, maxW - first.wickets, maxW, rpb1, totalBalls);
+    const projected = first.runs + rest.mean;
+    // The side chasing bats on the same pitch: expect par, nudged toward how this pitch is playing
+    const chaseRpb = 0.5 * parRpb + 0.5 * rpb1;
+    const chase = remaining(totalBalls, maxW, maxW, chaseRpb, totalBalls);
+    const sd = Math.sqrt(rest.sd * rest.sd + chase.sd * chase.sd);
+    pBatFirst = phi((projected - chase.mean) / sd);
   } else {
     const chase = state.innings[1];
     const need = (chase.target ?? first.runs + 1) - chase.runs;
@@ -108,9 +139,12 @@ function liveProbability(state: MatchState): WinProbability {
     if (need <= 0) pChase = 1;
     else if (ballsLeft <= 0 || wktsLeft <= 0) pChase = 0;
     else {
-      const expected = (ballsLeft / bpo) * par * resource(wktsLeft, maxW);
-      const spread = Math.max(5, need * 0.22 + 3);
-      pChase = logistic((expected - need) / spread);
+      // Expected rate: par, the first innings on this pitch, and the chase so far
+      const pitchRpb = 0.5 * parRpb + 0.5 * (first.legalBalls ? first.runs / Math.max(first.legalBalls, firstBalls * 0.5) : parRpb);
+      const rpb = rateEstimate(chase.runs, chase.legalBalls, pitchRpb, PRIOR_BALLS);
+      const r = remaining(ballsLeft, wktsLeft, maxW, rpb, totalBalls);
+      // need runs means scoring at least `need`: P(runs ≥ need) with a continuity correction
+      pChase = 1 - phi((need - 0.5 - r.mean) / r.sd);
     }
     pBatFirst = 1 - pChase;
   }
