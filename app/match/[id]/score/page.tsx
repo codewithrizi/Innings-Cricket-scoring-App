@@ -18,6 +18,7 @@ import { useMatchChannel } from "@/hooks/useMatchChannel";
 import { useSyncState } from "@/hooks/useSyncState";
 import RainSheet from "@/components/RainSheet";
 import { useFeatures } from "@/lib/use-features";
+import { MATCHES_HOME, site } from "@/lib/app-links";
 import { calloutFor, type CommentaryLang } from "@/lib/commentary";
 import CommentaryFeed from "@/components/CommentaryFeed";
 import { HANDED_OVER_EVENT, loadMatch, newScorerKey, saveMatch, syncLive, type StoredMatch } from "@/lib/local-matches";
@@ -303,7 +304,7 @@ function ScoreMatch({ matchId }: { matchId: string }) {
           <Link href="/score" className="btn-primary">
             Start a match
           </Link>
-          <Link href={`/match/${matchId}`} className="btn-ghost">
+          <Link href={site(`/match/${matchId}`)} className="btn-ghost">
             Watch live
           </Link>
         </div>
@@ -325,7 +326,7 @@ function ScoreMatch({ matchId }: { matchId: string }) {
     <div className="fixed inset-x-0 bottom-0 top-[var(--top-inset)] z-30 flex flex-col overflow-hidden overscroll-none bg-canvas">
       {/* ── App bar ─────────────────────────────────────────── */}
       <header className="navy-band flex shrink-0 items-center gap-2 px-3 py-2.5">
-        <Link href="/matches" aria-label="Back" className="rounded-full p-1.5 active:bg-white/10">
+        <Link href={MATCHES_HOME} aria-label="Back" className="rounded-full p-1.5 active:bg-white/10">
           <ArrowLeft size={22} />
         </Link>
         <div className="min-w-0 flex-1">
@@ -486,10 +487,10 @@ function ScoreMatch({ matchId }: { matchId: string }) {
       />
       <BottomSheet open={handedOver} dismissible={false} title="This phone is no longer scoring" subtitle="Another phone took over, or the admin reset this match. This phone can't add balls any more.">
         <div className="space-y-2">
-          <Link href={`/match/${matchId}`} className="btn-primary w-full">
+          <Link href={site(`/match/${matchId}`)} className="btn-primary w-full">
             <Eye size={17} /> Watch live
           </Link>
-          <Link href={`/match/${matchId}/takeover`} className="btn-ghost w-full">
+          <Link href={site(`/match/${matchId}/takeover`)} className="btn-ghost w-full">
             <ArrowLeftRight size={17} /> Take back scoring
           </Link>
         </div>
@@ -1016,7 +1017,7 @@ function ResultSheet({ state, open, matchId, onUndo }: { state: MatchState; open
         </div>
       </div>
       <div className="mt-5 grid grid-cols-2 gap-2">
-        <Link href={`/match/${matchId}`} className="btn-ghost">
+        <Link href={site(`/match/${matchId}`)} className="btn-ghost">
           Scorecard
         </Link>
         <Link href="/score" className="btn-primary">

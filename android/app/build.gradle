@@ -4,7 +4,7 @@ android {
     namespace = "com.codewithrizi.innings"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.codewithrizi.innings"
+        applicationId(System.getenv("APP_ID") ?: "com.codewithrizi.innings")
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode((System.getenv("VERSION_CODE") ?: "1") as Integer)

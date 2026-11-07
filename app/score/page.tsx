@@ -238,7 +238,9 @@ export default function NewMatchPage() {
       const now = Date.now();
       saveMatch({ setup, events: [], createdAt: now, updatedAt: now });
       // Without internet, open the saved score screen (the match id rides in the #hash)
-      if (navigator.onLine === false) window.location.href = `/match/offline/score#${setup.matchId}`;
+      // (inside the app the screens ship with the APK, so it always opens that screen)
+      if (process.env.NEXT_PUBLIC_BUNDLED === "1") router.push(`/match/offline/score#${setup.matchId}`);
+      else if (navigator.onLine === false) window.location.href = `/match/offline/score#${setup.matchId}`;
       else router.push(`/match/${setup.matchId}/score`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

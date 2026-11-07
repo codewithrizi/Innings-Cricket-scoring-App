@@ -1,0 +1,62 @@
+name: Build Mobile App (bundled screens)
+
+# The new app whose screens ship inside the APK. Built from the native-app branch as a separate
+# test app ("Innings Next", its own package name), so it installs next to the current Innings app.
+on:
+  push:
+    branches: [native-app]
+  workflow_dispatch:
+
+concurrency:
+  group: build-mobile
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  CAP_BUNDLED: "1"
+  APP_ID: com.codewithrizi.innings.next
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - run: npm ci
+      - name: Tests and type checks
+        run: npm test && npm run typecheck && npx tsc --noEmit -p mobile
+      - name: Build the app screens
+        run: npm run mobile:build
+      - name: Sync Capacitor
+        run: |
+          npx cap sync android
+          sed -i 's|<string name="app_name">Innings</string>|<string name="app_name">Innings Next</string>|; s|<string name="title_activity_main">Innings</string>|<string name="title_activity_main">Innings Next</string>|' android/app/src/main/res/values/strings.xml
+      - name: No push notifications in the preview (Firebase is set up for the main app id)
+        run: rm -f android/app/google-services.json
+      - name: Assemble APK
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 2.0.0-preview.${{ github.run_number }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+      - name: Publish preview APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk Innings-Next-preview.apk
+          gh release view mobile-preview >/dev/null 2>&1 || gh release create mobile-preview --prerelease --target native-app --title "Innings Next (preview)" --notes "Test build of the app with its screens inside the APK."
+          gh release upload mobile-preview Innings-Next-preview.apk --clobber

@@ -2,7 +2,7 @@
   "name": "innings",
   "version": "1.0.0",
   "private": true,
-  "description": "Innings — broadcast-standard cricket scoring & tournament management platform",
+  "description": "Innings \u2014 broadcast-standard cricket scoring & tournament management platform",
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
@@ -12,7 +12,8 @@
     "test": "tsx tests/scoring-engine.test.ts && tsx tests/points-table.test.ts && tsx tests/gully-mode.test.ts && tsx tests/super-over.test.ts && tsx tests/nrr-icc.test.ts && tsx tests/tournament-stats.test.ts && tsx tests/series.test.ts && tsx tests/team-record.test.ts && tsx tests/rounds.test.ts && tsx tests/rain-rule.test.ts && tsx tests/records.test.ts && tsx tests/potm.test.ts && tsx tests/win-predictor.test.ts",
     "db:push": "prisma db push",
     "cap:sync": "cap sync android",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "mobile:build": "node scripts/mobile-build.mjs"
   },
   "dependencies": {
     "@auth/prisma-adapter": "2.11.3",

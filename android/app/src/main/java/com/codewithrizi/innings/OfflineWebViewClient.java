@@ -40,7 +40,9 @@ public class OfflineWebViewClient extends BridgeWebViewClient {
         super(bridge);
         this.ctx = bridge.getContext();
         String server = bridge.getServerUrl();
-        this.host = server != null ? Uri.parse(server).getHost() : null;
+        String h = server != null ? Uri.parse(server).getHost() : null;
+        // Screens bundled inside the app (served from "localhost") need no saved copies
+        this.host = h == null || h.equalsIgnoreCase("localhost") ? null : h;
         int version = 0;
         try {
             android.content.pm.PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
