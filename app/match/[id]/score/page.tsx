@@ -189,6 +189,17 @@ export default function ScoreMatchPage() {
   const storedRef = useRef(stored);
   storedRef.current = stored;
   const { sync, online, stuck } = useSyncState(matchId);
+  useEffect(() => {
+    // Only the score/commentary area scrolls; the keypad stays put
+    const html = document.documentElement, body = document.body;
+    const prev = [html.style.overflow, body.style.overflow];
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = prev[0];
+      body.style.overflow = prev[1];
+    };
+  }, []);
   const { publish, connected, viewers } = useMatchChannel(matchId, "scorer", () =>
     storedRef.current ? { setup: storedRef.current.setup, events: storedRef.current.events, sentAt: Date.now() } : null,
   );
@@ -301,9 +312,9 @@ export default function ScoreMatchPage() {
   void prevInnings;
 
   return (
-    <div className="flex h-[calc(100dvh-var(--top-inset))] flex-col bg-canvas">
+    <div className="fixed inset-x-0 bottom-0 top-[var(--top-inset)] z-30 flex flex-col overflow-hidden overscroll-none bg-canvas">
       {/* ── App bar ─────────────────────────────────────────── */}
-      <header className="navy-band flex items-center gap-2 px-3 py-2.5">
+      <header className="navy-band flex shrink-0 items-center gap-2 px-3 py-2.5">
         <Link href="/matches" aria-label="Back" className="rounded-full p-1.5 active:bg-white/10">
           <ArrowLeft size={22} />
         </Link>
@@ -343,7 +354,7 @@ export default function ScoreMatchPage() {
       </header>
 
       {/* ── Scrollable live view ────────────────────────────── */}
-      <div className="no-scrollbar flex-1 overflow-y-auto">
+      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="relative">
           <ScoreBand state={state} />
           <BallFx ball={fx.ball} nonce={fx.nonce} />
@@ -368,77 +379,77 @@ export default function ScoreMatchPage() {
       </div>
 
       {/* ── Ad + keypad (fixed area, ad ≥32px above keys) ───── */}
-      <section className="border-t border-black/[0.06] bg-white px-3 pb-[calc(10px+env(safe-area-inset-bottom))]" aria-label="Scoring keypad">
+      <section className="keypad-console shrink-0 rounded-t-[22px] px-3 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_30px_-12px_rgba(0,0,0,.45)]" aria-label="Scoring keypad">
         <SafeAdSlot className="mb-8 mt-2" />
         {error && (
-          <div role="alert" className="-mt-6 mb-2 rounded-lg bg-[#FFF4DC] px-3 py-1.5 text-[13px] font-medium text-amberx-soft">
+          <div role="alert" className="-mt-6 mb-2 rounded-lg bg-[#FFF4DC] px-3 py-1.5 text-[13px] font-semibold text-[#7a5a00]">
             {error}
           </div>
         )}
         {gully ? (
           <div className="grid grid-cols-4 gap-2">
-            <KeyBtn disabled={!canScore} onClick={() => commit(Keypad.runs(0))}>
-              0
+            <KeyBtn sub="Dot" disabled={!canScore} onClick={() => commit(Keypad.runs(0))}>
+              •
             </KeyBtn>
             <KeyBtn disabled={!canScore} onClick={() => commit(Keypad.runs(1))} title="Ball touched the bat">
               <span className="flex flex-col items-center leading-none">
-                1<span className="mt-0.5 font-sans text-[10px] font-bold uppercase tracking-wide text-steel-500">Touch</span>
+                1<span className="key-sub">Touch</span>
               </span>
             </KeyBtn>
-            <KeyBtn tone="four" disabled={!canScore} onClick={() => commit(Keypad.runs(4))}>
+            <KeyBtn tone="four" sub="Four" disabled={!canScore} onClick={() => commit(Keypad.runs(4))}>
               4
             </KeyBtn>
-            <KeyBtn tone="extra" disabled={!canScore} onClick={() => commit(Keypad.wide())}>
+            <KeyBtn tone="extra" sub="Wide" disabled={!canScore} onClick={() => commit(Keypad.wide())}>
               WD
             </KeyBtn>
-            <KeyBtn tone="wicket" className="col-span-2" disabled={!canScore} onClick={() => setSixOutOpen(true)} title="Six is out">
+            <KeyBtn tone="wicket" sub="Six is out" className="col-span-2" disabled={!canScore} onClick={() => setSixOutOpen(true)} title="Six is out">
               6 OUT
             </KeyBtn>
-            <KeyBtn tone="wicket" className="col-span-2" disabled={!canScore} onClick={() => setWicketOpen(true)}>
+            <KeyBtn tone="wicket" sub="Out" className="col-span-2" disabled={!canScore} onClick={() => setWicketOpen(true)}>
               Wicket
             </KeyBtn>
-            <KeyBtn tone="undo" className="col-span-4" disabled={stored.events.length === 0} onClick={undo}>
+            <KeyBtn tone="undo" sub="Last ball" className="col-span-4" disabled={stored.events.length === 0} onClick={undo}>
               <Undo2 size={20} /> Undo
             </KeyBtn>
           </div>
         ) : (
           <>
             <div className="mb-2 grid grid-cols-4 gap-2">
-              <button disabled={!canScore} onClick={() => setMoreRunsOpen(true)} className="btn-ghost !px-2 !py-2 text-[13px] font-bold disabled:opacity-40" title="5 or 7 runs, overthrows">
+              <button disabled={!canScore} onClick={() => setMoreRunsOpen(true)} className="chip-dark flex items-center justify-center gap-1 py-2 text-[13px] font-bold" title="5 or 7 runs, overthrows">
                 5 / 7
               </button>
-              <button disabled={!canScore} onClick={() => commit({ kind: "SWAP_STRIKE" })} className="btn-ghost !py-2 text-[13px] disabled:opacity-40">
+              <button disabled={!canScore} onClick={() => commit({ kind: "SWAP_STRIKE" })} className="chip-dark flex items-center justify-center gap-1 py-2 text-[13px] font-semibold">
                 <ArrowLeftRight size={15} /> Swap
               </button>
-              <button disabled={!canScore} onClick={() => setByeOpen("BYE")} className="btn-ghost !py-2 text-[13px] disabled:opacity-40">
+              <button disabled={!canScore} onClick={() => setByeOpen("BYE")} className="chip-dark flex items-center justify-center py-2 text-[13px] font-semibold">
                 Bye
               </button>
-              <button disabled={!canScore} onClick={() => setByeOpen("LEG_BYE")} className="btn-ghost !py-2 text-[13px] disabled:opacity-40">
+              <button disabled={!canScore} onClick={() => setByeOpen("LEG_BYE")} className="chip-dark flex items-center justify-center py-2 text-[13px] font-semibold">
                 Leg bye
               </button>
             </div>
             <div className="grid grid-cols-4 gap-2">
               {([0, 1, 2, 3] as const).map((n) => (
-                <KeyBtn key={n} disabled={!canScore} onClick={() => commit(Keypad.runs(n))}>
-                  {n}
+                <KeyBtn key={n} sub={["Dot", "Single", "Double", "Triple"][n]} disabled={!canScore} onClick={() => commit(Keypad.runs(n))}>
+                  {n === 0 ? "•" : n}
                 </KeyBtn>
               ))}
-              <KeyBtn tone="four" disabled={!canScore} onClick={() => commit(Keypad.runs(4))}>
+              <KeyBtn tone="four" sub="Four" disabled={!canScore} onClick={() => commit(Keypad.runs(4))}>
                 4
               </KeyBtn>
-              <KeyBtn tone="six" disabled={!canScore} onClick={() => commit(Keypad.runs(6))}>
+              <KeyBtn tone="six" sub="Six" disabled={!canScore} onClick={() => commit(Keypad.runs(6))}>
                 6
               </KeyBtn>
-              <KeyBtn tone="extra" disabled={!canScore} onClick={() => commit(Keypad.wide())} onLongPress={() => setWdOpen(true)} title="Long-press to add runs taken on a wide">
+              <KeyBtn tone="extra" sub="Wide" disabled={!canScore} onClick={() => commit(Keypad.wide())} onLongPress={() => setWdOpen(true)} title="Long-press to add runs taken on a wide">
                 WD
               </KeyBtn>
-              <KeyBtn tone="extra" disabled={!canScore} onClick={() => setNbOpen(true)}>
+              <KeyBtn tone="extra" sub="No ball" disabled={!canScore} onClick={() => setNbOpen(true)}>
                 NB
               </KeyBtn>
-              <KeyBtn tone="wicket" className="col-span-2" disabled={!canScore} onClick={() => setWicketOpen(true)}>
+              <KeyBtn tone="wicket" sub="Out" className="col-span-2" disabled={!canScore} onClick={() => setWicketOpen(true)}>
                 Wicket
               </KeyBtn>
-              <KeyBtn tone="undo" className="col-span-2" disabled={stored.events.length === 0} onClick={undo}>
+              <KeyBtn tone="undo" sub="Last ball" className="col-span-2" disabled={stored.events.length === 0} onClick={undo}>
                 <Undo2 size={20} /> Undo
               </KeyBtn>
             </div>
@@ -663,6 +674,7 @@ function TieSheet({ state, open, onSuperOver, onAcceptTie, onUndo }: { state: Ma
 
 function KeyBtn({
   children,
+  sub,
   onClick,
   onLongPress,
   disabled,
@@ -671,6 +683,8 @@ function KeyBtn({
   title,
 }: {
   children: React.ReactNode;
+  /** small label under the main text, e.g. FOUR */
+  sub?: string;
   onClick: () => void;
   onLongPress?: () => void;
   disabled?: boolean;
@@ -680,20 +694,27 @@ function KeyBtn({
 }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longFired = useRef(false);
-  const toneCls =
-    tone === "four"
-      ? "bg-pitch text-white border-pitch"
-      : tone === "six"
-        ? "bg-[#7C3AED] text-white border-[#7C3AED]"
-        : tone === "extra"
-          ? "bg-[#E8F1FF] text-tape border-tape/25"
-          : tone === "wicket"
-            ? "bg-leather text-white border-leather"
-            : tone === "undo"
-              ? "bg-white text-steel-300 border-black/15"
-              : "bg-white text-ink border-black/15";
+  const ref = useRef<HTMLButtonElement>(null);
+  const look: Record<string, { cls: string; edge: string }> = {
+    run: { cls: "bg-[linear-gradient(180deg,#2b4a40,#1d362e)] text-white", edge: "#0d1f19" },
+    four: { cls: "bg-[linear-gradient(180deg,#22c58b,#0e8f62)] text-white", edge: "#06573b" },
+    six: { cls: "bg-[linear-gradient(180deg,#9b6cff,#6d3be6)] text-white", edge: "#3f1f99" },
+    extra: { cls: "bg-[linear-gradient(180deg,#ffd76a,#f2b729)] text-[#2a1d00]", edge: "#a87a0c" },
+    wicket: { cls: "bg-[linear-gradient(180deg,#ff5d6c,#d42c42)] text-white", edge: "#8a1424" },
+    undo: { cls: "bg-[linear-gradient(180deg,#3a4643,#2a3431)] text-white/85", edge: "#151c1a" },
+  };
+  const l = look[tone ?? "run"];
 
-  const start = () => {
+  const start = (e: React.PointerEvent<HTMLButtonElement>) => {
+    // light flash where the finger touched
+    const b = ref.current;
+    if (b && !disabled) {
+      const r = b.getBoundingClientRect();
+      b.style.setProperty("--px", `${e.clientX - r.left}px`);
+      b.style.setProperty("--py", `${e.clientY - r.top}px`);
+      b.classList.add("flash");
+      requestAnimationFrame(() => requestAnimationFrame(() => b.classList.remove("flash")));
+    }
     if (!onLongPress || disabled) return;
     longFired.current = false;
     timer.current = setTimeout(() => {
@@ -708,6 +729,7 @@ function KeyBtn({
 
   return (
     <button
+      ref={ref}
       type="button"
       title={title}
       aria-label={title ? `${typeof children === "string" ? children : ""} — ${title}` : undefined}
@@ -721,11 +743,19 @@ function KeyBtn({
           longFired.current = false;
           return;
         }
+        try {
+          // small buzz; stronger for big moments
+          navigator.vibrate?.(tone === "wicket" || tone === "six" ? [18, 40, 18] : tone === "four" ? 22 : 12);
+        } catch {
+          /* no vibration on this phone */
+        }
         onClick();
       }}
-      className={`display flex h-[54px] select-none items-center justify-center gap-2 rounded-xl border text-[26px] font-bold shadow-key transition active:translate-y-[1px] active:brightness-125 disabled:opacity-30 ${toneCls} ${className}`}
+      style={{ ["--key-edge" as string]: l.edge }}
+      className={`key3d display flex h-[58px] select-none flex-col items-center justify-center rounded-2xl text-[26px] font-bold leading-none ${l.cls} ${className}`}
     >
-      {children}
+      <span className="flex items-center gap-2">{children}</span>
+      {sub && <span className="key-sub">{sub}</span>}
     </button>
   );
 }

@@ -133,3 +133,68 @@ select,
 img {
   -webkit-user-drag: none;
 }
+
+/* ── Scoring keypad: tactile 3D keys on a dark console ── */
+.keypad-console {
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(46, 204, 138, 0.16), transparent 60%),
+    linear-gradient(180deg, #0f2a22 0%, #0a1f19 100%);
+}
+.key3d {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.18),
+    0 4px 0 var(--key-edge, rgba(0, 0, 0, 0.45)),
+    0 8px 14px -6px rgba(0, 0, 0, 0.55);
+  transition: transform 80ms ease, box-shadow 80ms ease, filter 120ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.key3d::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), rgba(255, 255, 255, 0.55), transparent 55%);
+  opacity: 0;
+  transition: opacity 260ms ease;
+  pointer-events: none;
+}
+.key3d:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 1px 0 var(--key-edge, rgba(0, 0, 0, 0.45)),
+    0 3px 6px -4px rgba(0, 0, 0, 0.5);
+}
+.key3d.flash::after {
+  opacity: 1;
+  transition: none;
+}
+.key3d:disabled {
+  filter: grayscale(0.6) brightness(0.7);
+  opacity: 0.45;
+}
+.key-sub {
+  font-family: var(--font-sans, inherit);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.75;
+  margin-top: 2px;
+  line-height: 1;
+}
+.chip-dark {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.chip-dark:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+.chip-dark:disabled {
+  opacity: 0.35;
+}
