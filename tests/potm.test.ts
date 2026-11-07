@@ -17,7 +17,7 @@ const push = (e: ScoringEvent) => {
 };
 push({ kind: "START_INNINGS", strikerId: "A1", nonStrikerId: "A2", bowlerId: "B11" });
 for (const e of plan[0]) push(e);
-for (let i = 0; i < 3; i++) push(Keypad.wicket("BOWLED", s.innings[0].strikerId!, availableBatters(s)[0].id, null));
+for (let i = 0; i < 3; i++) push(Keypad.wicket("BOWLED", s.innings[0].strikerId!, availableBatters(s)[0].id));
 push(Keypad.runs(0));
 push({ kind: "SET_BOWLER", bowlerId: bowlerOptions(s).find((o) => o.eligible)!.player.id });
 for (let i = 0; i < 6; i++) push(Keypad.runs(0));
