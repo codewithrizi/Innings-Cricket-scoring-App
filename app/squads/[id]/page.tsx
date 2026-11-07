@@ -69,7 +69,7 @@ export default async function SquadPage({ params }: { params: Promise<{ id: stri
           <p className="mt-1 text-[12px] text-steel-500">Linked players keep their stats. Send each player their own link.</p>
           <div className="mt-2 space-y-1">
             {unlinked.map((p) => (
-              <CopyLink key={p.id} label={p.displayName} path={`/join-player/${p.inviteToken}`} shareText={`${p.displayName}, join ${team.name} on Innings so your stats are saved`} />
+              <CopyLink key={p.id} player label={p.displayName} path={`/join-player/${p.inviteToken}`} shareText={`${p.displayName}, join ${team.name} on Innings so your stats are saved`} />
             ))}
           </div>
         </section>
