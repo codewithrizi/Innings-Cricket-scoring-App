@@ -2,14 +2,15 @@ import { redirect } from "next/navigation";
 import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import NewTournamentForm from "@/components/NewTournamentForm";
+import QuickTournament from "@/components/QuickTournament";
 import { getSessionUser, hasDatabase } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Create tournament" };
 
-export default async function NewLeaguePage({ searchParams }: { searchParams: Promise<{ club?: string; type?: string }> }) {
-  const { club, type } = await searchParams;
+export default async function NewLeaguePage({ searchParams }: { searchParams: Promise<{ club?: string; type?: string; mode?: string }> }) {
+  const { club, type, mode } = await searchParams;
   const series = type === "series";
   if (!hasDatabase) {
     return (
@@ -26,7 +27,11 @@ export default async function NewLeaguePage({ searchParams }: { searchParams: Pr
   return (
     <div>
       <PageHeader title={series ? "New series" : "New tournament"} subtitle={series ? "Played under your club" : "You'll be the tournament admin"} back={picked ? `/clubs/${picked}${series ? "#series" : ""}` : "/leagues"} />
-      <NewTournamentForm clubs={clubs} defaultClubId={picked} kind={series ? "series" : "tournament"} />
+      {mode === "advanced" ? (
+        <NewTournamentForm clubs={clubs} defaultClubId={picked} kind={series ? "series" : "tournament"} />
+      ) : (
+        <QuickTournament clubs={clubs} defaultClubId={picked} kind={series ? "series" : "tournament"} />
+      )}
     </div>
   );
 }

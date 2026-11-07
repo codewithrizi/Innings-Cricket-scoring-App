@@ -3,6 +3,9 @@
 import { prisma, hasDatabase } from "@/lib/prisma";
 import { normaliseCode } from "@/lib/codes";
 import { getSessionUser } from "@/lib/session";
+import { revalidatePath } from "next/cache";
+import { ALL_PERMS } from "@/lib/club-roles";
+import { slugify, secureToken } from "@/lib/tokens";
 
 export interface QuickTeam {
   code: string;
@@ -45,4 +48,26 @@ export async function myQuickTeams(): Promise<{ code: string; name: string }[]> 
   if (!me) return [];
   const rows = await prisma.team.findMany({ where: { OR: [{ ownerId: me.id }, { players: { some: { userId: me.id } } }] }, orderBy: { updatedAt: "desc" }, take: 8, select: { code: true, name: true } });
   return rows;
+}
+
+/** Quick setup: make a simple club for an organiser who doesn't have one yet (they can edit it later). */
+export async function quickClub(name: string, city: string): Promise<{ id?: string; error?: string }> {
+  if (!hasDatabase) return { error: "Database is not connected yet." };
+  const user = await getSessionUser();
+  if (!user) return { error: "Sign in first." };
+  const n = name.trim().slice(0, 60), c = city.trim().slice(0, 60);
+  if (n.length < 2) return { error: "Write your club or organiser name." };
+  if (c.length < 2) return { error: "Write your city." };
+  const me = await prisma.user.findUnique({ where: { id: user.id }, select: { name: true, photoUrl: true, image: true } });
+  const club = await prisma.club.create({
+    data: {
+      name: n,
+      city: c,
+      slug: `${slugify(n)}-${secureToken(3).toLowerCase()}`,
+      ownerId: user.id,
+      members: { create: { userId: user.id, displayName: me?.name ?? "Club owner", photoUrl: me?.photoUrl ?? me?.image ?? null, role: "OWNER", permissions: [...ALL_PERMS] } },
+    },
+  });
+  revalidatePath("/clubs");
+  return { id: club.id };
 }
