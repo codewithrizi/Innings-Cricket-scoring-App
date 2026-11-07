@@ -114,3 +114,22 @@ html[data-contrast="high"] .metal-card {
 .no-scrollbar {
   scrollbar-width: none;
 }
+
+/* App feel: no text selection or long-press callouts on screens, except where you type or copy */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input,
+textarea,
+select,
+[contenteditable="true"],
+.selectable {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+img {
+  -webkit-user-drag: none;
+}
