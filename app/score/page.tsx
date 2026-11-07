@@ -237,7 +237,9 @@ export default function NewMatchPage() {
       validateSetup(setup);
       const now = Date.now();
       saveMatch({ setup, events: [], createdAt: now, updatedAt: now });
-      router.push(`/match/${setup.matchId}/score`);
+      // Without internet, open the saved score screen (the match id rides in the #hash)
+      if (navigator.onLine === false) window.location.href = `/match/offline/score#${setup.matchId}`;
+      else router.push(`/match/${setup.matchId}/score`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }

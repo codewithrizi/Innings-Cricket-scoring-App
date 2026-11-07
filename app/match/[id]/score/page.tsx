@@ -96,7 +96,17 @@ const LANG_KEY = "innings:commentary-lang";
 
 export default function ScoreMatchPage() {
   const params = useParams<{ id: string }>();
-  const matchId = params.id;
+  // "/match/offline/score#<id>" is the saved score screen used to start a match without internet
+  const [hashId, setHashId] = useState<string | null>(null);
+  useEffect(() => {
+    if (params.id === "offline") setHashId(decodeURIComponent(window.location.hash.slice(1)) || "");
+  }, [params.id]);
+  if (params.id !== "offline") return <ScoreMatch matchId={params.id} />;
+  if (hashId === null) return null;
+  return <ScoreMatch matchId={hashId} />;
+}
+
+function ScoreMatch({ matchId }: { matchId: string }) {
 
   const [stored, setStored] = useState<StoredMatch | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -578,7 +588,7 @@ export default function ScoreMatchPage() {
         <MatchPrefsPanel />
       </BottomSheet>
       <BottomSheet open={streamOpen} title="Live stream" onClose={() => setStreamOpen(false)}>
-        {streamOpen && <StreamPanel matchId={params.id} />}
+        {streamOpen && <StreamPanel matchId={matchId} />}
       </BottomSheet>
       <BottomSheet open={menuOpen} title="Match options" onClose={() => setMenuOpen(false)}>
         <div className="space-y-2">
