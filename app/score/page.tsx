@@ -123,6 +123,7 @@ export default function NewMatchPage() {
       setPowerplay(2);
     }
     if ((k === "PUFF") === wasGully) return;
+    setPlayersPerSide(k === "PUFF" ? 8 : 11);
     if (k === "PUFF") {
       setA((d) => ({ ...d, playersText: defaultPlayers(d.name.split(" ").slice(-1)[0] || "Team A", 8), bench: [], keeper: -1 }));
       setB((d) => ({ ...d, playersText: defaultPlayers(d.name.split(" ").slice(-1)[0] || "Team B", 8), bench: [], keeper: -1 }));
@@ -145,6 +146,18 @@ export default function NewMatchPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  /**
+   * Keep exactly `perSide` players in the playing side: players already on the bench stay there,
+   * the captain and keeper stay in, the rest fill up in list order.
+   */
+  const fitLineup = (d: TeamDraft, count: number, perSide: number): number[] => {
+    if (count <= perSide) return []; // small squad: everyone plays
+    const keep = new Set<number>();
+    for (const i of [d.captain, d.keeper]) if (i >= 0 && i < count && !d.bench.includes(i) && keep.size < perSide) keep.add(i);
+    for (let i = 0; i < count && keep.size < perSide; i++) if (!d.bench.includes(i)) keep.add(i);
+    for (let i = 0; i < count && keep.size < perSide; i++) keep.add(i);
+    return Array.from({ length: count }, (_, i) => i).filter((i) => !keep.has(i));
+  };
   const playersA = useMemo(() => parsePlayers(a.playersText), [a.playersText]);
   const playersB = useMemo(() => parsePlayers(b.playersText), [b.playersText]);
 
@@ -204,8 +217,18 @@ export default function NewMatchPage() {
       if (playersA.length < 2 || playersB.length < 2) return setError("Each team needs at least 2 players.");
       if (!a.name.trim() || !b.name.trim()) return setError("Enter both team names.");
       setStep("RULES");
-    } else if (step === "RULES") setStep("LINEUP");
-    else if (step === "LINEUP") setStep("TOSS");
+    } else if (step === "RULES") {
+      setA((d) => ({ ...d, bench: fitLineup(d, playersA.length, playersPerSide) }));
+      setB((d) => ({ ...d, bench: fitLineup(d, playersB.length, playersPerSide) }));
+      setStep("LINEUP");
+    } else if (step === "LINEUP") {
+      for (const [d, list] of [[a, playersA], [b, playersB]] as const) {
+        const playing = list.length - d.bench.length;
+        const need = Math.min(playersPerSide, list.length);
+        if (playing !== need) return setError(`${d.name}: choose ${need} players to play (now ${playing}).`);
+      }
+      setStep("TOSS");
+    }
   };
 
   const lockAndStart = () => {
@@ -301,7 +324,8 @@ export default function NewMatchPage() {
                     playersText: names.join("\n"),
                     captain: cap,
                     keeper: wk >= 0 ? wk : Math.min(1, names.length - 1),
-                    bench: [],
+                    // a big squad: the first players play, the rest start on the bench (changeable in Line-up)
+                    bench: names.length > playersPerSide ? fitLineup({ captain: cap, keeper: wk, bench: [] } as unknown as TeamDraft, names.length, playersPerSide) : [],
                     code: t.code,
                     logoUrl: t.logoUrl ?? undefined,
                     color: t.color,
@@ -337,6 +361,7 @@ export default function NewMatchPage() {
               ))}
             </div>
             <Stepper label="Overs per innings" value={customOvers} set={setCustomOvers} min={1} max={30} />
+            <Stepper label="Players per side" value={playersPerSide} set={setPlayersPerSide} min={2} max={15} hint="Bigger squads pick who plays in the next step" />
             <Stepper label="Max overs per bowler" value={bowlerCap} set={setBowlerCap} min={1} max={customOvers} />
             <Stepper label="Wide runs" value={wideRuns} set={setWideRuns} min={0} max={5} />
             <Toggle label="Re-bowl wides" hint="Wide does not count as a legal ball" checked={wideReball} onChange={setWideReball} />
@@ -380,7 +405,7 @@ export default function NewMatchPage() {
                 <Stepper label="Overs per innings" value={customOvers} set={setCustomOvers} min={1} max={50} />
               </>
             )}
-            <Stepper label="Players per side" value={playersPerSide} set={setPlayersPerSide} min={2} max={15} />
+            <Stepper label="Players per side" value={playersPerSide} set={setPlayersPerSide} min={2} max={15} hint={Math.max(playersA.length, playersB.length) > playersPerSide ? `Squads have up to ${Math.max(playersA.length, playersB.length)} players: you'll pick the ${playersPerSide} who play next` : "Innings ends when all but one are out"} />
             <Stepper label="Max overs per bowler" value={bowlerCap} set={setBowlerCap} min={1} max={overs} hint={`e.g. 2 overs each in an 8-over game`} />
             <Stepper label="Powerplay overs" value={powerplay} set={setPowerplay} min={0} max={overs} />
           </section>
@@ -406,6 +431,9 @@ export default function NewMatchPage() {
 
       {step === "LINEUP" && (
         <div className="mt-5 space-y-4">
+          <p className="rounded-xl bg-pitch/10 px-3.5 py-2.5 text-[14px] font-semibold text-pitch-deep">
+            {playersPerSide} players per side. Tap Playing / Bench to choose who plays. The innings ends when {gully || lastManStands ? `all ${playersPerSide}` : `${playersPerSide - 1}`} are out.
+          </p>
           {([
             ["A", a, setA, playersA],
             ["B", b, setB, playersB],
@@ -415,8 +443,8 @@ export default function NewMatchPage() {
               <section key={key} className="metal-card p-4">
                 <div className="flex items-center justify-between">
                   <span className="label">{d.name}</span>
-                  <span className={`text-[12px] tabular ${playing > playersPerSide ? "text-amberx" : "text-steel-500"}`}>
-                    {gully ? `Playing ${playing}` : `Playing ${playing}/${playersPerSide}`} · Bench {d.bench.length}
+                  <span className={`rounded-full px-2.5 py-1 text-[12px] font-bold tabular ${playing === Math.min(playersPerSide, list.length) ? "bg-pitch/15 text-pitch-deep" : "bg-amberx/20 text-amberx-soft"}`}>
+                    Playing {playing}/{Math.min(playersPerSide, list.length)} · Bench {d.bench.length}
                   </span>
                 </div>
                 <div className="mt-3 space-y-1.5">
@@ -435,10 +463,17 @@ export default function NewMatchPage() {
                           </button>
                         )}
                         <button
-                          onClick={() => set({ ...d, bench: benched ? d.bench.filter((x) => x !== i) : [...d.bench, i] })}
+                          onClick={() => {
+                            if (benched && playing >= Math.min(playersPerSide, list.length)) {
+                              setError(`Only ${playersPerSide} can play. Move someone to the bench first.`);
+                              return;
+                            }
+                            setError(null);
+                            set({ ...d, bench: benched ? d.bench.filter((x) => x !== i) : [...d.bench, i] });
+                          }}
                           className={`rounded-md px-2 py-1 text-[11px] font-semibold ${benched ? "bg-navy text-white" : "bg-black/[0.04] text-steel-500"}`}
                         >
-                          {benched ? "Bench" : "XI"}
+                          {benched ? "Bench" : "Playing"}
                         </button>
                       </div>
                     );
