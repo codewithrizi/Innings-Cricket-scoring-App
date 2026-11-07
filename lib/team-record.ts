@@ -25,6 +25,16 @@ export interface TeamRecord {
   tournaments: { played: number; won: number; runnerUp: number };
   series: { played: number; won: number; lost: number; drawn: number };
   events: EventRow[];
+  /** Friendly / quick matches outside tournaments (included in the match totals above) */
+  friendly?: { played: number; won: number; lost: number; recent: FriendlyRow[] };
+}
+
+export interface FriendlyRow {
+  id: string;
+  vs: string;
+  result: "W" | "L" | "T" | "NR";
+  summary: string;
+  at: string;
 }
 
 const DONE = new Set(["COMPLETED", "ABANDONED"]);

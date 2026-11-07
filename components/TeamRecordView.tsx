@@ -85,6 +85,28 @@ export default function TeamRecordView({ r }: { r: TeamRecord }) {
           </p>
         )}
       </section>
+      {r.friendly && r.friendly.played > 0 && (
+        <section className="metal-card m-4 overflow-hidden">
+          <h2 className="px-4 pt-4 text-[16px] font-bold text-ink">Friendly matches</h2>
+          <p className="px-4 text-[12px] text-steel-500">
+            {r.friendly.played} played · {r.friendly.won} won · {r.friendly.lost} lost
+          </p>
+          <ul className="mt-2 divide-y divide-black/[0.06]">
+            {r.friendly.recent.map((f) => (
+              <li key={f.id}>
+                <Link href={`/match/${f.id}`} className="flex items-center gap-3 px-4 py-3">
+                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-extrabold ${f.result === "W" ? "bg-pitch text-white" : f.result === "L" ? "bg-leather text-white" : "bg-canvas text-steel-700"}`}>{f.result}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold text-ink">vs {f.vs}</span>
+                    <span className="block truncate text-[12px] text-steel-500">{f.summary}</span>
+                  </span>
+                  <span className="shrink-0 text-[11px] text-steel-500">{new Date(f.at).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi", day: "numeric", month: "short" })}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <Events title="Tournaments" icon={<Trophy size={17} className="text-amberx-soft" />} rows={r.events.filter((e) => e.kind === "tournament")} />
       <Events title="Series" icon={<Swords size={17} className="text-amberx-soft" />} rows={r.events.filter((e) => e.kind === "series")} />
     </>

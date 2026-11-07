@@ -29,7 +29,7 @@ export default async function SquadPage({ params }: { params: Promise<{ id: stri
   if (!team) notFound();
   const isCaptain = user?.id === team.ownerId;
   const canPoster = await canTeamPoster(user?.id, team.id);
-  const record = await getTeamRecord(team.id);
+  const record = await getTeamRecord(team.id, team.name);
   const unlinked = team.players.filter((p) => !p.userId);
 
   return (
