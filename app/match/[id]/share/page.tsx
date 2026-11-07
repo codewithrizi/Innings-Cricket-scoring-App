@@ -175,7 +175,7 @@ export default function MatchSharePage() {
               <p className="mt-1 text-[14px] text-steel-500">No standout performance to show for this match.</p>
             ) : (
               <>
-                <p className="mt-0.5 text-[13px] text-steel-500">Picked by fantasy points. Tap another player to change it.</p>
+                <p className="mt-0.5 text-[13px] text-steel-500">Best performer of the winning team. Tap another player to change it.</p>
                 <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-3">
                   {performers.map((p, i) => (
                     <button key={`${p.team}-${p.name}`} type="button" onClick={() => setPick(i)} className={`shrink-0 rounded-xl border px-3 py-2 text-left ${pick === i ? "border-pitch bg-pitch/10" : "border-black/10 bg-white"}`}>

@@ -1,3 +1,4 @@
+import { replay, type MatchSetup, type ScoringEvent } from "@/lib/scoring-engine";
 import { computeTournamentStats, oversText, type PlayerTotals } from "@/lib/tournament-stats";
 
 /** One award winner, ready for a poster or a card. */
@@ -27,9 +28,19 @@ function lineOf(p: PlayerTotals, bpo: number): Award {
 /** Player of the Match for one finished match (highest fantasy points). */
 export function playerOfMatch(row: { id: string; status: string; setup: unknown; events: unknown }): Award | null {
   if (row.status !== "COMPLETED") return null;
-  const s = computeTournamentStats([row]);
-  const top = [...s.players].sort((a, b) => b.points - a.points || b.runs - a.runs || b.wickets - a.wickets)[0];
-  return top && top.points > 0 ? lineOf(top, s.bpo) : null;
+  return matchPerformers(row, 1)[0] ?? null;
+}
+
+/** Name of the team that won this match, or null for a tie / no result. */
+function winningTeam(row: { setup: unknown; events: unknown }): string | null {
+  try {
+    const setup = row.setup as MatchSetup;
+    const st = replay(setup, row.events as ScoringEvent[]);
+    const id = st.result?.type === "WIN" ? st.result.winnerTeamId : null;
+    return id ? [setup.teamA, setup.teamB].find((t) => t.id === id)?.name ?? null : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Awards for a tournament or series: player, best batter and best bowler. */
@@ -74,9 +85,15 @@ export function awardChips(a: Award, focus: "all" | "bat" | "bowl" = "all"): [st
 }
 
 /** Top performers of one match, best first (for picking a different Player of the Match). */
+/**
+ * Player of the Match candidates, best first. Only players of the winning team
+ * (both teams after a tie or no result).
+ */
 export function matchPerformers(row: { id: string; status: string; setup: unknown; events: unknown }, n = 6): Award[] {
   const s = computeTournamentStats([{ ...row, status: row.status }]);
+  const winner = winningTeam(row);
   return [...s.players]
+    .filter((p) => !winner || p.team === winner)
     .sort((a, b) => b.points - a.points || b.runs - a.runs)
     .slice(0, n)
     .filter((p) => p.points > 0)
