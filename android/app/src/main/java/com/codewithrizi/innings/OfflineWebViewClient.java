@@ -61,7 +61,11 @@ public class OfflineWebViewClient extends BridgeWebViewClient {
             if (host == null || !isOurPage(request)) return super.shouldInterceptRequest(view, request);
             String key = key(request.getUrl());
             if (!online()) {
+                // No internet: the saved copy of this page; if it was never opened, open the app on
+                // its saved home page (or the last page used) instead of an error screen.
                 WebResourceResponse saved = saved(key);
+                if (saved == null) saved = saved(key(Uri.parse("https://" + host + "/")));
+                if (saved == null) saved = newest();
                 if (saved != null) return saved;
                 return super.shouldInterceptRequest(view, request);
             }
@@ -79,6 +83,7 @@ public class OfflineWebViewClient extends BridgeWebViewClient {
             if (r == null) {
                 // Online but the server couldn't be reached (weak signal): use the saved copy if there is one
                 WebResourceResponse saved = saved(key);
+                if (saved == null) saved = saved(key(Uri.parse("https://" + host + "/")));
                 if (saved != null) return saved;
             }
             return r;
@@ -130,6 +135,15 @@ public class OfflineWebViewClient extends BridgeWebViewClient {
         } catch (IOException e) {
             return null;
         }
+    }
+
+    /** The most recently used saved page. */
+    private WebResourceResponse newest() {
+        File[] files = dir.listFiles((d, n) -> n.endsWith(".html"));
+        if (files == null || files.length == 0) return null;
+        File best = files[0];
+        for (File f : files) if (f.lastModified() > best.lastModified()) best = f;
+        return saved(best.getName());
     }
 
     private static String key(Uri u) {

@@ -5,23 +5,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Innings</title>
     <style>
-      html, body { margin: 0; height: 100%; background: #006a4e; color: #fff; font-family: -apple-system, Roboto, sans-serif; -webkit-user-select: none; user-select: none; }
-      main { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; box-sizing: border-box; }
-      img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 12px 30px -10px #000; }
-      h1 { margin: 6px 0 0; font-size: 24px; }
-      p { color: rgba(255,255,255,.75); margin: 0; font-size: 15px; line-height: 1.45; max-width: 320px; }
-      button { width: 260px; border: 0; border-radius: 16px; padding: 15px 20px; font-weight: 700; font-size: 16px; }
-      .main { background: #F2C94C; color: #1a1405; margin-top: 10px; }
-      .ghost { background: rgba(255,255,255,.14); color: #fff; }
+      html, body { margin: 0; height: 100%; background: #eef3f1; font-family: -apple-system, Roboto, sans-serif; -webkit-user-select: none; user-select: none; }
+      header { background: #006a4e; color: #fff; padding: max(14px, env(safe-area-inset-top)) 16px 16px; display: flex; align-items: center; gap: 10px; }
+      header img { width: 36px; height: 36px; border-radius: 10px; }
+      header b { font-size: 22px; letter-spacing: .3px; }
+      .strip { background: #3b3b3b; color: #fff; font-size: 13px; font-weight: 600; text-align: center; padding: 7px 12px; }
+      main { padding: 16px; }
+      .card { background: #fff; border-radius: 18px; padding: 18px; box-shadow: 0 6px 18px -10px rgba(0,0,0,.25); margin-bottom: 12px; }
+      .card h2 { margin: 0 0 4px; font-size: 17px; color: #10201b; }
+      .card p { margin: 0; color: #62706b; font-size: 14px; line-height: 1.4; }
+      .sk { height: 12px; border-radius: 6px; background: #e6ecea; margin-top: 10px; }
+      button { margin-top: 14px; width: 100%; border: 0; border-radius: 14px; padding: 14px; font-weight: 700; font-size: 15px; background: #006a4e; color: #fff; }
     </style>
   </head>
   <body>
+    <header><img src="logo.png" alt="" /><b>Innings</b></header>
+    <div class="strip">Couldn't fetch · No internet connection</div>
     <main>
-      <img src="logo.png" alt="Innings" />
-      <h1>No internet</h1>
-      <p>This page isn't saved on your phone yet. Pages you've opened before, and matches you're scoring, still work.</p>
-      <button class="main" onclick="location.href='https://innings-cricket-scoring-app.vercel.app/'">Open Innings</button>
-      <button class="ghost" onclick="history.length > 1 ? history.back() : location.reload()">Go back</button>
+      <div class="card">
+        <h2>Waiting for internet</h2>
+        <p>This page will load by itself as soon as you're back online. Matches you're scoring are saved on your phone.</p>
+        <button onclick="go()">Try again</button>
+      </div>
+      <div class="card"><div class="sk" style="width:40%"></div><div class="sk"></div><div class="sk" style="width:70%"></div></div>
+      <div class="card"><div class="sk" style="width:55%"></div><div class="sk"></div><div class="sk" style="width:60%"></div></div>
     </main>
+    <script>
+      var HOME = "https://innings-cricket-scoring-app.vercel.app/";
+      function go() { location.href = HOME; }
+      window.addEventListener("online", go);
+      setInterval(function () { if (navigator.onLine) go(); }, 5000);
+    </script>
   </body>
 </html>

@@ -19,7 +19,7 @@ export default function OfflineBanner() {
   if (!off) return null;
   return (
     <div className="sticky top-0 z-[60] flex items-center justify-center gap-2 bg-[#3b3b3b] px-3 py-1.5 text-[12px] font-semibold text-white" style={{ paddingTop: "max(6px, env(safe-area-inset-top))" }}>
-      <WifiOff size={14} /> No internet · showing saved pages · scoring still works
+      <WifiOff size={14} /> Couldn&apos;t fetch · No internet connection
     </div>
   );
 }
