@@ -6,7 +6,8 @@ import RecentMatches from "@/components/RecentMatches";
 import BallIcon, { BALLS } from "@/components/BallIcon";
 import LiveMatchCard from "@/components/LiveMatchCard";
 import AutoRefresh from "@/components/AutoRefresh";
-import { getLiveFeed, myTournamentIds } from "@/lib/feed";
+import { getLiveFeed, getUpcoming, myTournamentIds, type FeedGroup } from "@/lib/feed";
+import UpcomingCard from "@/components/UpcomingCard";
 import { prisma, hasDatabase } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/session";
 
@@ -14,13 +15,45 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const user = await getSessionUser();
-  const [feed, profile] = await Promise.all([
-    getLiveFeed({ myTournamentIds: user ? await myTournamentIds(user.id) : [] }),
+  const mineIds = user ? await myTournamentIds(user.id) : [];
+  const [feed, upcoming, profile] = await Promise.all([
+    getLiveFeed({ myTournamentIds: mineIds }),
+    getUpcoming({ myTournamentIds: mineIds }),
     user && hasDatabase ? prisma.user.findUnique({ where: { id: user.id }, select: { playingRole: true, playerCode: true, name: true, photoUrl: true, image: true } }).catch(() => null) : null,
   ]);
   const firstName = (profile?.name ?? user?.name ?? "").trim().split(/\s+/)[0] || null;
   const photo = profile?.photoUrl ?? profile?.image ?? null;
-  const liveCount = feed.reduce((n, g) => n + g.matches.filter((m) => m.status !== "COMPLETED").length, 0);
+  // Same groups, split into what's on now and what finished (last 24 hours)
+  const pick = (keep: (s: string) => boolean): FeedGroup[] => feed.map((g) => ({ ...g, matches: g.matches.filter((m) => keep(m.status)) })).filter((g) => g.matches.length > 0);
+  const live = pick((s) => s !== "COMPLETED");
+  const finished = pick((s) => s === "COMPLETED");
+  const liveCount = live.reduce((n, g) => n + g.matches.length, 0);
+  const groups = (list: FeedGroup[]) => (
+    <div className="space-y-4">
+      {list.map((g) => (
+        <div key={g.key}>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="flex items-center gap-2 text-[13px] font-bold text-steel-500">
+              {g.title}
+              {g.mine && <span className="rounded-full bg-pitch/10 px-2 py-0.5 text-[10px] font-bold text-pitch-deep">Your tournament</span>}
+            </span>
+            {g.href && (
+              <Link href={g.href} className="flex items-center text-[12px] font-semibold text-link">
+                Table <ChevronRight size={14} />
+              </Link>
+            )}
+          </div>
+          <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
+            {g.matches.map((m) => (
+              <div key={m.id} className="w-[86%] shrink-0 snap-start">
+                <LiveMatchCard m={m} />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <div>
@@ -57,48 +90,52 @@ export default async function HomePage() {
         </Link>
       )}
 
+      {/* 1. Live now */}
       <section className="px-4 pt-4">
         <div className="mb-2.5 flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-[18px] font-bold text-ink">
-            Live matches
+            {liveCount > 0 && <span className="h-2 w-2 animate-livepulse rounded-full bg-leather" />}
+            Live
             {liveCount > 0 && <span className="rounded-full bg-leather px-2 py-0.5 text-[11px] font-bold text-white">{liveCount}</span>}
           </h2>
           <Link href="/matches" className="text-[13px] font-semibold text-link">
             All matches
           </Link>
         </div>
-        {feed.length === 0 ? (
-          <div className="metal-card p-5 text-center">
+        {live.length === 0 ? (
+          <div className="metal-card p-4 text-center">
             <p className="text-[15px] font-semibold text-ink">No live matches right now</p>
-            <p className="mt-1 text-[13px] text-steel-500">Matches scored on Innings show up here live for everyone.</p>
+            <p className="mt-1 text-[13px] text-steel-500">Matches being scored on Innings show up here live.</p>
           </div>
         ) : (
-          <div className="space-y-4">
-            {feed.map((g) => (
-              <div key={g.key}>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-[13px] font-bold text-steel-500">
-                    {g.title}
-                    {g.mine && <span className="rounded-full bg-pitch/10 px-2 py-0.5 text-[10px] font-bold text-pitch-deep">Your tournament</span>}
-                  </span>
-                  {g.href && (
-                    <Link href={g.href} className="flex items-center text-[12px] font-semibold text-link">
-                      Table <ChevronRight size={14} />
-                    </Link>
-                  )}
-                </div>
-                <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
-                  {g.matches.map((m) => (
-                    <div key={m.id} className="w-[86%] shrink-0 snap-start">
-                      <LiveMatchCard m={m} />
-                    </div>
-                  ))}
-                </div>
+          groups(live)
+        )}
+      </section>
+
+      {/* 2. Upcoming */}
+      {upcoming.length > 0 && (
+        <section className="px-4 pt-6">
+          <h2 className="mb-2.5 flex items-center gap-2 text-[18px] font-bold text-ink">
+            Upcoming
+            <span className="rounded-full bg-pitch/15 px-2 py-0.5 text-[11px] font-bold text-pitch-deep">{upcoming.length}</span>
+          </h2>
+          <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
+            {upcoming.map((m) => (
+              <div key={m.id} className="w-[72%] shrink-0 snap-start">
+                <UpcomingCard m={m} />
               </div>
             ))}
           </div>
-        )}
-      </section>
+        </section>
+      )}
+
+      {/* 3. Finished (last 24 hours) */}
+      {finished.length > 0 && (
+        <section className="px-4 pt-6">
+          <h2 className="mb-2.5 text-[18px] font-bold text-ink">Finished</h2>
+          {groups(finished)}
+        </section>
+      )}
 
       <section className="px-4 pt-6">
         <div className="metal-card p-4">

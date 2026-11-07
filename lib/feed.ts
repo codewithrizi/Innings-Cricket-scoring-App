@@ -62,3 +62,65 @@ export async function myTournamentIds(userId: string): Promise<string[]> {
     return [];
   }
 }
+
+export interface UpcomingFixture {
+  id: string;
+  tournamentId: string;
+  tournament: string;
+  mine: boolean;
+  matchNumber: number | null;
+  scheduledAt: string | null;
+  venue: string | null;
+  home: { name: string; shortName: string; logoUrl: string | null; color: string | null };
+  away: { name: string; shortName: string; logoUrl: string | null; color: string | null };
+}
+
+/** Tournament fixtures that haven't started yet (published tournaments), soonest first; your tournaments first. */
+export async function getUpcoming(opts: { take?: number; myTournamentIds?: string[] } = {}): Promise<UpcomingFixture[]> {
+  if (!hasDatabase) return [];
+  try {
+    const rows = await prisma.match.findMany({
+      where: {
+        status: "SCHEDULED",
+        homeTeamId: { not: null },
+        awayTeamId: { not: null },
+        tournament: { status: { not: "DRAFT" } },
+        OR: [{ scheduledAt: null }, { scheduledAt: { gte: new Date(Date.now() - 6 * 3600_000) } }],
+      },
+      orderBy: [{ scheduledAt: { sort: "asc", nulls: "last" } }, { matchNumber: "asc" }],
+      take: 60,
+      select: {
+        id: true,
+        matchNumber: true,
+        scheduledAt: true,
+        venue: true,
+        tournamentId: true,
+        tournament: { select: { title: true } },
+        homeTeam: { select: { name: true, shortName: true, logoUrl: true, primaryColor: true } },
+        awayTeam: { select: { name: true, shortName: true, logoUrl: true, primaryColor: true } },
+      },
+    });
+    // Fixtures already being scored show under Live, not here
+    const started = new Set(
+      (await prisma.liveMatch.findMany({ where: { fixtureId: { in: rows.map((r) => r.id) } }, select: { fixtureId: true } })).map((l) => l.fixtureId),
+    );
+    const mine = new Set(opts.myTournamentIds ?? []);
+    return rows
+      .filter((r) => r.homeTeam && r.awayTeam && r.tournamentId && !started.has(r.id))
+      .map((r) => ({
+        id: r.id,
+        tournamentId: r.tournamentId!,
+        tournament: r.tournament?.title ?? "",
+        mine: mine.has(r.tournamentId!),
+        matchNumber: r.matchNumber,
+        scheduledAt: r.scheduledAt?.toISOString() ?? null,
+        venue: r.venue,
+        home: { name: r.homeTeam!.name, shortName: r.homeTeam!.shortName, logoUrl: r.homeTeam!.logoUrl, color: r.homeTeam!.primaryColor },
+        away: { name: r.awayTeam!.name, shortName: r.awayTeam!.shortName, logoUrl: r.awayTeam!.logoUrl, color: r.awayTeam!.primaryColor },
+      }))
+      .sort((a, b) => Number(b.mine) - Number(a.mine))
+      .slice(0, opts.take ?? 12);
+  } catch {
+    return [];
+  }
+}
