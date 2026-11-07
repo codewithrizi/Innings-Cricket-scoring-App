@@ -8,6 +8,8 @@ import CutoutBackfill from "@/components/CutoutBackfill";
 import { displayPlayerId, isLegacyCode } from "@/lib/username";
 import PlayerStats from "@/components/PlayerStats";
 import BadgeGrid from "@/components/BadgeGrid";
+import RecordsCard from "@/components/RecordsCard";
+import { recordsFor } from "@/lib/records-db";
 import { careerNumbers } from "@/lib/badges-db";
 import { featureOn } from "@/lib/feature-flags";
 import DbNotice from "@/components/DbNotice";
@@ -30,6 +32,7 @@ export default async function AccountPage() {
   const photo = u.photoUrl ?? u.image;
   const isAdmin = !!(await adminFor(u.id));
   const career = (await featureOn("badges")) ? (await careerNumbers([u.id]).catch(() => null))?.get(u.id) : null;
+  const records = (await featureOn("records")) ? await recordsFor(u.id).catch(() => null) : null;
   return (
     <div className="pb-8">
       {photo && !u.photoCutUrl && <CutoutBackfill photo={photo} />}
@@ -78,6 +81,7 @@ export default async function AccountPage() {
         </div>
         <PlayerStats s={u.stats} />
       </section>
+      {records && <RecordsCard r={records} />}
       {career && <BadgeGrid c={career} own />}
 
       <div className="space-y-2 px-4">

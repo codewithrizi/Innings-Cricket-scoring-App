@@ -56,7 +56,8 @@ function liveProbability(state: MatchState): WinProbability {
   const ball: BallKind = state.setup.ballType ?? (rules.singleBatter ? "PUFF" : "TENNIS");
   const par = PAR_RPO[ball];
   const bpo = rules.ballsPerOver;
-  const totalBalls = rules.oversPerInnings * bpo;
+  // Rain cut: the current innings may have fewer balls than the rules say
+  const totalBalls = state.innings[Math.min(state.currentInningsIndex, 1)]?.maxBalls ?? rules.oversPerInnings * bpo;
 
   if (state.result) {
     if (state.result.winnerTeamId) return { [state.result.winnerTeamId]: 100, [state.result.winnerTeamId === teamA.id ? teamB.id : teamA.id]: 0 };
@@ -93,7 +94,7 @@ function liveProbability(state: MatchState): WinProbability {
     const rate = 0.55 * crr + 0.45 * par;
     const remainingOvers = (totalBalls - first.legalBalls) / bpo;
     const projected = first.runs + remainingOvers * rate * resource(maxW - first.wickets, maxW);
-    const parTotal = par * rules.oversPerInnings;
+    const parTotal = (par * totalBalls) / bpo;
     const edge = (projected - parTotal) / Math.max(8, parTotal * 0.16);
     // Early in the innings the projection is noisy: pull toward 50%.
     pBatFirst = 0.5 + (logistic(edge) - 0.5) * Math.min(1, 0.35 + progress);

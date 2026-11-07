@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma, hasDatabase } from "@/lib/prisma";
 import { pushToUsers, fixtureUserIds, teamUserIds } from "@/lib/push";
-import { funReminder, matchToday, matchTomorrow } from "@/lib/push-messages";
+import { funReminder, matchToday, matchTomorrow, weeklySummary } from "@/lib/push-messages";
+import { computeTournamentStats } from "@/lib/tournament-stats";
+import { featureOn } from "@/lib/feature-flags";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -65,7 +67,23 @@ export async function GET(req: Request) {
         sent += await pushToUsers(ids, { ...matchTomorrow({ team, opponent: opp, time, day: now.day }), url: `/leagues/${f.tournamentId}?tab=matches` });
       }
     }
-    // 2. Everyone else: the weekend reminder of the day
+    // 2. Sunday: weekly summary for everyone who played a scored match this week (once per Sunday)
+    if (now.day === 0 && (await featureOn("weeklySummary"))) {
+      const mark = await prisma.appSetting.findUnique({ where: { key: "weeklySummarySent" } });
+      if (mark?.value !== now.date) {
+        await prisma.appSetting.upsert({ where: { key: "weeklySummarySent" }, create: { key: "weeklySummarySent", value: now.date }, update: { value: now.date } });
+        const rows = await prisma.liveMatch.findMany({ where: { status: "COMPLETED", updatedAt: { gte: new Date(Date.now() - 7 * 24 * 3600 * 1000) } }, select: { id: true, status: true, setup: true, events: true }, take: 500 });
+        const stats = computeTournamentStats(rows);
+        for (const p of stats.players) {
+          if (!p.userId || busy.has(p.userId) || p.matches === 0) continue;
+          const best = p.highest && p.highest.runs >= 20 ? `${p.highest.runs}${p.highest.notOut ? "*" : ""} vs ${p.highest.vs}` : p.best && p.best.wickets >= 2 ? `${p.best.wickets}/${p.best.runs} vs ${p.best.vs}` : null;
+          const n = await pushToUsers([p.userId], { ...weeklySummary({ matches: p.matches, runs: p.runs, wickets: p.wickets, catches: p.catches, best }), url: "/account" });
+          sent += n;
+          if (n) busy.add(p.userId);
+        }
+      }
+    }
+    // 3. Everyone else: the weekend reminder of the day
     const msg = funReminder(now.day);
     if (msg) {
       // people who use the app and kept reminders on (batch through everyone)

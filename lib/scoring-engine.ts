@@ -229,6 +229,18 @@ export interface EndInningsEvent {
   reason: "DECLARED" | "ABANDONED";
 }
 
+/**
+ * Rain / lost time: cut the overs of the current match.
+ * In the 1st innings both sides get `overs`. In the 2nd innings (or at the break) the chase gets `overs`
+ * and a revised target: `target` when given (e.g. from an official DLS sheet), otherwise the
+ * average run-rate method: first-innings runs × chase overs ÷ first-innings overs, + 1.
+ */
+export interface ReduceOversEvent {
+  kind: "REDUCE_OVERS";
+  overs: number;
+  target?: number | null;
+}
+
 /** After a tied match: play a super over (repeatable) or accept the tie. */
 export interface TieDecisionEvent {
   kind: "SUPER_OVER" | "ACCEPT_TIE";
@@ -242,6 +254,7 @@ export type ScoringEvent =
   | ReplaceBatterEvent
   | PenaltyRunsEvent
   | EndInningsEvent
+  | ReduceOversEvent
   | TieDecisionEvent;
 
 // ── State ────────────────────────────────────────────────────────────────────
@@ -327,6 +340,8 @@ export interface InningsState {
   maxBalls?: number;
   wicketLimit?: number;
   isSuperOver?: boolean;
+  /** Target changed by the rain rule (shown as "Revised target"). */
+  revisedTarget?: boolean;
   /** Runs conceded by the current bowler in the current over (for maiden detection). */
   currentOverBowlerRuns: number;
 }
@@ -348,6 +363,8 @@ export interface MatchState {
   result: MatchResult | null;
   /** Count of events applied (for sync / optimistic concurrency). */
   version: number;
+  /** Balls per innings after a rain cut in the 1st innings (both sides get the same). */
+  reducedBalls?: number;
   lastError: string | null;
 }
 
@@ -711,25 +728,28 @@ function computeResult(state: MatchState): MatchResult {
   const [first, second] = state.innings;
   const t1 = teamById(state.setup, first.battingTeamId);
   const t2 = teamById(state.setup, second.battingTeamId);
-  const totalBalls = state.setup.rules.oversPerInnings * state.setup.rules.ballsPerOver;
+  const totalBalls = second.maxBalls ?? state.setup.rules.oversPerInnings * state.setup.rules.ballsPerOver;
   if (second.completionReason === "ABANDONED" && second.target !== null && second.runs < second.target) {
     return { type: "NO_RESULT", winnerTeamId: null, margin: null, summary: "No result" };
   }
-  if (second.runs > first.runs) {
+  // Rain rule: the chase is judged against the revised target, not the first-innings score
+  const par = second.revisedTarget && second.target !== null ? second.target - 1 : first.runs;
+  const rain = second.revisedTarget ? " (rain rule)" : "";
+  if (second.runs > par) {
     const wickets = Math.max(1, maxWickets(state, second) - second.wickets);
     const ballsRemaining = totalBalls - second.legalBalls;
     return {
       type: "WIN",
       winnerTeamId: t2.id,
       margin: { wickets, ballsRemaining },
-      summary: `${t2.name} won by ${wickets} wicket${wickets === 1 ? "" : "s"}${ballsRemaining > 0 ? ` (${ballsRemaining} ball${ballsRemaining === 1 ? "" : "s"} left)` : ""}`,
+      summary: `${t2.name} won by ${wickets} wicket${wickets === 1 ? "" : "s"}${ballsRemaining > 0 ? ` (${ballsRemaining} ball${ballsRemaining === 1 ? "" : "s"} left)` : ""}${rain}`,
     };
   }
-  if (second.runs < first.runs) {
-    const runs = first.runs - second.runs;
-    return { type: "WIN", winnerTeamId: t1.id, margin: { runs }, summary: `${t1.name} won by ${runs} run${runs === 1 ? "" : "s"}` };
+  if (second.runs < par) {
+    const runs = par - second.runs;
+    return { type: "WIN", winnerTeamId: t1.id, margin: { runs }, summary: `${t1.name} won by ${runs} run${runs === 1 ? "" : "s"}${rain}` };
   }
-  return { type: "TIE", winnerTeamId: null, margin: null, summary: "Match tied" };
+  return { type: "TIE", winnerTeamId: null, margin: null, summary: `Match tied${rain}` };
 }
 
 function advanceAfterInnings(state: MatchState): void {
@@ -738,7 +758,9 @@ function advanceAfterInnings(state: MatchState): void {
   const idx = state.currentInningsIndex;
   if (idx === 0) {
     state.phase = "INNINGS_BREAK";
-    state.innings.push(newInnings(state.setup, 2, inn.runs + 1));
+    const second = newInnings(state.setup, 2, inn.runs + 1);
+    if (state.reducedBalls) second.maxBalls = state.reducedBalls;
+    state.innings.push(second);
     state.currentInningsIndex = 1;
   } else if (idx === 1) {
     const result = computeResult(state);
@@ -1083,6 +1105,31 @@ function applyInPlace(state: MatchState, ev: ScoringEvent): MatchState {
       state.result = { type: "TIE", winnerTeamId: null, margin: null, summary: supers > 0 ? "Match tied (Super Over tied)" : "Match tied" };
       break;
     }
+    case "REDUCE_OVERS": {
+      const idx = state.currentInningsIndex;
+      if (idx > 1 || inn.isSuperOver) throw new ScoringError("Overs can't be cut in a super over");
+      const overs = Math.floor(ev.overs);
+      const balls = overs * bpo;
+      const limit = inn.maxBalls ?? state.setup.rules.oversPerInnings * bpo;
+      if (!(overs >= 1)) throw new ScoringError("Enter at least 1 over");
+      if (balls >= limit) throw new ScoringError(`The innings is already ${Math.floor(limit / bpo)} overs. Enter fewer overs.`);
+      if (balls < inn.legalBalls) throw new ScoringError(`${formatOvers(inn.legalBalls, bpo)} overs are already bowled`);
+      inn.maxBalls = balls;
+      if (idx === 0) {
+        // Both sides get the same overs; the chase target stays first-innings runs + 1
+        state.reducedBalls = balls;
+      } else {
+        const first = state.innings[0];
+        const firstBalls = first.maxBalls ?? state.setup.rules.oversPerInnings * bpo;
+        const auto = Math.floor((first.runs * balls) / firstBalls) + 1;
+        const t = ev.target != null ? Math.floor(ev.target) : auto;
+        if (!(t >= 1)) throw new ScoringError("Enter a valid target");
+        inn.target = t;
+        inn.revisedTarget = true;
+      }
+      checkInningsEnd(state, inn);
+      break;
+    }
     case "END_INNINGS": {
       inn.isComplete = true;
       inn.completionReason = ev.reason;
@@ -1135,6 +1182,8 @@ export function replay(setup: MatchSetup, events: readonly ScoringEvent[]): Matc
  * If there is no delivery in the log, removes the last event instead.
  */
 export function undoLastBall(events: readonly ScoringEvent[]): ScoringEvent[] {
+  // A rain cut entered by mistake is undone on its own first
+  if (events.length && events[events.length - 1].kind === "REDUCE_OVERS") return events.slice(0, -1);
   for (let i = events.length - 1; i >= 0; i--) {
     if (events[i].kind === "DELIVERY") return events.slice(0, i);
   }
@@ -1178,3 +1227,12 @@ export const Keypad = {
     wicket: { type, playerOutId, nextBatterId, fielderId },
   }),
 };
+
+/** Revised target by the average run-rate method, for showing before the cut is confirmed. */
+export function rainTarget(state: MatchState, overs: number): number | null {
+  const first = state.innings[0];
+  if (!first || state.currentInningsIndex !== 1) return null;
+  const bpo = state.setup.rules.ballsPerOver;
+  const firstBalls = first.maxBalls ?? state.setup.rules.oversPerInnings * bpo;
+  return Math.floor((first.runs * Math.floor(overs) * bpo) / firstBalls) + 1;
+}

@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import PageHeader from "@/components/PageHeader";
 import PlayerStats from "@/components/PlayerStats";
 import BadgeGrid from "@/components/BadgeGrid";
+import RecordsCard from "@/components/RecordsCard";
+import { recordsFor } from "@/lib/records-db";
 import { careerNumbers } from "@/lib/badges-db";
 import { featureOn } from "@/lib/feature-flags";
 import DbNotice from "@/components/DbNotice";
@@ -23,6 +25,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ code: s
   });
   if (!u) notFound();
   const career = (await featureOn("badges")) ? (await careerNumbers([u.id]).catch(() => null))?.get(u.id) : null;
+  const records = (await featureOn("records")) ? await recordsFor(u.id).catch(() => null) : null;
   return (
     <div className="pb-8">
       <PageHeader title={u.name ?? "Player"} subtitle={displayPlayerId(u.playerCode)} back="/search" />
@@ -33,6 +36,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ code: s
         <h2 className="px-4 py-3 text-[16px] font-bold text-ink">Full career</h2>
         <PlayerStats s={u.stats} />
       </section>
+      {records && <RecordsCard r={records} />}
       {career && <BadgeGrid c={career} />}
       {u.teamPlayers.length > 0 && (
         <section className="metal-card m-4">

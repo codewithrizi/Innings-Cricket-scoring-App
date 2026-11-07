@@ -16,6 +16,8 @@ import { useTeamRecords } from "@/hooks/useTeamRecords";
 import { useSpeech } from "@/hooks/useSpeech";
 import { useMatchChannel } from "@/hooks/useMatchChannel";
 import { useSyncState } from "@/hooks/useSyncState";
+import RainSheet from "@/components/RainSheet";
+import { useFeatures } from "@/lib/use-features";
 import { calloutFor, type CommentaryLang } from "@/lib/commentary";
 import CommentaryFeed from "@/components/CommentaryFeed";
 import { HANDED_OVER_EVENT, loadMatch, newScorerKey, saveMatch, syncLive, type StoredMatch } from "@/lib/local-matches";
@@ -115,6 +117,8 @@ export default function ScoreMatchPage() {
   const [graphOpen, setGraphOpen] = useState(false);
   const [endConfirm, setEndConfirm] = useState(false);
   const [abandonConfirm, setAbandonConfirm] = useState(false);
+  const [rainOpen, setRainOpen] = useState(false);
+  const feat = useFeatures();
   const [breakAck, setBreakAck] = useState(false);
   const [handedOver, setHandedOver] = useState(false);
   const [fx, setFx] = useState<{ ball: BallRecord | null; nonce: number }>({ ball: null, nonce: 0 });
@@ -579,11 +583,17 @@ export default function ScoreMatchPage() {
           <button disabled={state.phase === "COMPLETED"} onClick={() => setEndConfirm(true)} className="btn-ghost w-full justify-start text-leather disabled:opacity-40">
             <Flag size={18} /> End innings
           </button>
+          {feat?.rainRule && state.currentInningsIndex <= 1 && !state.innings[state.currentInningsIndex]?.isSuperOver && (
+            <button disabled={state.phase === "COMPLETED" || state.phase === "TIE_DECISION"} onClick={() => { setMenuOpen(false); setRainOpen(true); }} className="btn-ghost w-full justify-start disabled:opacity-40">
+              <CloudRain size={18} /> Rain / lost time: cut overs
+            </button>
+          )}
           <button disabled={state.phase === "COMPLETED"} onClick={() => setAbandonConfirm(true)} className="btn-ghost w-full justify-start text-leather disabled:opacity-40">
             <CloudRain size={18} /> Abandon match (no result)
           </button>
         </div>
       </BottomSheet>
+      {rainOpen && <RainSheet open={rainOpen} onClose={() => setRainOpen(false)} state={state} onCommit={commit} />}
       <BottomSheet open={abandonConfirm} title="Abandon this match?" subtitle="Rain, bad light or no time left. The match ends as a no result: in a league each team gets 1 point and it doesn't count for net run rate." onClose={() => setAbandonConfirm(false)}>
         <div className="grid grid-cols-2 gap-2">
           <button className="btn-ghost" onClick={() => setAbandonConfirm(false)}>

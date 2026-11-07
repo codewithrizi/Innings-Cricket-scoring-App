@@ -99,7 +99,7 @@ export function ScoreBand({ state, children }: { state: MatchState; children?: R
           <span>CRR: {sb.crr.toFixed(2)}</span>
           {sb.required && <span>RRR: {sb.required.rrr.toFixed(2)}</span>}
         </span>
-        <span>{sb.target !== null ? `Target : ${sb.target}` : `Projected : ${sb.projected || "–"}`}</span>
+        <span>{sb.target !== null ? `${state.innings[state.currentInningsIndex]?.revisedTarget ? "Revised target" : "Target"} : ${sb.target}` : `Projected : ${sb.projected || "–"}`}</span>
       </div>
 
       {sb.required && state.phase !== "COMPLETED" && (

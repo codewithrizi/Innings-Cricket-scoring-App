@@ -167,6 +167,11 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
               <Trophy size={16} /> Format poster
             </Link>
           </div>
+          {(await featureOn("certificates")) && (
+            <Link href={`/leagues/${id}/certificates`} className="btn-ghost mt-2 w-full !py-2.5 text-[14px]">
+              🎖️ Certificates (winner, runner-up, best players)
+            </Link>
+          )}
         </div>
       )}
 

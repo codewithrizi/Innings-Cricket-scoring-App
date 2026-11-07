@@ -81,3 +81,19 @@ export function matchTomorrow(v: { team: string; opponent: string; time: string;
   const t = pick(v.day === 6 ? [...sat, ...sat, ...any] : any);
   return { title: fill(t.title, v), body: fill(t.body, v) };
 }
+
+/** Sunday evening: this player's week on Innings. */
+export function weeklySummary(v: { matches: number; runs: number; wickets: number; catches: number; best: string | null }) {
+  const bits: string[] = [];
+  if (v.runs) bits.push(`${v.runs} runs`);
+  if (v.wickets) bits.push(`${v.wickets} wicket${v.wickets === 1 ? "" : "s"}`);
+  if (v.catches) bits.push(`${v.catches} catch${v.catches === 1 ? "" : "es"}`);
+  const what = bits.length ? bits.join(", ") : `${v.matches} match${v.matches === 1 ? "" : "es"} khele`;
+  const fire = v.runs >= 100 || v.wickets >= 5 ? " 🔥🔥" : " 🔥";
+  const pool = [
+    { title: "📊 Aap ka hafta", body: `Is hafte aap ne ${what}${fire}${v.best ? ` Best: ${v.best}.` : ""} Agle hafte aur zabardast!` },
+    { title: "📊 Your week on Innings", body: `This week: ${what} in ${v.matches} match${v.matches === 1 ? "" : "es"}${fire}${v.best ? ` Best: ${v.best}.` : ""}` },
+    { title: "🏏 Weekly report", body: `${v.matches} match, ${what}${fire} Practice jaari rakho, next week aur behtar!` },
+  ];
+  return pool[(v.runs + v.wickets + v.matches) % pool.length];
+}

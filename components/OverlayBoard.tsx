@@ -293,11 +293,11 @@ export default function OverlayBoard({ matchId }: { matchId: string }) {
               {done ? (
                 <span style={{ color: "#E3B23C" }}>{state.result?.summary?.toUpperCase() ?? "MATCH OVER"}</span>
               ) : brk ? (
-                <span style={{ color: "#E3B23C" }}>INNINGS BREAK{inn.target ? ` · TARGET ${inn.target}` : ""}</span>
+                <span style={{ color: "#E3B23C" }}>INNINGS BREAK{inn.target ? ` · ${inn.revisedTarget ? "REVISED TARGET" : "TARGET"} ${inn.target}` : ""}{inn.maxBalls && !inn.isSuperOver ? ` · ${Math.floor(inn.maxBalls / state.setup.rules.ballsPerOver)} OVERS` : ""}</span>
               ) : chasing && sb.required ? (
                 <>
                   <span>
-                    <span style={{ color: "#E3B23C" }}>TARGET</span>
+                    <span style={{ color: "#E3B23C" }}>{inn.revisedTarget ? "REVISED TARGET" : "TARGET"}</span>
                     <span style={{ ...FIG, fontSize: 40, marginLeft: 8 }}>{inn.target}</span>
                   </span>
                   <span>
