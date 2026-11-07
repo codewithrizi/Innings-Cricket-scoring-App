@@ -27,6 +27,8 @@ export interface TeamRecord {
   events: EventRow[];
   /** Friendly / quick matches outside tournaments (included in the match totals above) */
   friendly?: { played: number; won: number; lost: number; recent: FriendlyRow[] };
+  /** Most-played opponents with W–L */
+  rivals?: { vs: string; played: number; won: number; lost: number }[];
 }
 
 export interface FriendlyRow {

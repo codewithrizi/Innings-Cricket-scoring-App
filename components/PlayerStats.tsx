@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { formatOvers } from "@/lib/scoring-engine";
 
 export interface StatRow {
@@ -34,7 +35,15 @@ function Cell({ label, value }: { label: string; value: string | number }) {
 
 /** Career batting / bowling / fielding summary. */
 export default function PlayerStats({ s }: { s: StatRow | null }) {
-  if (!s || s.matches === 0) return <p className="px-4 pb-4 text-[13px] text-steel-500">No completed matches yet. Stats appear after your first match with a linked team.</p>;
+  if (!s || s.matches === 0)
+    return (
+      <div className="px-4 pb-4">
+        <p className="text-[13px] text-steel-500">No completed matches yet. Stats appear after your first match with a linked team.</p>
+        <Link href="/score" className="mt-2 inline-block text-[14px] font-semibold text-link">
+          Score a match →
+        </Link>
+      </div>
+    );
   const outs = s.innings - s.notOuts;
   const avg = outs > 0 ? (s.runs / outs).toFixed(2) : s.innings ? "∞" : "–";
   const sr = s.ballsFaced ? ((s.runs / s.ballsFaced) * 100).toFixed(1) : "–";

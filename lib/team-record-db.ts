@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { teamRecord, type FriendlyRow, type RecordEntry, type TeamRecord } from "@/lib/team-record";
 import { replay, type MatchSetup, type ScoringEvent } from "@/lib/scoring-engine";
+import { rivalsOf } from "@/lib/h2h";
 
 /**
  * Quick / friendly matches this team played (scored on Innings outside a tournament),
@@ -35,7 +36,12 @@ async function friendlyMatches(name: string): Promise<{ rows: FriendlyRow[] }> {
 
 /** Record of a standalone team (Team ID) over all its tournament and series entries. */
 export async function getTeamRecord(teamId: string, teamName?: string): Promise<TeamRecord> {
-  const [rec, fr] = await Promise.all([tournamentRecord(teamId), teamName ? friendlyMatches(teamName).catch(() => ({ rows: [] as FriendlyRow[] })) : { rows: [] as FriendlyRow[] }]);
+  const [rec, fr, rivals] = await Promise.all([
+    tournamentRecord(teamId),
+    teamName ? friendlyMatches(teamName).catch(() => ({ rows: [] as FriendlyRow[] })) : { rows: [] as FriendlyRow[] },
+    teamName ? rivalsOf(teamName).catch(() => []) : [],
+  ]);
+  if (rivals.length) rec.rivals = rivals;
   if (!fr.rows.length) return rec;
   const won = fr.rows.filter((x) => x.result === "W").length;
   const lost = fr.rows.filter((x) => x.result === "L").length;

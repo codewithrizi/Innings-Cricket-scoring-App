@@ -4,6 +4,7 @@ import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
+import EmptyState from "@/components/EmptyState";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My teams" };
@@ -68,10 +69,7 @@ export default async function TeamsPage() {
               </Link>
             ))}
             {teams.length === 0 && (
-              <Link href="/squads/new" className="metal-card block p-5 text-center">
-                <p className="font-semibold text-ink">Create your first team</p>
-                <p className="mt-1 text-[13px] text-steel-500">You get a Team ID to share with tournament admins.</p>
-              </Link>
+              <EmptyState icon="👥" title="No teams yet" text="Make your team once, add the players, and use it in every match and tournament." action={{ href: "/squads/new", label: "Create your team" }} />
             )}
           </div>
         </section>

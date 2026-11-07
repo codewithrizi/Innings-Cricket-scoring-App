@@ -14,6 +14,7 @@ import { matchPerformers } from "@/lib/awards";
 import { useFeatures } from "@/lib/use-features";
 import { livePoller } from "@/lib/live-poll";
 import { potmPosterAllowed } from "@/app/award-actions";
+import Rivalry from "@/components/Rivalry";
 import OddsPanel from "@/components/OddsPanel";
 import MatchPrefsPanel from "@/components/MatchPrefsSheet";
 import { BallDot, ScoreBand, ScoreTables, WinMeter } from "@/components/LiveScore";
@@ -209,6 +210,9 @@ export default function LiveMatchPage() {
           {potmOk && <span className="shrink-0 rounded-lg bg-[#F2C94C] px-2.5 py-1.5 text-[12px] font-bold text-[#1a1405]">Poster</span>}
         </Link>
       )}
+      <div className="border-t border-black/[0.05]">
+        <Rivalry a={state.setup.teamA.name} b={state.setup.teamB.name} aShort={state.setup.teamA.shortName} bShort={state.setup.teamB.shortName} exclude={id} />
+      </div>
       {state.phase === "INNINGS_BREAK" && !local && (
         <div className="flex items-center gap-3 bg-[#E8F1FF] px-4 py-3">
           <p className="flex-1 text-[13px] leading-snug text-link">Innings break. Want to score the 2nd innings on this phone?</p>

@@ -4,6 +4,7 @@ import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
+import EmptyState from "@/components/EmptyState";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Leagues" };
@@ -72,9 +73,8 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
           </li>
         ))}
         {!failed && tournaments.length === 0 && (
-          <li className="rounded-3xl border border-dashed border-black/10 p-8 text-center">
-            <p className="font-medium">No tournaments yet</p>
-            <p className="muted mt-1 text-[13px]">Create one and invite captains with a secure link.</p>
+          <li>
+            <EmptyState icon="🏆" title="No tournaments yet" text="Pick a ready format, add the teams, and the fixtures, table and posters are made for you." action={{ href: "/leagues/new", label: "Create a tournament" }} second={{ href: "/leagues/new?type=series", label: "Or create a series" }} />
           </li>
         )}
       </ul>

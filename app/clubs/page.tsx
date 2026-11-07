@@ -4,6 +4,7 @@ import PageHeader from "@/components/PageHeader";
 import DbNotice from "@/components/DbNotice";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
+import EmptyState from "@/components/EmptyState";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Clubs" };
@@ -77,10 +78,7 @@ export default async function ClubsPage({ searchParams }: { searchParams: Promis
           </Link>
         ))}
         {hasDatabase && clubs.length === 0 && (
-          <div className="metal-card p-6 text-center">
-            <p className="font-semibold text-ink">{term ? `No clubs match “${term}”` : "No clubs yet"}</p>
-            <p className="mt-1 text-[13px] text-steel-500">Create your club and add players with photos.</p>
-          </div>
+          <EmptyState icon="🛡️" title={term ? `No clubs match “${term}”` : "No clubs yet"} text="Make your club, add members and run tournaments and series in its name." action={{ href: "/clubs/new", label: "Create your club" }} />
         )}
       </div>
     </div>

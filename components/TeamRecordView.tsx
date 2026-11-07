@@ -85,6 +85,24 @@ export default function TeamRecordView({ r }: { r: TeamRecord }) {
           </p>
         )}
       </section>
+      {r.rivals && r.rivals.length > 0 && (
+        <section className="metal-card m-4 overflow-hidden">
+          <h2 className="flex items-center gap-2 px-4 pt-4 text-[16px] font-bold text-ink">
+            <Swords size={17} className="text-amberx-soft" /> Rivalries
+          </h2>
+          <ul className="mt-1 divide-y divide-black/[0.06]">
+            {r.rivals.map((x) => (
+              <li key={x.vs} className="flex items-center gap-3 px-4 py-3">
+                <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">vs {x.vs}</span>
+                <span className="text-[12px] text-steel-500">{x.played} played</span>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-[13px] font-extrabold ${x.won > x.lost ? "bg-pitch text-white" : x.won < x.lost ? "bg-leather text-white" : "bg-canvas text-ink"}`}>
+                  {x.won}–{x.lost}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {r.friendly && r.friendly.played > 0 && (
         <section className="metal-card m-4 overflow-hidden">
           <h2 className="px-4 pt-4 text-[16px] font-bold text-ink">Friendly matches</h2>

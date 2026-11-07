@@ -2,6 +2,7 @@ import PageHeader from "@/components/PageHeader";
 import ThemePicker from "@/components/ThemePicker";
 import OddsToggle from "@/components/OddsToggle";
 import FunReminders from "@/components/FunReminders";
+import { ShowTourAgain } from "@/components/WelcomeTour";
 
 export const metadata = { title: "Settings" };
 
@@ -16,6 +17,9 @@ export default function SettingsPage() {
       </section>
       <OddsToggle />
       <FunReminders />
+      <div className="px-4 pt-2">
+        <ShowTourAgain />
+      </div>
     </div>
   );
 }

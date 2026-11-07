@@ -7,6 +7,7 @@ import { Trash2 } from "lucide-react";
 import { deleteMatch, listMatchIds, loadMatch } from "@/lib/local-matches";
 import { formatOvers, replay, type MatchState } from "@/lib/scoring-engine";
 import BallIcon from "@/components/BallIcon";
+import EmptyState from "@/components/EmptyState";
 
 interface Row {
   id: string;
@@ -42,10 +43,7 @@ export default function RecentMatches({ limit, manage = false }: { limit?: numbe
   if (rows === null) return <div className="h-24 animate-pulse rounded-3xl bg-black/[0.03]" />;
   if (rows.length === 0)
     return (
-      <div className="rounded-3xl border border-dashed border-black/10 p-6 text-center">
-        <p className="text-[15px] font-medium">No matches yet</p>
-        <p className="muted mt-1 text-[13px]">Tap the Score button to begin.</p>
-      </div>
+      <EmptyState icon="📋" title="No matches yet" text="Score your first match: pick the ball, add two teams and start." action={{ href: "/score", label: "Score your first match" }} />
     );
 
   return (

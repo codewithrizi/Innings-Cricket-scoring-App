@@ -8,19 +8,19 @@ import LiveMatchCard from "@/components/LiveMatchCard";
 import AutoRefresh from "@/components/AutoRefresh";
 import { getLiveFeed, getUpcoming, myTournamentIds, type FeedGroup } from "@/lib/feed";
 import UpcomingCard from "@/components/UpcomingCard";
+import WelcomeTour from "@/components/WelcomeTour";
 import { prisma, hasDatabase } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/session";
+import EmptyState from "@/components/EmptyState";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const user = await getSessionUser();
-  const mineIds = user ? await myTournamentIds(user.id) : [];
-  const [feed, upcoming, profile] = await Promise.all([
-    getLiveFeed({ myTournamentIds: mineIds }),
-    getUpcoming({ myTournamentIds: mineIds }),
-    user && hasDatabase ? prisma.user.findUnique({ where: { id: user.id }, select: { playingRole: true, playerCode: true, name: true, photoUrl: true, image: true } }).catch(() => null) : null,
-  ]);
+  // Profile and "my tournaments" load together; the feeds follow as soon as tournaments are known
+  const profileP = user && hasDatabase ? prisma.user.findUnique({ where: { id: user.id }, select: { playingRole: true, playerCode: true, name: true, photoUrl: true, image: true } }).catch(() => null) : null;
+  const mineIds = user ? await myTournamentIds(user.id).catch(() => []) : [];
+  const [feed, upcoming, profile] = await Promise.all([getLiveFeed({ myTournamentIds: mineIds }), getUpcoming({ myTournamentIds: mineIds }), profileP]);
   const firstName = (profile?.name ?? user?.name ?? "").trim().split(/\s+/)[0] || null;
   const photo = profile?.photoUrl ?? profile?.image ?? null;
   // Same groups, split into what's on now and what finished (last 24 hours)
@@ -58,6 +58,7 @@ export default async function HomePage() {
   return (
     <div>
       <AutoRefresh every={15000} />
+      <WelcomeTour />
       <header className="navy-band px-4 pb-4 pt-4">
         <div className="flex items-center gap-3">
           <Link href={user ? "/account" : "/login"} aria-label={user ? "Your profile" : "Sign in"} className="flex min-w-0 flex-1 items-center gap-3">
@@ -103,10 +104,7 @@ export default async function HomePage() {
           </Link>
         </div>
         {live.length === 0 ? (
-          <div className="metal-card p-4 text-center">
-            <p className="text-[15px] font-semibold text-ink">No live matches right now</p>
-            <p className="mt-1 text-[13px] text-steel-500">Matches being scored on Innings show up here live.</p>
-          </div>
+          <EmptyState icon="🏏" title="No live matches right now" text="Start one now and everyone can follow it ball by ball." action={{ href: "/score", label: "Start a match" }} />
         ) : (
           groups(live)
         )}
