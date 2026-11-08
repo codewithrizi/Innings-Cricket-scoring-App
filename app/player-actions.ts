@@ -161,11 +161,15 @@ export async function saveSquad(teamId: string | null, payload: string): Promise
   const logoUrl = await storeImage(d.logo, "teams");
   // Linked players own their photo: always take it from their profile, never from the captain's form
   const linkedIds = d.players.map((p) => p.userId).filter((x): x is string => !!x);
-  const owners = linkedIds.length ? await prisma.user.findMany({ where: { id: { in: linkedIds } }, select: { id: true, photoUrl: true, image: true } }) : [];
+  const owners = linkedIds.length ? await prisma.user.findMany({ where: { id: { in: linkedIds } }, select: { id: true, name: true, photoUrl: true, image: true } }) : [];
   const ownPhoto = new Map(owners.map((u) => [u.id, u.photoUrl ?? u.image ?? null]));
+  // ...and their name: a linked player shows under the name on their own account
+  const ownName = new Map(owners.filter((u) => u.name?.trim()).map((u) => [u.id, u.name!.trim()]));
+  const typedName = new Map(d.players.map((p) => [p, p.name]));
   const players = await Promise.all(
     d.players.map(async (p) => ({
       ...p,
+      name: (p.userId && ownName.get(p.userId)) || p.name,
       photoUrl: p.userId ? ownPhoto.get(p.userId) ?? null : await storeImage(p.photo, "players"),
       // undefined = photo unchanged, keep the saved cut-out
       photoCutUrl: p.userId ? undefined : p.photoCut ? await storeImage(p.photoCut, "players") : p.photo && /^https?:/.test(p.photo) ? undefined : null,
@@ -184,7 +188,7 @@ export async function saveSquad(teamId: string | null, payload: string): Promise
     if (!id) return { error: "Could not create the team, try again." };
   }
 
-  const existing = await prisma.teamPlayer.findMany({ where: { teamId: id }, select: { id: true, userId: true } });
+  const existing = await prisma.teamPlayer.findMany({ where: { teamId: id }, select: { id: true, userId: true, displayName: true } });
   const before = new Set(existing.map((e) => e.userId).filter(Boolean));
   const keep = new Set(players.filter((p) => p.id).map((p) => p.id!));
   await prisma.$transaction([
@@ -200,6 +204,15 @@ export async function saveSquad(teamId: string | null, payload: string): Promise
   // tell players added by username (not the captain)
   const fresh = players.map((p) => p.userId).filter((u): u is string => !!u && u !== me && !before.has(u));
   notifyAddedToTeam(fresh, d.name, "your new team", `/squads/${id}`);
+  // Players the captain just linked by Player ID get the matches they played earlier for this team,
+  // under the name typed before (if the row existed) and under their name now
+  const oldName = new Map(existing.map((e) => [e.id, e.displayName]));
+  for (const p of players) {
+    if (!p.userId || before.has(p.userId)) continue;
+    const original = d.players.find((x) => x.userId === p.userId);
+    const names = new Set([p.name, original ? typedName.get(original) : undefined, p.id ? oldName.get(p.id) : undefined].filter((x): x is string => !!x));
+    for (const n of names) await claimPastMatches(p.userId, d.name, n).catch(() => 0);
+  }
   return { ok: "Team saved.", id };
 }
 
@@ -218,6 +231,7 @@ export async function joinPlayer(token: string): Promise<void> {
       where: { id: row.id },
       data: {
         userId: me,
+        ...(u?.name?.trim() ? { displayName: u.name.trim() } : {}),
         ...(u?.photoUrl || u?.image ? { photoUrl: u.photoUrl ?? u.image } : {}),
         ...(u?.playingRole ? { speciality: u.playingRole } : {}),
         ...(u?.battingStyle ? { battingStyle: u.battingStyle } : {}),
