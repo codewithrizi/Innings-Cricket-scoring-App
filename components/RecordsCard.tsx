@@ -15,6 +15,28 @@ export default function RecordsCard({ r }: { r: PersonalRecords }) {
   return (
     <section className="metal-card m-4">
       <h2 className="px-4 pt-3 text-[16px] font-bold text-ink">Personal records</h2>
+      {r.matches > 0 && (
+        <dl className="mx-4 mt-3 grid grid-cols-4 gap-2 rounded-xl bg-[#006A4E] p-3 text-center text-white">
+          {[
+            ["Matches", String(r.matches)],
+            ["Runs", String(r.totals.runs)],
+            ["Wickets", String(r.totals.wickets)],
+            ["Average", r.totals.outs ? (r.totals.runs / r.totals.outs).toFixed(1) : r.totals.runs ? `${r.totals.runs}*` : "–"],
+          ].map(([k, v]) => (
+            <div key={k}>
+              <dd className="text-[20px] font-extrabold leading-tight tabular">{v}</dd>
+              <dt className="text-[11px] font-semibold text-white/75">{k}</dt>
+            </div>
+          ))}
+        </dl>
+      )}
+      {r.matches > 0 && (
+        <p className="px-4 pt-2 text-[12px] text-steel-500">
+          {r.totals.balls} balls faced · {r.totals.fours} fours · {r.totals.sixes} sixes
+          {r.totals.balls ? ` · strike rate ${((r.totals.runs * 100) / r.totals.balls).toFixed(1)}` : ""}
+          {r.totals.ballsBowled ? ` · economy ${((r.totals.runsConceded * 6) / r.totals.ballsBowled).toFixed(2)}` : ""}
+        </p>
+      )}
       {items.length === 0 ? (
         <p className="px-4 pb-4 pt-1 text-[14px] text-steel-500">Records show here after matches scored on Innings.</p>
       ) : (

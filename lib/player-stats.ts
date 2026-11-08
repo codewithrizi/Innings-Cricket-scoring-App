@@ -35,8 +35,19 @@ export async function applyPlayerStats(state: MatchState, sign: 1 | -1 = 1): Pro
     prisma.teamSquadMember.findMany({ where: { id: { in: ids }, userId: { not: null } }, select: { id: true, userId: true } }),
   ]);
   const verified = new Map([...tp, ...sq].map((r) => [r.id, r.userId!]));
+  // Quick matches loaded from a Team ID number their players (A1, A2…); there the account counts
+  // when a real roster row links that account under the same name.
+  const nameKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+  const uids = [...new Set(players.map((p) => p.userId!))];
+  const [tpn, sqn] = await Promise.all([
+    prisma.teamPlayer.findMany({ where: { userId: { in: uids } }, select: { userId: true, displayName: true } }),
+    prisma.teamSquadMember.findMany({ where: { userId: { in: uids } }, select: { userId: true, displayName: true } }),
+  ]);
+  const rosterNames = new Set([...tpn, ...sqn].map((r) => `${r.userId}|${nameKey(r.displayName)}`));
   for (let i = players.length - 1; i >= 0; i--) {
-    if (verified.get(players[i].id) !== players[i].userId) players.splice(i, 1);
+    const p = players[i];
+    const ok = verified.get(p.id) === p.userId || rosterNames.has(`${p.userId}|${nameKey(p.name)}`);
+    if (!ok) players.splice(i, 1);
   }
   if (players.length === 0) return;
   const lines = new Map<string, Line>(players.map((p) => [p.id, empty()]));
