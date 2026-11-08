@@ -4,6 +4,7 @@ import { CLUB_STAFF_SELECT, clubHas } from "@/lib/club-roles";
 import { adminOf, isTournamentAdmin } from "@/lib/tournament-admin";
 
 import { redirect } from "next/navigation";
+import { claimPastMatches } from "@/lib/claim-history";
 import { revalidatePath } from "next/cache";
 import { notifyAddedToTeam } from "@/lib/notify";
 import { z } from "zod";
@@ -205,7 +206,7 @@ export async function saveSquad(teamId: string | null, payload: string): Promise
 /** A signed-in player opens the captain's invite link and links their account. */
 export async function joinPlayer(token: string): Promise<void> {
   const me = await userId();
-  const row = await prisma.teamPlayer.findUnique({ where: { inviteToken: token }, include: { team: { select: { id: true } } } });
+  const row = await prisma.teamPlayer.findUnique({ where: { inviteToken: token }, include: { team: { select: { id: true, name: true } } } });
   if (!row) throw new Error("Invite link not valid");
   if (row.userId && row.userId !== me) throw new Error("This spot is already linked to another player");
   const already = await prisma.teamPlayer.findFirst({ where: { teamId: row.teamId, userId: me } });
@@ -225,6 +226,8 @@ export async function joinPlayer(token: string): Promise<void> {
     });
   }
   await ensurePlayerCode(me);
+  // Matches this player played before joining (scored under the name the captain typed) become theirs
+  await claimPastMatches(me, row.team.name, row.displayName).catch(() => 0);
   redirect(`/squads/${row.team.id}`);
 }
 

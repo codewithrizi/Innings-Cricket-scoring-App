@@ -13,6 +13,7 @@ export const FEATURES = [
   { key: "certificates", title: "Certificates", desc: "Organisers make winner, runner-up and best player certificates (image and PDF).", def: true },
   { key: "weeklySummary", title: "Weekly summary notification", desc: "Sunday evening: \"Is hafte aap ne 145 runs banaye, 6 wickets liye 🔥\" for players who played that week.", def: true },
   { key: "badges", title: "Badges and achievements", desc: "Badges on player profiles and the \"New badge\" notification.", def: true },
+  { key: "missions", title: "Missions", desc: "Run, wicket, match, six, catch and win targets (100 → 200 → 300…) with Bronze/Silver/Gold/Diamond levels, the \"Mission complete\" notification and a share poster.", def: true },
 ] as const;
 
 export type FeatureKey = (typeof FEATURES)[number]["key"];

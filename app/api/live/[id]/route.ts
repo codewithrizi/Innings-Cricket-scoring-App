@@ -11,6 +11,7 @@ import { notifyFixture, notifyUsers } from "@/lib/notify";
 import { playerOfMatch } from "@/lib/awards";
 import { careerNumbers } from "@/lib/badges-db";
 import { newBadges } from "@/lib/badges";
+import { newMissions, nextAfter, fmtNum } from "@/lib/missions";
 import { getFlags } from "@/lib/feature-flags";
 
 export const dynamic = "force-dynamic";
@@ -148,6 +149,13 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       if (!b0 || !a0) continue;
       const fresh = newBadges(b0, a0);
       if (fresh.length && flags.badges) notifyUsers([uid], { title: `🏅 New badge: ${fresh[0].title}!`, body: fresh.length > 1 ? `You unlocked ${fresh.length} badges. See them on your profile.` : `${fresh[0].desc}. See all your badges on your profile.`, url: "/account#badges" });
+      // Missions: one notification for the biggest one finished (a match can finish several)
+      const done = flags.missions ? newMissions(b0, a0) : [];
+      if (done.length) {
+        const top = done.sort((x, y) => y.target - x.target)[0];
+        const nx = nextAfter(top);
+        notifyUsers([uid], { title: `🎯 Mission complete: ${top.title}!`, body: nx ? `${top.tier} level. Agla mission: ${fmtNum(nx)} ${top.unit}.` : `${top.tier} level. Aap ne yeh mission series mukammal kar li!`, url: "/account#missions" });
+      }
     }
   }
   return NextResponse.json({ ok: true, status: data.status });
