@@ -84,6 +84,27 @@ jobs:
       - name: Build Next.js
         run: npm run build
 
+      - name: Server address (Cloudflare when set up, else the old one)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            sub=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).result.subdomain))')
+            echo "CAP_SERVER_URL=https://innings.$sub.workers.dev" >> "$GITHUB_ENV"
+            URL="https://innings.$sub.workers.dev"
+          else
+            URL="$CAP_SERVER_URL"
+          fi
+          # The no-internet page inside the APK opens the same server
+          sed -i "s|https://innings-cricket-scoring-app.vercel.app/|${URL%/}/|" capacitor-www/index.html
+          # Links on the new address open in the app too (old links keep working)
+          HOST=$(node -e 'console.log(new URL(process.argv[1]).host)' "$URL")
+          if [ "$HOST" != "innings-cricket-scoring-app.vercel.app" ]; then
+            sed -i "s|<data android:scheme=\"https\" android:host=\"innings-cricket-scoring-app.vercel.app\" />|&\n                <data android:scheme=\"https\" android:host=\"$HOST\" />|" android/app/src/main/AndroidManifest.xml
+          fi
+          echo "App server: $URL"
+
       - name: Sync Capacitor (Android)
         run: npx cap sync android
 

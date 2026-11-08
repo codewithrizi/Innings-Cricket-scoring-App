@@ -1,4 +1,3 @@
-import { createSign } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -29,12 +28,20 @@ function account(): ServiceAccount | null {
 
 export const pushConfigured = () => !!account();
 
+/** RS256 signature with Web Crypto (the same on Node and on Cloudflare Workers). */
+async function signRs256(data: string, pem: string): Promise<string> {
+  const der = Buffer.from(pem.replace(/-----[^-]+-----/g, "").replace(/\s+/g, ""), "base64");
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(data));
+  return Buffer.from(sig).toString("base64url");
+}
+
 async function accessToken(sa: ServiceAccount): Promise<string> {
   if (cached && cached.exp > Date.now() + 60_000) return cached.token;
   const now = Math.floor(Date.now() / 1000);
   const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const unsigned = `${b64({ alg: "RS256", typ: "JWT" })}.${b64({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 })}`;
-  const sig = createSign("RSA-SHA256").update(unsigned).sign(sa.private_key).toString("base64url");
+  const sig = await signRs256(unsigned, sa.private_key);
   const r = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
