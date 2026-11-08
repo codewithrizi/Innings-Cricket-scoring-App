@@ -7,6 +7,7 @@ import { isTournamentAdmin } from "@/lib/tournament-admin";
 import { advanceRound, createIplPlayoffs, relinkPlayoffs, seedPlayoffs } from "@/lib/playoffs";
 
 import { redirect } from "next/navigation";
+import { claimPastMatches } from "@/lib/claim-history";
 import { revalidatePath } from "next/cache";
 import { notifyUsers } from "@/lib/notify";
 import { AuthError } from "next-auth";
@@ -395,6 +396,7 @@ export async function joinSquad(token: string): Promise<void> {
     create: { teamId: team.id, userId: user.id, displayName: me?.name ?? user.name ?? "Player", ...fromProfile },
     update: { isActive: true, ...fromProfile },
   });
+  if (me?.name) await claimPastMatches(user.id, team.name, me.name).catch(() => 0);
   redirect(`/teams/${team.id}`);
 }
 
@@ -402,7 +404,7 @@ export async function joinSquad(token: string): Promise<void> {
 export async function claimSquadSpot(token: string): Promise<void> {
   requireDb();
   const user = await requireUser();
-  const spot = await prisma.teamSquadMember.findUnique({ where: { inviteToken: token }, select: { id: true, teamId: true, userId: true, role: true } });
+  const spot = await prisma.teamSquadMember.findUnique({ where: { inviteToken: token }, select: { id: true, teamId: true, userId: true, role: true, displayName: true, team: { select: { name: true } } } });
   if (!spot) throw new Error("This player link is not valid any more. Ask your captain for a new one.");
   if (spot.userId && spot.userId !== user.id) throw new Error("Someone has already joined with this link.");
   const me = await prisma.user.findUnique({ where: { id: user.id }, select: { name: true, photoUrl: true, image: true, playingRole: true, battingStyle: true, bowlingStyle: true } });
@@ -418,6 +420,8 @@ export async function claimSquadSpot(token: string): Promise<void> {
     ...(existing ? [prisma.teamSquadMember.delete({ where: { id: existing.id } })] : []),
     prisma.teamSquadMember.update({ where: { id: spot.id }, data: { userId: user.id, isGuest: false, isActive: true, inviteToken: null, ...(me?.name ? { displayName: me.name } : {}), ...fromProfile } }),
   ]);
+  // Matches played before joining (under the name the captain typed) become this player's
+  await claimPastMatches(user.id, spot.team.name, spot.displayName).catch(() => 0);
   revalidatePath(`/teams/${spot.teamId}`);
   redirect(`/teams/${spot.teamId}`);
 }

@@ -24,11 +24,12 @@ const empty = (): Line => ({ batted: false, out: false, runs: 0, balls: 0, fours
  * Only players with a userId in the match setup (linked accounts) are counted.
  * Super overs are excluded, as in official records.
  */
-export async function applyPlayerStats(state: MatchState, sign: 1 | -1 = 1): Promise<void> {
+export async function applyPlayerStats(state: MatchState, sign: 1 | -1 = 1, only?: { userId: string; trusted: true }): Promise<void> {
   if (!state.result) return;
-  const players = [...state.setup.teamA.players.map((p) => ({ ...p, teamId: state.setup.teamA.id })), ...state.setup.teamB.players.map((p) => ({ ...p, teamId: state.setup.teamB.id }))].filter((p) => p.userId);
+  const players = [...state.setup.teamA.players.map((p) => ({ ...p, teamId: state.setup.teamA.id })), ...state.setup.teamB.players.map((p) => ({ ...p, teamId: state.setup.teamB.id }))].filter((p) => p.userId && (!only || p.userId === only.userId));
   if (players.length === 0) return;
-  // Trust a userId only if that player row really is linked to that account.
+  // Trust a userId only if that player row really is linked to that account
+  // (skipped when the caller has just checked it, e.g. a player claiming their old matches).
   const ids = players.map((p) => p.id);
   const [tp, sq] = await Promise.all([
     prisma.teamPlayer.findMany({ where: { id: { in: ids }, userId: { not: null } }, select: { id: true, userId: true } }),
@@ -46,7 +47,7 @@ export async function applyPlayerStats(state: MatchState, sign: 1 | -1 = 1): Pro
   const rosterNames = new Set([...tpn, ...sqn].map((r) => `${r.userId}|${nameKey(r.displayName)}`));
   for (let i = players.length - 1; i >= 0; i--) {
     const p = players[i];
-    const ok = verified.get(p.id) === p.userId || rosterNames.has(`${p.userId}|${nameKey(p.name)}`);
+    const ok = !!only?.trusted || verified.get(p.id) === p.userId || rosterNames.has(`${p.userId}|${nameKey(p.name)}`);
     if (!ok) players.splice(i, 1);
   }
   if (players.length === 0) return;

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import PageHeader from "@/components/PageHeader";
 import PlayerStats from "@/components/PlayerStats";
 import BadgeGrid from "@/components/BadgeGrid";
+import MissionsCard from "@/components/MissionsCard";
 import RecordsCard from "@/components/RecordsCard";
 import { recordsFor } from "@/lib/records-db";
 import { careerNumbers } from "@/lib/badges-db";
@@ -21,10 +22,12 @@ export default async function PlayerPage({ params }: { params: Promise<{ code: s
   if (keys.length === 0) notFound();
   const u = await prisma.user.findFirst({
     where: { playerCode: { in: keys } },
-    select: { id: true, playerCode: true, name: true, city: true, photoUrl: true, image: true, playingRole: true, battingStyle: true, bowlingStyle: true, stats: true, teamPlayers: { select: { team: { select: { id: true, name: true, shortName: true, primaryColor: true, logoUrl: true } } } } },
+    select: { id: true, playerCode: true, name: true, city: true, photoUrl: true, photoCutUrl: true, image: true, playingRole: true, battingStyle: true, bowlingStyle: true, stats: true, teamPlayers: { select: { team: { select: { id: true, name: true, shortName: true, primaryColor: true, logoUrl: true } } } } },
   });
   if (!u) notFound();
-  const career = (await featureOn("badges")) ? (await careerNumbers([u.id]).catch(() => null))?.get(u.id) : null;
+  const [badgesOn, missionsOn] = await Promise.all([featureOn("badges"), featureOn("missions")]);
+  const careerAll = badgesOn || missionsOn ? (await careerNumbers([u.id]).catch(() => null))?.get(u.id) : null;
+  const career = badgesOn ? careerAll : null;
   const records = (await featureOn("records")) ? await recordsFor(u.id).catch(() => null) : null;
   return (
     <div className="pb-8">
@@ -37,6 +40,12 @@ export default async function PlayerPage({ params }: { params: Promise<{ code: s
         <PlayerStats s={u.stats} />
       </section>
       {records && <RecordsCard r={records} />}
+      {missionsOn && careerAll && (
+        <MissionsCard
+          c={careerAll}
+          player={{ name: u.name ?? "Player", photo: u.photoUrl ?? u.image ?? null, cut: u.photoCutUrl ?? null, team: u.teamPlayers[0] ? { name: u.teamPlayers[0].team.name, shortName: u.teamPlayers[0].team.shortName, color: u.teamPlayers[0].team.primaryColor ?? "#006A4E", logo: u.teamPlayers[0].team.logoUrl } : null }}
+        />
+      )}
       {career && <BadgeGrid c={career} />}
       {u.teamPlayers.length > 0 && (
         <section className="metal-card m-4">
