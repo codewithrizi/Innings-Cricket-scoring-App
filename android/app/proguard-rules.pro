@@ -19,3 +19,23 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# ── Innings ───────────────────────────────────────────────
+# Our own classes are few and are reached from the web page and the manifest; keep them as they are.
+-keep class com.codewithrizi.innings.** { *; }
+# Methods the web page calls on native objects
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,JavascriptInterface
+# Plugin classes are created by name from capacitor.plugins.json
+-keep class * extends com.getcapacitor.Plugin { *; }
+-keep class com.getcapacitor.** { *; }
+# Live streaming library (RTMP) uses reflection in places
+-keep class com.pedro.** { *; }
+-dontwarn com.pedro.**
+-dontwarn org.slf4j.**
+-dontwarn javax.annotation.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

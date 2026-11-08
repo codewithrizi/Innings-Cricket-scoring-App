@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -11,6 +12,13 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // In-app live streaming (camera → YouTube / Facebook with the scoreboard on top)
         registerPlugin(LivePlugin.class);
+        // Draw behind the status and navigation bars on every Android version (Android 15+ does this anyway);
+        // Capacitor passes the bar sizes to the page, which keeps its content clear of them.
+        try {
+            EdgeToEdge.enable(this);
+        } catch (Throwable ignored) {
+            // older system: keep the normal layout
+        }
         super.onCreate(savedInstanceState);
         try {
             // Opens saved pages when there's no internet (see OfflineWebViewClient)
