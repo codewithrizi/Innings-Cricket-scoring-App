@@ -1,0 +1,73 @@
+name: Deploy server to Cloudflare
+
+# Runs the Innings server (website pages, API, share links, daily notifications) on Cloudflare Workers.
+# Needs three repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and VERCEL_TOKEN
+# (settings and keys are copied from the Vercel project straight into Cloudflare; they are never printed).
+on:
+  push:
+    branches: [native-app]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cloudflare
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  VERCEL_ORG_ID: team_vqkZFltaHq9nEJ9oxlzGpEkC
+  VERCEL_PROJECT_ID: prj_P6gQIxozNzZmKkkGhjNf32usDRbO
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check secrets
+        run: |
+          for n in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do [ -n "${!n}" ] || { echo "::error::Add the $n repository secret"; exit 1; }; done
+          [ -n "${{ secrets.VERCEL_TOKEN }}" ] || { echo "::error::Add the VERCEL_TOKEN repository secret"; exit 1; }
+      - run: npm ci
+
+      - name: Server address (innings.<your-subdomain>.workers.dev)
+        run: |
+          sub=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).result.subdomain))')
+          echo "SERVER_URL=https://innings.$sub.workers.dev" >> "$GITHUB_ENV"
+          echo "Server: https://innings.$sub.workers.dev"
+
+      - name: Copy settings from Vercel (not printed)
+        run: |
+          npx --yes vercel@latest env pull .env.production.local --environment=production --yes --token="${{ secrets.VERCEL_TOKEN }}" > /dev/null
+          # Values that point at the old address now point at Cloudflare
+          sed -i '/^VERCEL\|^TURBO_\|^NX_\|^AUTH_URL=\|^NEXTAUTH_URL=\|^NEXT_PUBLIC_SERVER_URL=/d' .env.production.local
+          echo "NEXT_PUBLIC_SERVER_URL=$SERVER_URL" >> .env.production.local
+          echo "AUTH_URL=$SERVER_URL" >> .env.production.local
+          node -e '
+            const fs=require("fs");const out={};
+            for (const line of fs.readFileSync(".env.production.local","utf8").split("\n")) {
+              const m=line.match(/^([A-Z0-9_]+)=(.*)$/); if(!m) continue;
+              let v=m[2]; if(v.startsWith("\"")&&v.endsWith("\"")) v=JSON.parse(v);
+              out[m[1]]=v;
+            }
+            fs.writeFileSync("/tmp/secrets.json", JSON.stringify(out));
+            console.log("settings copied:", Object.keys(out).length);
+          '
+
+      - name: Build for Workers
+        run: npx opennextjs-cloudflare build
+
+      - name: Deploy
+        run: |
+          npx wrangler deploy
+          npx wrangler secret bulk /tmp/secrets.json > /dev/null
+          rm -f /tmp/secrets.json .env.production.local
+          echo "Live at $SERVER_URL"

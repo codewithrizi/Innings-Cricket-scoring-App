@@ -26,3 +26,6 @@ mobile/.next
 mobile/out
 mobile/next-env.d.ts
 mobile/public
+.open-next
+.wrangler
+.dev.vars

@@ -1,7 +1,7 @@
 /** Public app details used on legal pages and the store listing. */
 export const SITE = {
   name: "Innings",
-  url: "https://innings-cricket-scoring-app.vercel.app",
+  url: (process.env.NEXT_PUBLIC_SERVER_URL || "https://innings-cricket-scoring-app.vercel.app").replace(/\/$/, ""),
   /** Set NEXT_PUBLIC_SUPPORT_EMAIL in Vercel; shown on the privacy policy and deletion pages. */
   supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "",
   developer: "codewithrizi dev",

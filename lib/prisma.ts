@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
@@ -11,7 +12,9 @@ export const hasDatabase = Boolean(databaseUrl);
 
 function getClient(): PrismaClient {
   if (!globalForPrisma.prisma) {
-    globalForPrisma.prisma = new PrismaClient({ datasourceUrl: databaseUrl || undefined, log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"] });
+    // Plain Postgres driver: runs the same on Node and on Cloudflare Workers
+    const adapter = new PrismaPg({ connectionString: databaseUrl, max: 5 });
+    globalForPrisma.prisma = new PrismaClient({ adapter, log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"] });
   }
   return globalForPrisma.prisma;
 }

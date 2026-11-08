@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Innings server (website pages, API, share links) on Cloudflare Workers
+  "name": "innings",
+  "main": "worker.ts",
+  "compatibility_date": "2026-10-13",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  // Daily notifications (same times as before: 09:00 and 18:00 Pakistan time)
+  "triggers": { "crons": ["0 4 * * *", "0 13 * * *"] }
+}
