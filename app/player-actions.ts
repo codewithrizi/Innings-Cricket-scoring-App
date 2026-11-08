@@ -184,7 +184,7 @@ export async function saveSquad(teamId: string | null, payload: string): Promise
     if (!id) return { error: "Could not create the team, try again." };
   }
 
-  const existing = await prisma.teamPlayer.findMany({ where: { teamId: id }, select: { id: true, userId: true } });
+  const existing = await prisma.teamPlayer.findMany({ where: { teamId: id }, select: { id: true, userId: true, displayName: true } });
   const before = new Set(existing.map((e) => e.userId).filter(Boolean));
   const keep = new Set(players.filter((p) => p.id).map((p) => p.id!));
   await prisma.$transaction([
@@ -200,6 +200,14 @@ export async function saveSquad(teamId: string | null, payload: string): Promise
   // tell players added by username (not the captain)
   const fresh = players.map((p) => p.userId).filter((u): u is string => !!u && u !== me && !before.has(u));
   notifyAddedToTeam(fresh, d.name, "your new team", `/squads/${id}`);
+  // Players the captain just linked by Player ID get the matches they played earlier for this team,
+  // under the name typed before (if the row existed) and under their name now
+  const oldName = new Map(existing.map((e) => [e.id, e.displayName]));
+  for (const p of players) {
+    if (!p.userId || before.has(p.userId)) continue;
+    const names = new Set([p.name, p.id ? oldName.get(p.id) : undefined].filter((x): x is string => !!x));
+    for (const n of names) await claimPastMatches(p.userId, d.name, n).catch(() => 0);
+  }
   return { ok: "Team saved.", id };
 }
 
