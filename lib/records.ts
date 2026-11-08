@@ -3,6 +3,8 @@ import { replay, type MatchSetup, type ScoringEvent } from "@/lib/scoring-engine
 /** A player's best performances, worked out ball by ball from every scored match they played. */
 export interface PersonalRecords {
   matches: number;
+  /** career totals across these matches (super overs excluded) */
+  totals: { runs: number; balls: number; outs: number; fours: number; sixes: number; wickets: number; ballsBowled: number; runsConceded: number };
   bestScore: { runs: number; balls: number; notOut: boolean; vs: string; matchId: string; at: number } | null;
   bestBowling: { wickets: number; runs: number; overs: string; vs: string; matchId: string; at: number } | null;
   /** fewest balls to reach 50 */
@@ -17,7 +19,7 @@ export interface PersonalRecords {
 const ov = (balls: number, bpo: number) => `${Math.floor(balls / bpo)}${balls % bpo ? `.${balls % bpo}` : ""}`;
 
 export function personalRecords(userId: string, rows: { id: string; setup: unknown; events: unknown; startedAt: Date }[]): PersonalRecords {
-  const r: PersonalRecords = { matches: 0, bestScore: null, bestBowling: null, fastestFifty: null, longestInnings: null, mostSixes: null, bestEconomy: null };
+  const r: PersonalRecords = { matches: 0, totals: { runs: 0, balls: 0, outs: 0, fours: 0, sixes: 0, wickets: 0, ballsBowled: 0, runsConceded: 0 }, bestScore: null, bestBowling: null, fastestFifty: null, longestInnings: null, mostSixes: null, bestEconomy: null };
   for (const row of rows) {
     const setup = row.setup as MatchSetup;
     let state;
@@ -40,6 +42,11 @@ export function personalRecords(userId: string, rows: { id: string; setup: unkno
       const b = inn.batters[pid];
       if (b && inn.battingTeamId === mine.id) {
         const notOut = !b.isOut;
+        r.totals.runs += b.runs;
+        r.totals.balls += b.balls;
+        r.totals.outs += b.isOut ? 1 : 0;
+        r.totals.fours += b.fours;
+        r.totals.sixes += b.sixes;
         if (!r.bestScore || b.runs > r.bestScore.runs || (b.runs === r.bestScore.runs && b.balls < r.bestScore.balls)) r.bestScore = { runs: b.runs, balls: b.balls, notOut, vs, matchId: row.id, at };
         if (b.balls > 0 && (!r.longestInnings || b.balls > r.longestInnings.balls)) r.longestInnings = { balls: b.balls, runs: b.runs, vs, matchId: row.id, at };
         if (b.sixes > 0 && (!r.mostSixes || b.sixes > r.mostSixes.sixes)) r.mostSixes = { sixes: b.sixes, vs, matchId: row.id, at };
@@ -57,6 +64,9 @@ export function personalRecords(userId: string, rows: { id: string; setup: unkno
       }
       const w = inn.bowlers[pid];
       if (w && inn.bowlingTeamId === mine.id && w.legalBalls > 0) {
+        r.totals.wickets += w.wickets;
+        r.totals.ballsBowled += w.legalBalls;
+        r.totals.runsConceded += w.runs;
         if (!r.bestBowling || w.wickets > r.bestBowling.wickets || (w.wickets === r.bestBowling.wickets && w.runs < r.bestBowling.runs))
           r.bestBowling = { wickets: w.wickets, runs: w.runs, overs: ov(w.legalBalls, bpo), vs, matchId: row.id, at };
         if (w.legalBalls >= 2 * bpo) {

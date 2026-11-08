@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.codewithrizi.innings",
+      "sha256_cert_fingerprints": [
+        "EE:D2:3C:59:17:C4:25:DA:5A:13:A6:AF:08:9E:D6:38:0F:B7:D0:D1:53:24:43:C3:67:C4:43:DE:25:A7:7F:8A",
+        "26:B5:CB:71:C6:77:B0:85:95:29:CD:84:98:FC:20:16:CC:FE:9E:D8:FD:0A:C3:A5:8B:62:8C:27:4F:7B:C8:C4"
+      ]
+    }
+  }
+]
