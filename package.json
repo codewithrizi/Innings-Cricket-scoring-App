@@ -2,7 +2,7 @@
   "name": "innings",
   "version": "1.0.0",
   "private": true,
-  "description": "Innings \u2014 broadcast-standard cricket scoring & tournament management platform",
+  "description": "Innings — broadcast-standard cricket scoring & tournament management platform",
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
@@ -33,6 +33,7 @@
     "@fontsource/saira-condensed": "^5.3.0",
     "@prisma/client": "6.19.3",
     "@supabase/supabase-js": "2.118.0",
+    "@vercel/analytics": "^2.0.1",
     "bcryptjs": "3.0.3",
     "lucide-react": "1.66.0",
     "next": "15.5.28",
