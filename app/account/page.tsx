@@ -10,6 +10,8 @@ import PlayerStats from "@/components/PlayerStats";
 import BadgeGrid from "@/components/BadgeGrid";
 import MissionsCard from "@/components/MissionsCard";
 import RecordsCard from "@/components/RecordsCard";
+import BallTypeCard from "@/components/BallTypeCard";
+import { ballTypeStatsFor } from "@/lib/ball-type-stats-db";
 import { recordsFor } from "@/lib/records-db";
 import { careerNumbers } from "@/lib/badges-db";
 import { featureOn } from "@/lib/feature-flags";
@@ -36,6 +38,7 @@ export default async function AccountPage() {
   const careerAll = badgesOn || missionsOn ? (await careerNumbers([u.id]).catch(() => null))?.get(u.id) : null;
   const career = badgesOn ? careerAll : null;
   const records = (await featureOn("records")) ? await recordsFor(u.id).catch(() => null) : null;
+  const ballStats = await ballTypeStatsFor(u.id).catch(() => null);
   const tp = missionsOn ? await prisma.teamPlayer.findFirst({ where: { userId: u.id }, orderBy: { joinedAt: "desc" }, select: { team: { select: { name: true, shortName: true, primaryColor: true, logoUrl: true } } } }).catch(() => null) : null;
   const myTeam = tp ? { name: tp.team.name, shortName: tp.team.shortName, color: tp.team.primaryColor ?? "#006A4E", logo: tp.team.logoUrl } : null;
   return (
@@ -87,6 +90,7 @@ export default async function AccountPage() {
         <PlayerStats s={u.stats} />
       </section>
       {records && <RecordsCard r={records} />}
+      {ballStats && <BallTypeCard s={ballStats} />}
       {missionsOn && careerAll && (
         <MissionsCard
           c={careerAll}
