@@ -5,6 +5,8 @@ import PlayerStats from "@/components/PlayerStats";
 import BadgeGrid from "@/components/BadgeGrid";
 import MissionsCard from "@/components/MissionsCard";
 import RecordsCard from "@/components/RecordsCard";
+import BallTypeCard from "@/components/BallTypeCard";
+import { ballTypeStatsFor } from "@/lib/ball-type-stats-db";
 import { recordsFor } from "@/lib/records-db";
 import { careerNumbers } from "@/lib/badges-db";
 import { featureOn } from "@/lib/feature-flags";
@@ -29,6 +31,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ code: s
   const careerAll = badgesOn || missionsOn ? (await careerNumbers([u.id]).catch(() => null))?.get(u.id) : null;
   const career = badgesOn ? careerAll : null;
   const records = (await featureOn("records")) ? await recordsFor(u.id).catch(() => null) : null;
+  const ballStats = await ballTypeStatsFor(u.id).catch(() => null);
   return (
     <div className="pb-8">
       <PageHeader title={u.name ?? "Player"} subtitle={displayPlayerId(u.playerCode)} back="/search" />
@@ -40,6 +43,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ code: s
         <PlayerStats s={u.stats} />
       </section>
       {records && <RecordsCard r={records} />}
+      {ballStats && <BallTypeCard s={ballStats} />}
       {missionsOn && careerAll && (
         <MissionsCard
           c={careerAll}
