@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { publicOrigin } from "@/lib/origin";
 
 /**
  * Innings is used in the Android app. On the website only invite links work
@@ -28,9 +29,8 @@ export function middleware(req: NextRequest) {
   }
   const inApp = (req.headers.get("user-agent") ?? "").includes("InningsApp") || req.cookies.get("innings-app")?.value === "1";
   if (inApp || WEB_ALLOWED.some((r) => r.test(pathname))) return NextResponse.next();
-  const url = req.nextUrl.clone();
-  url.pathname = "/get-app";
-  url.search = "";
+  // Built on the public origin, not req.nextUrl: self-hosted that host is 0.0.0.0:3000.
+  const url = new URL("/get-app", publicOrigin(req));
   url.searchParams.set("next", pathname + search);
   return NextResponse.redirect(url, 307);
 }
