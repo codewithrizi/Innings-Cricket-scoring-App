@@ -141,6 +141,26 @@ if 'android:autoVerify' not in s:
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="innings.codewithrizi.online" />
+                <data android:pathPrefix="/claim-team/" />
+                <data android:pathPrefix="/join-player/" />
+                <data android:pathPrefix="/join-squad/" />
+                <data android:pathPrefix="/match/" />
+                <data android:pathPrefix="/matches" />
+                <data android:pathPrefix="/clubs/" />
+                <data android:pathPrefix="/leagues/" />
+                <data android:pathPrefix="/teams/" />
+                <data android:pathPrefix="/players/" />
+                <data android:pathPrefix="/squads/" />
+                <data android:pathPrefix="/get-app" />
+            </intent-filter>
+
+            <!-- Legacy host for invite links already shared from the old Vercel address.
+                 Separate filter: on Android 11 and older one failing host fails them all. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="innings-cricket-scoring-app.vercel.app" />
                 <data android:pathPrefix="/claim-team/" />
                 <data android:pathPrefix="/join-player/" />

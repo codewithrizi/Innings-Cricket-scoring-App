@@ -40,6 +40,28 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="innings.codewithrizi.online" />
+                <data android:pathPrefix="/claim-team/" />
+                <data android:pathPrefix="/join-player/" />
+                <data android:pathPrefix="/join-squad/" />
+                <data android:pathPrefix="/match/" />
+                <data android:pathPrefix="/matches" />
+                <data android:pathPrefix="/clubs/" />
+                <data android:pathPrefix="/leagues/" />
+                <data android:pathPrefix="/teams/" />
+                <data android:pathPrefix="/players/" />
+                <data android:pathPrefix="/squads/" />
+                <data android:pathPrefix="/get-app" />
+            </intent-filter>
+
+            <!-- Legacy host: invite links already shared from the old Vercel address.
+                 A separate filter on purpose: on Android 11 and older one failing host
+                 fails verification for every host in the same filter, and this one
+                 stops verifying once the Vercel project is deleted. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="innings-cricket-scoring-app.vercel.app" />
                 <data android:pathPrefix="/claim-team/" />
                 <data android:pathPrefix="/join-player/" />
