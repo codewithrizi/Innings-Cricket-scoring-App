@@ -18,10 +18,10 @@ export default function MovedPage() {
     <div className="flex min-h-[80dvh] flex-col items-center justify-center px-6 text-center">
       <script dangerouslySetInnerHTML={{ __html: js }} />
       <Image src="/logo.png" alt="Innings" width={88} height={88} className="rounded-[22px] shadow-metal" priority />
-      <h1 className="mt-6 text-[26px] font-bold tracking-tight">Innings ka naya version aa gaya</h1>
+      <h1 className="mt-6 text-[26px] font-bold tracking-tight">Update Innings to keep playing</h1>
       <p className="muted mt-2 max-w-[320px] text-[15px] leading-relaxed">
-        Innings ab naye aur tez server par shift ho chuki hai. Aage barhne ke liye app ko update karein — aapka
-        account, teams aur saara record waisa hi rahega.
+        Innings has moved to a new, faster server. Update the app to continue. Your account, teams and match
+        history stay exactly as they are.
       </p>
       <div className="mt-8 w-full max-w-[320px] space-y-3">
         <a href={DOWNLOAD_URL} className="btn-primary w-full">Update Innings</a>
