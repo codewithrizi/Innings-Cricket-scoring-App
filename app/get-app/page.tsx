@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { headers } from "next/headers";
 import { safeNext, APP_PACKAGE } from "@/lib/app-auth";
+import { SITE } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Get the Innings app", robots: { index: false } };
@@ -10,7 +11,7 @@ const DOWNLOAD_URL = process.env.NEXT_PUBLIC_APP_DOWNLOAD_URL || `https://play.g
 export default async function GetAppPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next: rawNext } = await searchParams;
   const next = safeNext(rawNext);
-  const host = (await headers()).get("host") ?? "innings-cricket-scoring-app.vercel.app";
+  const host = (await headers()).get("host") ?? new URL(SITE.url).host;
   const openUrl = `intent://${host}${next}#Intent;scheme=https;package=${APP_PACKAGE};S.browser_fallback_url=${encodeURIComponent(DOWNLOAD_URL)};end`;
   // Older app versions: mark this WebView as the app, then continue where it was going.
   const js = `try{var c=window.Capacitor;if((c&&c.isNativePlatform&&c.isNativePlatform())||navigator.userAgent.indexOf('InningsApp')>-1){document.cookie='innings-app=1; path=/; max-age=31536000; secure; samesite=lax';location.replace(${JSON.stringify(next)})}}catch(e){}`;

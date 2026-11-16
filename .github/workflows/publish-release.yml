@@ -18,7 +18,7 @@ permissions:
 
 env:
   NEXT_TELEMETRY_DISABLED: "1"
-  CAP_SERVER_URL: ${{ vars.CAP_SERVER_URL || 'https://innings-cricket-scoring-app.vercel.app' }}
+  CAP_SERVER_URL: ${{ vars.CAP_SERVER_URL || 'https://innings.codewithrizi.online' }}
 
 jobs:
   release:
@@ -43,6 +43,18 @@ jobs:
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve versionCode
+        id: vc
+        env:
+          # Play rejects any upload whose versionCode is <= the live one. If the
+          # run number ever falls behind (renamed workflow, new repo), set a
+          # repository variable VERSION_CODE_OFFSET to lift it past the live one.
+          OFFSET: ${{ vars.VERSION_CODE_OFFSET || '0' }}
+        run: |
+          CODE=$(( GITHUB_RUN_NUMBER + OFFSET ))
+          echo "versionCode=$CODE (run $GITHUB_RUN_NUMBER + offset $OFFSET)"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -94,7 +106,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           VERSION_NAME: ${{ steps.meta.outputs.version }}
-          VERSION_CODE: ${{ github.run_number }}
+          VERSION_CODE: ${{ steps.vc.outputs.code }}
         run: |
           chmod +x ./gradlew
           ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
