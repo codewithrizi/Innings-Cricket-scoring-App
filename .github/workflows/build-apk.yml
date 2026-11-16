@@ -17,7 +17,7 @@ permissions:
 env:
   NEXT_TELEMETRY_DISABLED: "1"
   # URL the Android shell loads. Set a repository variable CAP_SERVER_URL to override.
-  CAP_SERVER_URL: ${{ vars.CAP_SERVER_URL || 'https://innings-cricket-scoring-app.vercel.app' }}
+  CAP_SERVER_URL: ${{ vars.CAP_SERVER_URL || 'https://innings.codewithrizi.online' }}
 
 jobs:
   build:

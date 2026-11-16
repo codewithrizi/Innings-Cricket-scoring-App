@@ -4,6 +4,11 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   images: { unoptimized: true },
+  // Self-hosting (Docker on the VPS): emit .next/standalone with a bundled
+  // node server. Vercel ignores this, so the same config works on both.
+  output: process.env.NEXT_OUTPUT_STANDALONE === "1" ? "standalone" : undefined,
+  // Prisma's query engine is loaded at runtime, so tracing can miss it.
+  outputFileTracingIncludes: { "/**": ["./node_modules/.prisma/client/**"] },
   experimental: {
     serverActions: { bodySizeLimit: "8mb" },
     // Keep pages you just visited in the in-app cache so switching tabs is instant;

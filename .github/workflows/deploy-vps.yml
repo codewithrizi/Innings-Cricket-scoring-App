@@ -1,0 +1,77 @@
+name: Deploy to VPS
+
+# Replaces Vercel's git integration: push to main → tests → Coolify rebuilds
+# and swaps the container on the Oracle box.
+#
+# Repository secrets to add (Settings → Secrets and variables → Actions):
+#   COOLIFY_URL      e.g. https://coolify.codewithrizi.online
+#   COOLIFY_TOKEN    Coolify → Keys & Tokens → API tokens
+#   COOLIFY_APP_UUID the application's uuid (it is in the app's Coolify url)
+#
+# Prefer this over Coolify's own "deploy on push": a broken commit never
+# reaches production because the deploy waits for `npm test`.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "store-listing/**"
+      - "assets/**"
+      - ".github/workflows/publish-release.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Test → deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Trigger Coolify deployment
+        env:
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          COOLIFY_APP_UUID: ${{ secrets.COOLIFY_APP_UUID }}
+        run: |
+          if [ -z "$COOLIFY_URL" ] || [ -z "$COOLIFY_TOKEN" ] || [ -z "$COOLIFY_APP_UUID" ]; then
+            echo "::error::Missing COOLIFY_URL / COOLIFY_TOKEN / COOLIFY_APP_UUID secret."
+            exit 1
+          fi
+          CODE=$(curl -sS -o /tmp/deploy.json -w '%{http_code}' \
+            -X GET "$COOLIFY_URL/api/v1/deploy?uuid=$COOLIFY_APP_UUID&force=false" \
+            -H "Authorization: Bearer $COOLIFY_TOKEN")
+          cat /tmp/deploy.json; echo
+          [ "$CODE" = "200" ] || { echo "::error::Coolify returned HTTP $CODE"; exit 1; }
+
+      - name: Wait for the new version to answer
+        env:
+          APP_URL: ${{ vars.CAP_SERVER_URL || 'https://innings.codewithrizi.online' }}
+        run: |
+          # Coolify builds then swaps; give it a few minutes before calling it a failure.
+          for i in $(seq 1 60); do
+            CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$APP_URL/api/health?db=1" || echo 000)
+            if [ "$CODE" = "200" ]; then echo "healthy after $((i*15))s"; exit 0; fi
+            echo "  [$i/60] health → $CODE"
+            sleep 15
+          done
+          echo "::error::App did not become healthy. Check the deployment log in Coolify."
+          exit 1
