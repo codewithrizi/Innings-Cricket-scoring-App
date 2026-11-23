@@ -78,7 +78,7 @@ export default function IOSBottomNav() {
   // Watching a match: no floating Score button over the scorecard
   const watching = pathname.startsWith("/match/");
   return (
-    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-50 border-t border-black/10 bg-white" style={{ paddingBottom: "env(safe-area-inset-bottom)", bottom: "var(--ad-h, 0px)" }}>
+    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-50 border-t border-black/10 bg-white" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + var(--ad-h, 0px))" }}>
       <div className="mx-auto flex h-[62px] max-w-md items-stretch px-2">
         {LEFT.map((t) => (
           <TabItem key={t.href} tab={t} active={isActive(t)} live={t.href === "/matches" && live} onTap={setPending} />
