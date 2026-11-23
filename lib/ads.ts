@@ -59,21 +59,55 @@ export async function isNativeApp(): Promise<boolean> {
 
 /** Show an adaptive banner whose top edge sits at `topPx` (CSS px from viewport top). */
 let bannerOwner: string | null = null;
+/** Where the banner on screen was placed, so the same request is never sent twice. */
+let bannerShown: { owner: string; margin: number } | null = null;
+let bannerListeners = false;
+
+/**
+ * Report why a banner didn't show, so it can be read in the admin errors list instead of guessed.
+ * (AdMob counted requests and matches for the scoring banner but zero impressions.)
+ */
+async function watchBanner(m: typeof import("@capacitor-community/admob")): Promise<void> {
+  if (bannerListeners) return;
+  bannerListeners = true;
+  try {
+    const { reportClientError } = await import("@/lib/report-error");
+    await m.AdMob.addListener(m.BannerAdPluginEvents.FailedToLoad, (e: { code?: number; message?: string }) => {
+      bannerShown = null; // let the next placement try again
+      reportClientError(new Error(`AdMob banner failed to load: code ${e?.code ?? "?"} ${e?.message ?? ""}`.trim()), "ads");
+    });
+  } catch {
+    /* listeners are a diagnostic, never block the ad */
+  }
+}
 
 export async function showBannerAt(topPx: number, owner = "default"): Promise<boolean> {
   bannerOwner = owner;
+  const margin = Math.max(0, Math.round(topPx));
+  // Re-sending showBanner for the same spot removes the loaded ad and requests a new one before
+  // the first is ever counted as seen: that is how 13 matched banners produced 0 impressions.
+  if (bannerShown && bannerShown.owner === owner && Math.abs(bannerShown.margin - margin) < 4) return true;
   try {
     const m = await admob();
     if (!m) return false;
+    await watchBanner(m);
+    bannerShown = { owner, margin };
     await m.AdMob.showBanner({
       adId: ADMOB_IDS.banner,
       adSize: m.BannerAdSize.ADAPTIVE_BANNER,
       position: m.BannerAdPosition.TOP_CENTER,
-      margin: Math.max(0, Math.round(topPx)),
+      margin,
       isTesting: ADMOB_IDS.testing,
     });
     return true;
-  } catch {
+  } catch (err) {
+    bannerShown = null;
+    try {
+      const { reportClientError } = await import("@/lib/report-error");
+      reportClientError(err, "ads:showBanner");
+    } catch {
+      /* ignore */
+    }
     return false;
   }
 }
@@ -82,6 +116,7 @@ export async function showBannerAt(topPx: number, owner = "default"): Promise<bo
 export async function hideBanner(owner = "default"): Promise<void> {
   if (bannerOwner !== owner) return;
   bannerOwner = null;
+  bannerShown = null;
   try {
     const m = await admob();
     if (m) await m.AdMob.removeBanner();

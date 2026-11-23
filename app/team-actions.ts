@@ -3,6 +3,7 @@
 import { isTournamentAdmin } from "@/lib/tournament-admin";
 import { ALL_PERMS, CLUB_ROLES, CLUB_STAFF_SELECT, DEFAULT_PERMS, cleanPerms, clubHas, type ClubRoleId } from "@/lib/club-roles";
 import { playerIdKeys } from "@/lib/username";
+import { leadsTeam } from "@/lib/team-leaders";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -45,7 +46,7 @@ export async function saveTeamRegistration(teamId: string, payload: string, subm
   if (!hasDatabase) return { error: "Database is not connected yet." };
   const userId = await requireUserId();
   const team = await prisma.tournamentTeam.findUnique({ where: { id: teamId }, include: { tournament: { select: { playersPerSide: true } } } });
-  if (!team || team.captainId !== userId) return { error: "Only this team's captain can edit it." };
+  if (!team || !(await leadsTeam(userId, team))) return { error: "Only this team's captain or vice-captain can edit it." };
 
   let data: z.infer<typeof teamSchema>;
   try {
@@ -305,7 +306,7 @@ async function requireScorerManager(teamId: string): Promise<void> {
   if (!hasDatabase) throw new Error("Database is not connected yet.");
   const me = await requireUserId();
   const { canManageScorers } = await import("@/lib/scoring-access");
-  if (!(await canManageScorers(me, teamId))) throw new Error("Only the captain or tournament admin can change scoring access.");
+  if (!(await canManageScorers(me, teamId))) throw new Error("Only the captain, vice-captain or tournament admin can change scoring access.");
 }
 
 export async function setSquadScoring(teamId: string, on: boolean): Promise<void> {
@@ -324,7 +325,10 @@ export async function setPlayerScoring(teamId: string, memberId: string, on: boo
 
 /** Captain picks the vice-captain (one per team). Pass null to clear. */
 export async function setViceCaptain(teamId: string, memberId: string | null): Promise<void> {
-  await requireScorerManager(teamId);
+  if (!hasDatabase) throw new Error("Database is not connected yet.");
+  const me = await requireUserId();
+  const { canPickViceCaptain } = await import("@/lib/scoring-access");
+  if (!(await canPickViceCaptain(me, teamId))) throw new Error("Only the captain or tournament admin can pick the vice-captain.");
   if (memberId) {
     const row = await prisma.teamSquadMember.findUnique({ where: { id: memberId }, select: { teamId: true, role: true } });
     if (!row || row.teamId !== teamId || row.role === "TEAM_CAPTAIN") throw new Error("Pick a player from this squad.");

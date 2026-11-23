@@ -31,9 +31,17 @@ function useNativeBanner(ref: React.RefObject<HTMLDivElement | null>, on: boolea
       void showBannerAt(top, owner);
     };
     place();
-    window.addEventListener("resize", place);
+    // Resize fires in bursts (keyboard, rotation, the banner itself settling): wait until it's done,
+    // and showBannerAt ignores a move of a few pixels, so a loaded ad isn't thrown away and re-requested.
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const onResize = () => {
+      clearTimeout(t);
+      t = setTimeout(place, 400);
+    };
+    window.addEventListener("resize", onResize);
     return () => {
-      window.removeEventListener("resize", place);
+      clearTimeout(t);
+      window.removeEventListener("resize", onResize);
       void hideBanner(owner);
     };
   }, [on, owner, ref]);

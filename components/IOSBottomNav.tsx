@@ -61,6 +61,10 @@ export default function IOSBottomNav() {
     // Full prefetch (page data too, not just the skeleton) so switching tabs is instant.
     const warm = () => {
       for (const href of ["/", "/matches", "/score", "/leagues", "/clubs"]) router.prefetch(href, { kind: PrefetchKind.FULL });
+      // The scoring screen used without internet: prefetching it pulls its JavaScript into the
+      // phone's cache, so the saved page (see OfflineBanner) can actually run offline even on a
+      // phone that has never scored a match online.
+      if (navigator.onLine !== false) router.prefetch("/match/offline/score", { kind: PrefetchKind.FULL });
     };
     warm();
     const onVisible = () => document.visibilityState === "visible" && warm();

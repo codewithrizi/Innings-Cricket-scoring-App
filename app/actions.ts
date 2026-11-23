@@ -5,6 +5,7 @@ import { bilateralFixtures, SERIES_TEAMS, type SeriesType } from "@/lib/series";
 import { CLUB_STAFF_SELECT, clubHas } from "@/lib/club-roles";
 import { isTournamentAdmin } from "@/lib/tournament-admin";
 import { advanceRound, createIplPlayoffs, relinkPlayoffs, seedPlayoffs } from "@/lib/playoffs";
+import { leadsTeam } from "@/lib/team-leaders";
 
 import { redirect } from "next/navigation";
 import { claimPastMatches } from "@/lib/claim-history";
@@ -430,7 +431,7 @@ export async function addGuestPlayer(teamId: string, _: ActionState, form: FormD
   requireDb();
   const user = await requireUser();
   const team = await prisma.tournamentTeam.findUnique({ where: { id: teamId }, include: { tournament: { select: { organizerId: true } } } });
-  if (!team || (team.captainId !== user.id && !(await isTournamentAdmin(user.id, team.tournamentId)))) return { error: "Only the captain can add players." };
+  if (!team || (!(await leadsTeam(user.id, team)) && !(await isTournamentAdmin(user.id, team.tournamentId)))) return { error: "Only the captain or vice-captain can add players." };
   const name = String(form.get("name") ?? "").trim();
   if (name.length < 2) return { error: "Enter the player's name" };
   const phoneRaw = String(form.get("phone") ?? "").trim();
@@ -445,7 +446,7 @@ export async function toggleSquadLink(teamId: string): Promise<void> {
   requireDb();
   const user = await requireUser();
   const team = await prisma.tournamentTeam.findUnique({ where: { id: teamId } });
-  if (!team || team.captainId !== user.id) throw new Error("Not allowed");
+  if (!team || !(await leadsTeam(user.id, team))) throw new Error("Not allowed");
   await prisma.tournamentTeam.update({ where: { id: teamId }, data: { squadJoinOpen: !team.squadJoinOpen } });
   revalidatePath(`/teams/${teamId}`);
 }

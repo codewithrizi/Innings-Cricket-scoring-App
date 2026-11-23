@@ -26,7 +26,7 @@ export default async function TeamPosterPage({ params }: { params: Promise<{ id:
   const me = await getSessionUser();
   if (!me) redirect(`/login?next=/teams/${id}/poster`);
   if (!(await canEntryPoster(me.id, team.id))) redirect(`/teams/${id}`);
-  const canSave = !!me && (me.id === team.captainId || adminOf(me.id, team.tournament));
+  const canSave = !!me && (me.id === team.captainId || team.squad.some((p) => p.userId === me.id && p.role === "VICE_CAPTAIN") || adminOf(me.id, team.tournament));
   const players = [...team.squad]
     .sort((a, b) => (ORDER[a.role] ?? 9) - (ORDER[b.role] ?? 9))
     .map((p) => {

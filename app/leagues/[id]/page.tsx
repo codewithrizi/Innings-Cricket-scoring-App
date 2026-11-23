@@ -60,8 +60,8 @@ export default async function LeagueDetailPage({ params, searchParams }: { param
   if (!t) notFound();
 
   const isHead = adminOf(user?.id, t);
-  // Drafts: only the organiser, club staff and the teams' captains can open them
-  if (t.status === "DRAFT" && !isHead && !t.teams.some((x) => x.captainId && x.captainId === user?.id)) {
+  // Drafts: only the organiser, club staff and the teams' captains / vice-captains can open them
+  if (t.status === "DRAFT" && !isHead && !t.teams.some((x) => (x.captainId && x.captainId === user?.id) || (!!user && x.squad.some((p) => p.userId === user.id && p.role === "VICE_CAPTAIN")))) {
     return (
       <div className="px-6 pt-24 text-center">
         <p className="text-[18px] font-bold text-ink">Not published yet</p>

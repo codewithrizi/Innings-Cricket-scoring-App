@@ -2,6 +2,7 @@
 
 import { CLUB_STAFF_SELECT, clubHas } from "@/lib/club-roles";
 import { adminOf, isTournamentAdmin } from "@/lib/tournament-admin";
+import { leadsTeam } from "@/lib/team-leaders";
 
 import { redirect } from "next/navigation";
 import { claimPastMatches } from "@/lib/claim-history";
@@ -339,7 +340,7 @@ export async function saveRowCutouts(kind: "club" | "event", teamId: string, ite
     }
   } else {
     const t = await prisma.tournamentTeam.findUnique({ where: { id: teamId }, select: { captainId: true, tournament: { select: { organizerId: true, club: { select: CLUB_STAFF_SELECT } } } } });
-    if (!t || (t.captainId !== me && !adminOf(me, { organizerId: t.tournament.organizerId, club: t.tournament.club ?? undefined }))) return;
+    if (!t || (!(await leadsTeam(me, { id: teamId, captainId: t.captainId })) && !adminOf(me, { organizerId: t.tournament.organizerId, club: t.tournament.club ?? undefined }))) return;
     for (const i of list) {
       const row = await prisma.teamSquadMember.findFirst({ where: { id: i.rowId, teamId, userId: null }, select: { photoUrl: true } });
       if (!row || row.photoUrl !== i.src) continue;

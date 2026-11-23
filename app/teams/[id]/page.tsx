@@ -39,11 +39,14 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
   });
   if (!team) notFound();
   const isCaptain = user?.id === team.captainId;
+  // Vice-captain manages the squad alongside the captain (but cannot pick the vice-captain)
+  const isViceCaptain = !!user && team.squad.some((p) => p.userId === user.id && p.role === "VICE_CAPTAIN");
+  const leads = isCaptain || isViceCaptain;
   const canPoster = await canEntryPoster(user?.id, team.id);
   const isHead = adminOf(user?.id, team.tournament);
   const st = STATUS[team.registrationStatus];
   // Captain / admin: make sure every player who hasn't joined has a personal link
-  if (isCaptain || isHead) {
+  if (leads || isHead) {
     const missing = team.squad.filter((p) => !p.userId && !p.inviteToken);
     if (missing.length) {
       await Promise.all(missing.map((p) => prisma.teamSquadMember.update({ where: { id: p.id }, data: { inviteToken: secureToken(12) } }).then((r) => (p.inviteToken = r.inviteToken)).catch(() => undefined)));
@@ -68,7 +71,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
         </div>
       </PageHeader>
 
-      {isCaptain && (
+      {leads && (
         <div className="p-4 pb-0">
           <Link href={`/teams/${id}/register`} className="btn-primary w-full">
             <Pencil size={17} /> {team.registrationStatus === "DRAFT" || team.registrationStatus === "INVITED" ? "Build your team" : "Edit team"}
@@ -98,19 +101,20 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
         </div>
       )}
 
-      {(isCaptain || isHead) && team.squad.length > 0 && (
+      {(leads || isHead) && team.squad.length > 0 && (
         <SquadManager
+          canPickViceCaptain={isCaptain || isHead}
           teamId={team.id}
           teamName={team.name}
           rows={team.squad.map((p) => ({ id: p.id, name: p.displayName, photo: p.photoUrl, linked: !!p.userId, role: p.role, invite: p.inviteToken }))}
         />
       )}
 
-      {(isCaptain || isHead) && team.registrationStatus === "APPROVED" && (
+      {(leads || isHead) && team.registrationStatus === "APPROVED" && (
         <ScoringAccess
           teamId={team.id}
           squadCanScore={team.squadCanScore}
-          players={team.squad.map((p) => ({ id: p.id, name: p.displayName, photoUrl: p.photoUrl, hasAccount: !!p.userId, canScore: p.canScore, canStream: p.canStream, isCaptain: !!p.userId && p.userId === team.captainId }))}
+          players={team.squad.map((p) => ({ id: p.id, name: p.displayName, photoUrl: p.photoUrl, hasAccount: !!p.userId, canScore: p.canScore, canStream: p.canStream, isCaptain: !!p.userId && (p.userId === team.captainId || p.role === "VICE_CAPTAIN") }))}
         />
       )}
 
@@ -120,7 +124,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
           <span className="text-[13px] text-steel-500">{team.squad.length} players</span>
         </div>
         <RosterList
-          players={team.squad.map((p) => ({ id: p.id, name: p.displayName, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, tag: [p.role === "TEAM_CAPTAIN" ? "(C)" : p.role === "VICE_CAPTAIN" ? "(VC)" : null, p.speciality === "WICKET_KEEPER" ? "(WK)" : null, p.userId && (p.canScore || team.squadCanScore) && p.role !== "TEAM_CAPTAIN" ? "Scorer" : null].filter(Boolean).join(" ") || null }))}
+          players={team.squad.map((p) => ({ id: p.id, name: p.displayName, photoUrl: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, tag: [p.role === "TEAM_CAPTAIN" ? "(C)" : p.role === "VICE_CAPTAIN" ? "(VC)" : null, p.speciality === "WICKET_KEEPER" ? "(WK)" : null, p.userId && (p.canScore || team.squadCanScore) && p.role === "PLAYER" ? "Scorer" : null].filter(Boolean).join(" ") || null }))}
         />
       </section>
     </div>

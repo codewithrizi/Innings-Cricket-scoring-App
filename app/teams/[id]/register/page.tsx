@@ -4,6 +4,7 @@ import DbNotice from "@/components/DbNotice";
 import TeamRegistrationForm from "@/components/TeamRegistrationForm";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasDatabase } from "@/lib/session";
+import { leadsTeam } from "@/lib/team-leaders";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Register team" };
@@ -18,7 +19,7 @@ export default async function RegisterTeamPage({ params }: { params: Promise<{ i
     include: { tournament: { select: { title: true } }, squad: { where: { userId: null, isActive: true }, orderBy: { joinedAt: "asc" } } },
   });
   if (!team) notFound();
-  if (team.captainId !== user.id) redirect(`/teams/${id}`);
+  if (!(await leadsTeam(user.id, team))) redirect(`/teams/${id}`);
 
   return (
     <div>
