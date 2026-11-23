@@ -1,63 +1,45 @@
 import { isLegacyCode } from "@/lib/username";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, Search, UserRound } from "lucide-react";
-import RecentMatches from "@/components/RecentMatches";
+import { ChevronRight, Radio, Search, Trophy, UserRound } from "lucide-react";
 import BallIcon, { BALLS } from "@/components/BallIcon";
-import LiveMatchCard from "@/components/LiveMatchCard";
-import AutoRefresh from "@/components/AutoRefresh";
-import { getLiveFeed, getUpcoming, myTournamentIds, type FeedGroup } from "@/lib/feed";
-import UpcomingCard from "@/components/UpcomingCard";
 import WelcomeTour from "@/components/WelcomeTour";
 import { prisma, hasDatabase } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/session";
-import EmptyState from "@/components/EmptyState";
+import { formatOvers } from "@/lib/scoring-engine";
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage() {
-  const user = await getSessionUser();
-  // Profile and "my tournaments" load together; the feeds follow as soon as tournaments are known
-  const profileP = user && hasDatabase ? prisma.user.findUnique({ where: { id: user.id }, select: { playingRole: true, playerCode: true, name: true, photoUrl: true, image: true } }).catch(() => null) : null;
-  const mineIds = user ? await myTournamentIds(user.id).catch(() => []) : [];
-  const [feed, upcoming, profile] = await Promise.all([getLiveFeed({ myTournamentIds: mineIds }), getUpcoming({ myTournamentIds: mineIds }), profileP]);
-  const firstName = (profile?.name ?? user?.name ?? "").trim().split(/\s+/)[0] || null;
-  const photo = profile?.photoUrl ?? profile?.image ?? null;
-  // Same groups, split into what's on now and what finished (last 24 hours)
-  const pick = (keep: (s: string) => boolean): FeedGroup[] => feed.map((g) => ({ ...g, matches: g.matches.filter((m) => keep(m.status)) })).filter((g) => g.matches.length > 0);
-  const live = pick((s) => s !== "COMPLETED");
-  const finished = pick((s) => s === "COMPLETED");
-  const liveCount = live.reduce((n, g) => n + g.matches.length, 0);
-  const groups = (list: FeedGroup[]) => (
-    <div className="space-y-4">
-      {list.map((g) => (
-        <div key={g.key}>
-          <div className="mb-2 flex items-center justify-between">
-            <span className="flex items-center gap-2 text-[13px] font-bold text-steel-500">
-              {g.title}
-              {g.mine && <span className="rounded-full bg-pitch/10 px-2 py-0.5 text-[10px] font-bold text-pitch-deep">Your tournament</span>}
-            </span>
-            {g.href && (
-              <Link href={g.href} className="flex items-center text-[12px] font-semibold text-link">
-                Table <ChevronRight size={14} />
-              </Link>
-            )}
-          </div>
-          <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
-            {g.matches.map((m) => (
-              <div key={m.id} className="w-[86%] shrink-0 snap-start">
-                <LiveMatchCard m={m} />
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="rounded-xl bg-canvas px-2 py-2.5 text-center">
+      <div className="text-[20px] font-extrabold tabular leading-tight text-ink">{value}</div>
+      <div className="mt-0.5 text-[11px] font-semibold text-steel-500">{label}</div>
     </div>
   );
+}
+
+/**
+ * Home is the player's own space: who they are, their numbers, and one tap to start scoring.
+ * Matches (live, upcoming, finished, scored on this phone) live in the Matches tab.
+ */
+export default async function HomePage() {
+  const user = await getSessionUser();
+  const profile =
+    user && hasDatabase
+      ? await prisma.user
+          .findUnique({ where: { id: user.id }, select: { playingRole: true, playerCode: true, name: true, photoUrl: true, image: true, stats: true } })
+          .catch(() => null)
+      : null;
+  const firstName = (profile?.name ?? user?.name ?? "").trim().split(/\s+/)[0] || null;
+  const photo = profile?.photoUrl ?? profile?.image ?? null;
+  const s = profile?.stats ?? null;
+  const strikeRate = s && s.ballsFaced > 0 ? ((s.runs / s.ballsFaced) * 100).toFixed(1) : "–";
+  const economy = s && s.ballsBowled > 0 ? ((s.runsConceded * 6) / s.ballsBowled).toFixed(2) : "–";
+  const best = s && s.bestWickets > 0 ? `${s.bestWickets}/${s.bestRuns}` : "–";
 
   return (
     <div>
-      <AutoRefresh every={15000} />
       <WelcomeTour />
       <header className="navy-band px-4 pb-4 pt-4">
         <div className="flex items-center gap-3">
@@ -91,54 +73,11 @@ export default async function HomePage() {
         </Link>
       )}
 
-      {/* 1. Live now */}
+      {/* 1. Quick match */}
       <section className="px-4 pt-4">
-        <div className="mb-2.5 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-[18px] font-bold text-ink">
-            {liveCount > 0 && <span className="h-2 w-2 animate-livepulse rounded-full bg-leather" />}
-            Live
-            {liveCount > 0 && <span className="rounded-full bg-leather px-2 py-0.5 text-[11px] font-bold text-white">{liveCount}</span>}
-          </h2>
-          <Link href="/matches" className="text-[13px] font-semibold text-link">
-            All matches
-          </Link>
-        </div>
-        {live.length === 0 ? (
-          <EmptyState icon="🏏" title="No live matches right now" text="Start one now and everyone can follow it ball by ball." action={{ href: "/score", label: "Start a match" }} />
-        ) : (
-          groups(live)
-        )}
-      </section>
-
-      {/* 2. Upcoming */}
-      {upcoming.length > 0 && (
-        <section className="px-4 pt-6">
-          <h2 className="mb-2.5 flex items-center gap-2 text-[18px] font-bold text-ink">
-            Upcoming
-            <span className="rounded-full bg-pitch/15 px-2 py-0.5 text-[11px] font-bold text-pitch-deep">{upcoming.length}</span>
-          </h2>
-          <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
-            {upcoming.map((m) => (
-              <div key={m.id} className="w-[72%] shrink-0 snap-start">
-                <UpcomingCard m={m} />
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* 3. Finished (last 24 hours) */}
-      {finished.length > 0 && (
-        <section className="px-4 pt-6">
-          <h2 className="mb-2.5 text-[18px] font-bold text-ink">Finished</h2>
-          {groups(finished)}
-        </section>
-      )}
-
-      <section className="px-4 pt-6">
         <div className="metal-card p-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-[17px] font-bold text-ink">Start a match</h2>
+            <h2 className="text-[17px] font-bold text-ink">Quick match</h2>
             <span className="text-[12px] text-steel-500">Pick your ball</span>
           </div>
           <div className="mt-3 grid grid-cols-4 gap-2">
@@ -149,17 +88,78 @@ export default async function HomePage() {
               </Link>
             ))}
           </div>
+          <Link href="/score" className="btn-primary mt-3 w-full">
+            Start a match
+          </Link>
         </div>
       </section>
 
+      {/* 2. My stats */}
       <section className="px-4 pt-6">
         <div className="mb-2.5 flex items-center justify-between">
-          <h2 className="text-[18px] font-bold text-ink">My scored matches</h2>
-          <Link href="/matches" className="text-[13px] font-semibold text-link">
-            See all
-          </Link>
+          <h2 className="text-[18px] font-bold text-ink">My stats</h2>
+          {user && (
+            <Link href="/account" className="flex items-center text-[13px] font-semibold text-link">
+              Full profile <ChevronRight size={15} />
+            </Link>
+          )}
         </div>
-        <RecentMatches limit={3} />
+        {!user ? (
+          <div className="metal-card p-4 text-center">
+            <p className="text-[15px] font-semibold text-ink">Your runs and wickets, saved forever</p>
+            <p className="mt-1 text-[13px] text-steel-500">Sign in and every match you play adds to your career stats.</p>
+            <Link href="/login" className="btn-primary mt-3 w-full">
+              Sign in
+            </Link>
+          </div>
+        ) : !s || s.matches === 0 ? (
+          <div className="metal-card p-4 text-center">
+            <p className="text-[15px] font-semibold text-ink">No matches yet</p>
+            <p className="mt-1 text-[13px] text-steel-500">Play your first match and your stats show up here.</p>
+          </div>
+        ) : (
+          <div className="metal-card space-y-4 p-4">
+            <div className="grid grid-cols-3 gap-2">
+              <Stat label="Matches" value={s.matches} />
+              <Stat label="Wins" value={s.wins} />
+              <Stat label="Catches" value={s.catches} />
+            </div>
+            <div>
+              <p className="mb-2 text-[12px] font-bold uppercase tracking-wide text-steel-500">Batting</p>
+              <div className="grid grid-cols-3 gap-2">
+                <Stat label="Runs" value={s.runs} />
+                <Stat label="High score" value={s.highScore} />
+                <Stat label="Strike rate" value={strikeRate} />
+                <Stat label="4s" value={s.fours} />
+                <Stat label="6s" value={s.sixes} />
+                <Stat label="50s / 100s" value={`${s.fifties}/${s.hundreds}`} />
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 text-[12px] font-bold uppercase tracking-wide text-steel-500">Bowling</p>
+              <div className="grid grid-cols-3 gap-2">
+                <Stat label="Wickets" value={s.wickets} />
+                <Stat label="Best" value={best} />
+                <Stat label="Economy" value={economy} />
+                <Stat label="Overs" value={formatOvers(s.ballsBowled)} />
+                <Stat label="Maidens" value={s.maidens} />
+                <Stat label="Runs given" value={s.runsConceded} />
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 3. Shortcuts: matches and tournaments have their own tabs */}
+      <section className="grid grid-cols-2 gap-3 px-4 pt-6">
+        <Link href="/matches" className="metal-card flex items-center gap-3 p-4 active:scale-[0.98]">
+          <Radio size={20} className="text-leather" />
+          <span className="text-[14px] font-semibold text-ink">Live & matches</span>
+        </Link>
+        <Link href="/leagues" className="metal-card flex items-center gap-3 p-4 active:scale-[0.98]">
+          <Trophy size={20} className="text-pitch" />
+          <span className="text-[14px] font-semibold text-ink">Tournaments</span>
+        </Link>
       </section>
     </div>
   );
