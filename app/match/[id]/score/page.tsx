@@ -389,11 +389,10 @@ function ScoreMatch({ matchId }: { matchId: string }) {
         <div className="h-3" />
       </div>
 
-      {/* ── Ad + keypad (fixed area, ad ≥32px above keys) ───── */}
+      {/* ── Keypad (fixed area); the banner sits under it at the bottom of the screen, ≥24px below the keys ───── */}
       <section className="keypad-console shrink-0 rounded-t-[22px] px-3 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_30px_-12px_rgba(0,0,0,.45)]" aria-label="Scoring keypad">
-        <SafeAdSlot className="mb-8 mt-2" />
         {error && (
-          <div role="alert" className="-mt-6 mb-2 rounded-lg bg-[#FFF4DC] px-3 py-1.5 text-[13px] font-semibold text-[#7a5a00]">
+          <div role="alert" className="mb-2 rounded-lg bg-[#FFF4DC] px-3 py-1.5 text-[13px] font-semibold text-[#7a5a00]">
             {error}
           </div>
         )}
@@ -466,6 +465,7 @@ function ScoreMatch({ matchId }: { matchId: string }) {
             </div>
           </>
         )}
+        <SafeAdSlot />
       </section>
 
       {/* ── Flow sheets ─────────────────────────────────────── */}
