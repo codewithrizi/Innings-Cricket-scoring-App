@@ -12,6 +12,7 @@ import AppAuthBridge from "@/components/AppAuthBridge";
 import PushBridge from "@/components/PushBridge";
 import SyncBridge from "@/components/SyncBridge";
 import OfflineBanner from "@/components/OfflineBanner";
+import { Analytics } from "@vercel/analytics/next";
 
 export const metadata: Metadata = {
   title: { default: "Innings — Cricket Scoring", template: "%s · Innings" },
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[55] bg-navy" style={{ height: "var(--top-inset)" }} />
         <main className="mx-auto min-h-[100dvh] w-full max-w-md pb-[calc(96px+env(safe-area-inset-bottom))]">{children}</main>
         <IOSBottomNav />
+        <Analytics />
       </body>
     </html>
   );
