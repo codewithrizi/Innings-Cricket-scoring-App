@@ -71,3 +71,18 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   if (!res.ok) throw new ApiError(data?.error || `Server error (${res.status})`, res.status);
   return data;
 }
+
+export interface ActionResult<T> {
+  result: T;
+  redirect?: string;
+}
+
+/** Run one of the website's server functions ("team.saveTeamRegistration", "main.createTournament"…). */
+export async function action<T = unknown>(name: string, ...args: unknown[]): Promise<ActionResult<T>> {
+  return api<ActionResult<T>>("/api/native/action", { body: { name, args }, timeoutMs: 45000 });
+}
+
+/** Wrap form fields so the server receives them as a normal form submission. */
+export function form(fields: Record<string, unknown>): { __form: Record<string, unknown> } {
+  return { __form: fields };
+}

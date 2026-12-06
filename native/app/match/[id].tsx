@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Share2 } from "lucide-react-native";
 import { api, SERVER } from "../../src/api";
+import { takeOver } from "../../src/matches";
 import { replay, scoreboard, formatOvers, type MatchSetup, type ScoringEvent, type InningsState } from "../../src/shared/scoring-engine";
 import { BallByBall, InningsCard, teamName } from "../../src/ui/ScorecardViews";
-import { BallCircle, Caps, Header, Pill, RoundButton, Segmented } from "../../src/ui/kit";
+import { BallCircle, Button, Caps, ErrorText, Header, Pill, RoundButton, Segmented } from "../../src/ui/kit";
 import { C, R, shadow } from "../../src/theme";
 
 interface LiveData {
@@ -23,6 +24,8 @@ export default function LiveMatch() {
   const [tab, setTab] = useState(0);
   const [inn, setInn] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [taking, setTaking] = useState(false);
+  const [takeErr, setTakeErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -121,6 +124,26 @@ export default function LiveMatch() {
           )}
           {state.result && <Text style={st.result}>{state.result.summary}</Text>}
         </View>
+
+        {!done && (
+          <>
+            <Button
+              title="Score this match on my phone"
+              kind="light"
+              loading={taking}
+              onPress={async () => {
+                setTaking(true);
+                setTakeErr(null);
+                const r = await takeOver(id);
+                setTaking(false);
+                if (r.ok) router.replace(`/score/${id}`);
+                else setTakeErr(r.error);
+              }}
+              style={{ marginTop: 12 }}
+            />
+            <ErrorText>{takeErr}</ErrorText>
+          </>
+        )}
 
         {tab === 0 && !done && (
           <>

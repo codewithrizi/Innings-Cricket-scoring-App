@@ -154,3 +154,25 @@ export function startSync(): void {
   });
   setInterval(() => void flushUnsynced(), 60_000);
 }
+
+/**
+ * Take over scoring of a match that's online (another phone, innings break, or your fixture).
+ * The server checks who may; on success the match is saved on this phone and this phone becomes the scorer.
+ */
+export async function takeOver(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const existing = await loadMatch(id);
+  const newKey = newScorerKey();
+  try {
+    const r = await api<{ setup: MatchSetup; events: ScoringEvent[]; tournamentId: string | null; fixtureId: string | null }>(`/api/live/${encodeURIComponent(id)}/takeover`, {
+      body: { newKey, myKey: existing?.scorerKey ?? null },
+    });
+    const now = Date.now();
+    const m: StoredMatch = { setup: r.setup, events: r.events, scorerKey: newKey, tournamentId: r.tournamentId, fixtureId: r.fixtureId, createdAt: existing?.createdAt ?? now, updatedAt: now, synced: true };
+    await AsyncStorage.setItem(KEY(id), JSON.stringify(m));
+    const ids = JSON.parse((await AsyncStorage.getItem(INDEX)) ?? "[]") as string[];
+    await AsyncStorage.setItem(INDEX, JSON.stringify([id, ...ids.filter((x) => x !== id)].slice(0, 200)));
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Couldn't take over scoring." };
+  }
+}

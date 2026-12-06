@@ -19,3 +19,9 @@ expo-build-properties
 @react-native-community/netinfo
 @react-native-google-signin/google-signin
 lucide-react-native
+expo-image-picker
+expo-image-manipulator
+expo-clipboard
+expo-sharing
+expo-file-system
+react-native-view-shot
