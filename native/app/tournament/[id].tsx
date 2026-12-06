@@ -159,7 +159,8 @@ export default function Tournament() {
           <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
             <Button title="Poster" small kind="light" onPress={() => router.push(`/poster/event?t=${id}`)} style={{ flex: 1 }} />
             <Button title="Awards" small kind="light" onPress={() => router.push(`/poster/award?t=${id}`)} style={{ flex: 1 }} />
-            <Button title="Certificates" small kind="light" onPress={() => router.push(`/poster/certificate?t=${id}`)} style={{ flex: 1 }} />
+            <Button title="Format" small kind="light" onPress={() => router.push(`/poster/format?t=${id}`)} style={{ flex: 1 }} />
+            <Button title="Certificates" small kind="light" onPress={() => router.push(`/poster/certificate?t=${id}`)} style={{ flex: 1.3 }} />
           </View>
         )}
         <ErrorText>{err}</ErrorText>
