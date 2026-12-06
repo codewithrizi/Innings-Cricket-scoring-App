@@ -197,7 +197,7 @@ export default function AwardPosterScreen() {
 
 const st = StyleSheet.create({
   preview: { width: "100%", borderRadius: R.lg, overflow: "hidden", backgroundColor: C.black },
-  busy: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.25)" },
+  busy: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.25)" },
   lock: { position: "absolute", top: 12, right: 12, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(0,0,0,0.6)", borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 5 },
   lockText: { color: C.white, fontWeight: "800", fontSize: 12 },
   block: { marginTop: 18, marginBottom: 10, marginLeft: 4 },

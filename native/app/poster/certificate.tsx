@@ -91,6 +91,6 @@ export default function Certificate() {
 
 const st = StyleSheet.create({
   preview: { width: "100%", aspectRatio: 1754 / 1240, borderRadius: R.md, overflow: "hidden", backgroundColor: C.black },
-  busy: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.25)" },
+  busy: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.25)" },
   block: { marginTop: 18, marginBottom: 10, marginLeft: 4 },
 });

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { WebView } from "react-native-webview";
+import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { POSTER_HTML } from "./posterBundle";
 
 export interface PosterMeta {
@@ -52,7 +52,7 @@ export function PosterEngineProvider({ children }: { children: ReactNode }) {
       {children}
       <View style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} pointerEvents="none">
         <WebView
-          ref={web}
+          ref={web as never}
           originWhitelist={["*"]}
           source={{ html: POSTER_HTML, baseUrl: "https://innings.codewithrizi.online" }}
           javaScriptEnabled
@@ -60,7 +60,7 @@ export function PosterEngineProvider({ children }: { children: ReactNode }) {
             loaded.current = true;
             for (const m of queue.current.splice(0)) send(m);
           }}
-          onMessage={(e) => {
+          onMessage={(e: WebViewMessageEvent) => {
             try {
               const m = JSON.parse(e.nativeEvent.data) as { meta?: PosterMeta; id?: string; ok?: boolean; dataUrl?: string; error?: string };
               if (m.meta) return setMeta(m.meta);
