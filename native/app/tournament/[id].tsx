@@ -155,7 +155,13 @@ export default function Tournament() {
             <Button title="Generate fixtures" loading={busy === "fix"} onPress={() => Alert.alert("Generate fixtures?", "Every match will be created now.", [{ text: "Cancel", style: "cancel" }, { text: "Generate", onPress: () => void run("fix", "main.generateFixtures", id) }])} style={{ marginTop: 12 }} />
           </View>
         )}
-        {data.isHead && <Button title="Tournament poster" kind="light" onPress={() => router.push(`/poster/event?t=${id}`)} style={{ marginTop: 12 }} />}
+        {data.isHead && (
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+            <Button title="Poster" small kind="light" onPress={() => router.push(`/poster/event?t=${id}`)} style={{ flex: 1 }} />
+            <Button title="Awards" small kind="light" onPress={() => router.push(`/poster/award?t=${id}`)} style={{ flex: 1 }} />
+            <Button title="Certificates" small kind="light" onPress={() => router.push(`/poster/certificate?t=${id}`)} style={{ flex: 1 }} />
+          </View>
+        )}
         <ErrorText>{err}</ErrorText>
 
         {tab === 0 &&

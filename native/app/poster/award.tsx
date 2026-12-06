@@ -20,12 +20,29 @@ interface Awards {
   performers: { name: string; team: string; userId: string | null; line: string; chips: [string, string][]; photo: string | null; cut: string | null }[];
 }
 
+interface TourEntry {
+  id: string;
+  label: string;
+  kicker: string;
+  headline: string;
+  name: string;
+  team: string;
+  teamShort: string;
+  color: string;
+  teamLogo: string | null;
+  photo: string | null;
+  cut: string | null;
+  stats: [string, string][];
+  event: string;
+  note: string;
+}
+
 const FREE = ["a-gold", "a-stadium"];
 const SIZES: ("post" | "square" | "story")[] = ["post", "square", "story"];
 
 /** Player of the Match poster (organiser / scorer), every award design from the website. */
 export default function AwardPosterScreen() {
-  const { match } = useLocalSearchParams<{ match: string }>();
+  const { match, t } = useLocalSearchParams<{ match?: string; t?: string }>();
   const engine = usePosterEngine();
   const [aw, setAw] = useState<Awards | null>(null);
   const [setup, setSetup] = useState<MatchSetup | null>(null);
@@ -40,14 +57,26 @@ export default function AwardPosterScreen() {
   const [pay, setPay] = useState({ ads: false, pro: false });
   const [unlocked, setUnlocked] = useState<Set<string>>(new Set());
 
+  const [tour, setTour] = useState<TourEntry[] | null>(null);
   useEffect(() => {
-    void api<Awards>(`/api/native/awards/${match}`).then(setAw).catch((e) => setErr(e instanceof Error ? e.message : "Couldn't load."));
-    void api<{ setup: MatchSetup; events: ScoringEvent[] }>(`/api/live/${match}`).then((r) => (setSetup(r.setup), setEvents(r.events))).catch(() => undefined);
+    if (t) {
+      void api<{ entries: TourEntry[] }>(`/api/native/tournament-awards/${t}`)
+        .then((r) => setTour(r.entries))
+        .catch((e) => setErr(e instanceof Error ? e.message : "Couldn't load."));
+    } else if (match) {
+      void api<Awards>(`/api/native/awards/${match}`).then(setAw).catch((e) => setErr(e instanceof Error ? e.message : "Couldn't load."));
+      void api<{ setup: MatchSetup; events: ScoringEvent[] }>(`/api/live/${match}`).then((r) => (setSetup(r.setup), setEvents(r.events))).catch(() => undefined);
+    }
     void Promise.all([videosOn(), proOn()]).then(([ads, pro]) => setPay({ ads, pro }));
   }, [match]);
 
   const p = aw?.performers[pick];
+  const te = tour?.[pick];
   const data = useMemo(() => {
+    if (te) {
+      const photo = ownPhoto ?? te.cut ?? te.photo;
+      return { kicker: te.kicker, headline: te.headline, name: te.name, team: te.team, teamShort: te.teamShort, color: te.color, teamLogo: img(te.teamLogo), photo: photo ? (ownPhoto ? { $img: ownPhoto } : img(photo)) : null, isCut: !ownPhoto && !!te.cut, stats: te.stats, event: te.event, note: te.note, glyph: GLYPH };
+    }
     if (!p || !setup) return null;
     const t = [setup.teamA, setup.teamB].find((x) => x.name === p.team) ?? setup.teamA;
     let note = aw?.result ?? "";
@@ -72,7 +101,7 @@ export default function AwardPosterScreen() {
       note,
       glyph: GLYPH,
     };
-  }, [p, setup, events, aw, ownPhoto]);
+  }, [p, te, setup, events, aw, ownPhoto]);
 
   const locked = pay.ads && !pay.pro && !FREE.includes(tpl) && !unlocked.has(tpl);
 
@@ -102,11 +131,11 @@ export default function AwardPosterScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <Header title="Player of the Match" back />
+      <Header title={t ? "Tournament awards" : "Player of the Match"} back />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        {!aw || !setup ? (
+        {!tour && (!aw || !setup) ? (
           err ? <Empty title={err} /> : <ActivityIndicator color={C.purple} style={{ marginTop: 40 }} />
-        ) : aw.performers.length === 0 ? (
+        ) : (tour ?? aw?.performers ?? []).length === 0 ? (
           <Empty title="No performers yet" />
         ) : (
           <>
@@ -129,9 +158,9 @@ export default function AwardPosterScreen() {
             </View>
             <Caps style={st.block}>Player</Caps>
             <Grid>
-              {aw.performers.map((x, i) => (
-                <Chip key={x.name + i} label={x.name} hint={x.line} active={pick === i} onPress={() => (setPick(i), setOwnPhoto(null))} />
-              ))}
+              {tour
+                ? tour.map((x, i) => <Chip key={x.id} label={x.label} hint={x.name} active={pick === i} onPress={() => (setPick(i), setOwnPhoto(null))} />)
+                : aw?.performers.map((x, i) => <Chip key={x.name + i} label={x.name} hint={x.line} active={pick === i} onPress={() => (setPick(i), setOwnPhoto(null))} />)}
             </Grid>
             <Button title={ownPhoto ? "Photo changed ✓" : "Use another photo"} kind="light" small icon={<Camera color={C.ink} size={16} />} onPress={async () => setOwnPhoto((await pickPhoto({ square: false })) ?? ownPhoto)} style={{ marginTop: 10 }} />
             <Caps style={st.block}>Design</Caps>
@@ -152,8 +181,8 @@ export default function AwardPosterScreen() {
                 icon={<Share2 color={C.white} size={18} />}
                 disabled={!out || busy}
                 onPress={async () => {
-                  if (!out || !p) return;
-                  await shareImage(out, `potm-${p.name}`);
+                  if (!out) return;
+                  await shareImage(out, `award-${te?.name ?? p?.name ?? "player"}`);
                   if (!FREE.includes(tpl)) setUnlocked((u) => (u.delete(tpl), new Set(u)));
                 }}
                 style={{ marginTop: 16 }}
