@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { adsActive, showRewarded } from "@/lib/ads";
+import { isPro } from "@/lib/plan";
 
 /** Templates that never need a video. Everything else is premium once ads are switched on. */
 export const FREE_TEMPLATES: Record<"squad" | "match" | "tournament" | "format" | "award", string[]> = {
@@ -14,14 +15,14 @@ export const FREE_TEMPLATES: Record<"squad" | "match" | "tournament" | "format" 
 
 /**
  * Premium poster templates: one rewarded video unlocks the chosen template for one export.
- * While ads are off (first month), everything is free.
+ * While ads are off (first month), and for Pro / Pro Plus members, everything is free.
  */
 export function usePremium(kind: keyof typeof FREE_TEMPLATES, tpl: string) {
   const [on, setOn] = useState(false);
   const [unlocked, setUnlocked] = useState<Set<string>>(new Set());
   const [watching, setWatching] = useState(false);
   useEffect(() => {
-    void adsActive().then(setOn);
+    void Promise.all([adsActive(), isPro()]).then(([ads, pro]) => setOn(ads && !pro));
   }, []);
   const isPremium = (id: string) => on && !FREE_TEMPLATES[kind].includes(id);
   const locked = isPremium(tpl) && !unlocked.has(tpl);

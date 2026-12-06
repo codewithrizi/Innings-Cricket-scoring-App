@@ -1,0 +1,126 @@
+{
+  "expo": {
+    "name": "Innings",
+    "slug": "innings",
+    "scheme": "innings",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#0E1E33",
+    "android": {
+      "package": "com.codewithrizi.innings",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0E1E33"
+      },
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "ACCESS_NETWORK_STATE",
+        "CAMERA",
+        "INTERNET",
+        "RECORD_AUDIO",
+        "VIBRATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "innings.codewithrizi.online",
+              "pathPrefix": "/match/"
+            },
+            {
+              "scheme": "https",
+              "host": "innings.codewithrizi.online",
+              "pathPrefix": "/players/"
+            },
+            {
+              "scheme": "https",
+              "host": "innings.codewithrizi.online",
+              "pathPrefix": "/leagues/"
+            },
+            {
+              "scheme": "https",
+              "host": "innings.codewithrizi.online",
+              "pathPrefix": "/squads/"
+            },
+            {
+              "scheme": "https",
+              "host": "innings.codewithrizi.online",
+              "pathPrefix": "/join-player/"
+            },
+            {
+              "scheme": "https",
+              "host": "innings.codewithrizi.online",
+              "pathPrefix": "/join-squad/"
+            },
+            {
+              "scheme": "https",
+              "host": "innings.codewithrizi.online",
+              "pathPrefix": "/claim-team/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ],
+      "googleServicesFile": "./google-services.json"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 140,
+          "backgroundColor": "#0E1E33"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableProguardInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
+      ],
+      "./plugins/withReleaseSigning",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#7B3FE4"
+        }
+      ],
+      "./plugins/withInningsLive",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-3849983574472084~6047054006",
+          "iosAppId": "ca-app-pub-3849983574472084~6047054006"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "server": "https://innings.codewithrizi.online",
+      "admob": {
+        "banner": "ca-app-pub-3849983574472084/9973644544",
+        "interstitial": "ca-app-pub-3849983574472084/5379793410",
+        "rewarded": "ca-app-pub-3849983574472084/2384190914"
+      }
+    }
+  }
+}

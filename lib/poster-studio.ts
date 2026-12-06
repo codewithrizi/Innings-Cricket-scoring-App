@@ -650,6 +650,8 @@ export function drawEvent(canvas: HTMLCanvasElement, d: EventPoster, tpl: Templa
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high"; // photos are scaled to fit; the default "low" makes faces blocky
   ctx.imageSmoothingQuality = "high";
   ctx.clearRect(0, 0, W, H);
   const fixed: Record<string, (c: CanvasRenderingContext2D, d: EventPoster, W: number, H: number) => void> = { "t-floodlit": tFloodlit, "t-bold": tBold, "t-gold": tGold, "m-faceoff": mFaceoff, "m-night": mNight, "m-classic": mClassic, "t-register": tRegister, "t-countdown": tCountdown, "m-ticket": mTicket, "m-today": mToday, "m-final": mFinal };

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { myQuickTeams, quickTeamByCode } from "@/app/quick-actions";
-import { getOverlayInfo, redeemStreamToken, unlockWithAd } from "@/app/stream-actions";
+import { getOverlayInfo, redeemStreamToken, unlockWithAd, unlockWithPurchase } from "@/app/stream-actions";
 
 /**
  * The bundled mobile app has no server actions of its own; it calls the same functions through here.
@@ -12,6 +12,7 @@ const ALLOWED: Record<string, (...args: never[]) => Promise<unknown>> = {
   getOverlayInfo,
   redeemStreamToken,
   unlockWithAd,
+  unlockWithPurchase,
 };
 
 export async function POST(req: Request) {
