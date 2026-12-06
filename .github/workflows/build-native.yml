@@ -54,8 +54,8 @@ jobs:
 
       - name: Build poster engine
         run: |
-          npm install --no-save --no-audit --no-fund esbuild
-          node poster/build.js
+          npm install --prefix "$RUNNER_TEMP/esb" --no-audit --no-fund esbuild
+          NODE_PATH="$RUNNER_TEMP/esb/node_modules" node poster/build.js
 
       - name: Type check (report only)
         continue-on-error: true
