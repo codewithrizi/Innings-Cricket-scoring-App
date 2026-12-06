@@ -125,6 +125,7 @@ export default function LiveMatch() {
           )}
           {state.result && <Text style={st.result}>{state.result.summary}</Text>}
         </View>
+        {done && <Button title="Player of the Match poster" kind="dark" onPress={() => router.push(`/poster/award?match=${id}`)} style={{ marginTop: 12 }} />}
 
         {!done && (
           <>
