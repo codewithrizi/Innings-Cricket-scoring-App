@@ -5,7 +5,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import { List, Table2 } from "lucide-react-native";
 import { loadMatch, type StoredMatch } from "../../src/matches";
 import { replay, type InningsState } from "../../src/shared/scoring-engine";
-import { Button, Header, RoundButton, Segmented } from "../../src/ui/kit";
+import { Button, ErrorText, Header, RoundButton, Segmented } from "../../src/ui/kit";
+import { GLYPH, img, usePosterEngine } from "../../src/PosterEngine";
+import { shareImage } from "../../src/share";
 import { C, R } from "../../src/theme";
 
 /** Scorecard and ball-by-ball for a match stored on this phone. */
@@ -14,6 +16,9 @@ export default function Scorecard() {
   const [match, setMatch] = useState<StoredMatch | null | undefined>(undefined);
   const [tab, setTab] = useState(0);
   const [mode, setMode] = useState<"card" | "balls">(view === "balls" ? "balls" : "card");
+  const engine = usePosterEngine();
+  const [sharing, setSharing] = useState(false);
+  const [shareErr, setShareErr] = useState<string | null>(null);
   useEffect(() => {
     void loadMatch(id).then(setMatch);
   }, [id]);
@@ -62,6 +67,25 @@ export default function Scorecard() {
         ) : (
           <BallByBall state={state} inn={inn} />
         )}
+        <Button
+          title="Share scorecard image"
+          kind="light"
+          loading={sharing}
+          onPress={async () => {
+            setSharing(true);
+            setShareErr(null);
+            try {
+              const logos: Record<string, unknown> = { [match.setup.teamA.id]: img(match.setup.teamA.logoUrl), [match.setup.teamB.id]: img(match.setup.teamB.logoUrl) };
+              const dataUrl = await engine.render({ kind: "scorecard", data: { setup: match.setup, events: match.events, extras: { tournament: null, potm: null, logos, glyph: GLYPH } }, design: "", size: "" });
+              await shareImage(dataUrl, `${match.setup.teamA.shortName}-vs-${match.setup.teamB.shortName}`);
+            } catch (e) {
+              setShareErr(e instanceof Error ? e.message : "Couldn't make the image.");
+            }
+            setSharing(false);
+          }}
+          style={{ marginTop: 18 }}
+        />
+        <ErrorText>{shareErr}</ErrorText>
         {state.phase !== "COMPLETED" && !match.handedOver && <Button title="Back to scoring" onPress={() => router.replace(`/score/${id}`)} style={{ marginTop: 18 }} />}
       </ScrollView>
     </View>

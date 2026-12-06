@@ -25,5 +25,6 @@ export async function GET(req: Request) {
   if (!r || !r.ok || !type.startsWith("image/")) return new NextResponse("Not found", { status: 404 });
   const buf = await r.arrayBuffer();
   if (buf.byteLength > 6_000_000) return new NextResponse("Too big", { status: 413 });
-  return new NextResponse(buf, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=86400" } });
+  // CORS: the native app draws posters in an offline page and must be able to export the canvas
+  return new NextResponse(buf, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*" } });
 }

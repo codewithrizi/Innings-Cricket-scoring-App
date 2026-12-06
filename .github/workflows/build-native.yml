@@ -52,6 +52,11 @@ jobs:
           npm install --no-audit --no-fund
           npx expo install $(grep -v '^\s*$' deps.txt | tr '\n' ' ')
 
+      - name: Build poster engine
+        run: |
+          npm install --no-save --no-audit --no-fund esbuild
+          node poster/build.js
+
       - name: Type check (report only)
         continue-on-error: true
         run: npx tsc --noEmit

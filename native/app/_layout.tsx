@@ -5,6 +5,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AuthProvider, useAuth } from "../src/auth";
+import { PosterEngineProvider } from "../src/PosterEngine";
 import { startSync } from "../src/matches";
 import { registerPush, wirePushTaps } from "../src/push";
 import { C } from "../src/theme";
@@ -30,8 +31,10 @@ export default function Layout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AuthProvider>
-          <StatusBar style="dark" />
-          <Root />
+          <PosterEngineProvider>
+            <StatusBar style="dark" />
+            <Root />
+          </PosterEngineProvider>
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
