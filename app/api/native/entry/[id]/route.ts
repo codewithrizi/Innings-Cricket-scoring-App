@@ -43,7 +43,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
       isViceCaptain,
       isHead,
       canPickViceCaptain: isCaptain || isHead,
-      squad: team.squad.map((p) => ({ id: p.id, name: p.displayName, role: p.role, userId: p.userId, inviteToken: manage && !p.userId ? p.inviteToken : null })),
+      squad: team.squad.map((p) => ({ id: p.id, name: p.displayName, role: p.role, userId: p.userId, photo: p.photoUrl, speciality: p.speciality, battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, inviteToken: manage && !p.userId ? p.inviteToken : null })),
     },
     { headers: { "Cache-Control": "no-store" } },
   );

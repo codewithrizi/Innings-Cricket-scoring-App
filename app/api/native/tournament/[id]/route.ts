@@ -81,7 +81,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       club: t.club ? { id: t.club.id, name: t.club.name } : null,
       isHead,
       myTeamIds,
-      registration: { on: await featureOn("registration"), state: registrationState(t, regTaken), entryFee: t.entryFee, deadline: t.registrationDeadline },
+      registration: { on: await featureOn("registration"), state: registrationState(t, regTaken), entryFee: t.entryFee, deadline: t.registrationDeadline, methods: t.paymentMethods ?? [], paymentLink: t.paymentLink, prizeInfo: t.prizeInfo, note: t.registrationNote, contactPhone: t.contactPhone },
       teams: t.teams.map((x) => ({
         id: x.id,
         name: x.name,
