@@ -166,7 +166,7 @@ export default function Tournament() {
               <View key={stage}>
                 <Caps style={st.block}>{stage === "LEAGUE" ? "League" : stage === "GROUP" ? "Group stage" : stage === "FRIENDLY" ? "Matches" : "Playoffs"}</Caps>
                 {list.map((m) => (
-                  <FixtureCard key={m.id} m={m} />
+                  <FixtureCard key={m.id} m={m} head={data.isHead} tid={id} />
                 ))}
               </View>
             ))
@@ -253,7 +253,7 @@ export default function Tournament() {
   );
 }
 
-function FixtureCard({ m }: { m: Fixture }) {
+function FixtureCard({ m, head, tid }: { m: Fixture; head?: boolean; tid?: string }) {
   const live = m.live && m.live.status !== "COMPLETED";
   const s = m.live?.summary;
   const score = (teamName?: string) => {
@@ -261,7 +261,7 @@ function FixtureCard({ m }: { m: Fixture }) {
     return t && t.runs !== null ? `${t.runs}/${t.wickets} (${t.overs})` : "";
   };
   return (
-    <Pressable onPress={() => (m.live ? router.push(`/match/${m.live.id}`) : m.canScore ? router.push(`/fixture/${m.id}`) : undefined)} style={({ pressed }) => [st.fix, pressed && { opacity: 0.9 }]}>
+    <Pressable onLongPress={head ? () => router.push(`/fixture/edit?id=${m.id}&t=${tid}`) : undefined} onPress={() => (m.live ? router.push(`/match/${m.live.id}`) : m.canScore ? router.push(`/fixture/${m.id}`) : head ? router.push(`/fixture/edit?id=${m.id}&t=${tid}`) : undefined)} style={({ pressed }) => [st.fix, pressed && { opacity: 0.9 }]}>
       <View style={st.fixTop}>
         <Caps>{m.name}</Caps>
         {live ? <Pill label="● LIVE" tone="red" /> : m.status === "COMPLETED" ? <Pill label="DONE" /> : m.scheduledAt ? <Text style={st.fixDate}>{new Date(m.scheduledAt).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</Text> : null}
@@ -275,6 +275,7 @@ function FixtureCard({ m }: { m: Fixture }) {
         </View>
       ))}
       {(m.result || s?.result) && <Text style={st.fixResult}>{m.result || s?.result}</Text>}
+      {head && <Text style={st.fixHint}>Long-press to edit or reset</Text>}
       {!m.live && m.canScore && m.status !== "COMPLETED" && (
         <View style={st.scoreBtn}>
           <Play color={C.white} size={14} />
@@ -307,6 +308,7 @@ const st = StyleSheet.create({
   fixTeam: { flexDirection: "row", alignItems: "center", paddingVertical: 3 },
   fixName: { flex: 1, fontSize: 16, fontWeight: "700", color: C.ink },
   fixScore: { fontSize: 15, fontWeight: "800", color: C.ink },
+  fixHint: { fontSize: 11, color: C.faint, marginTop: 6 },
   fixResult: { marginTop: 8, color: C.purple, fontWeight: "700", fontSize: 13 },
   scoreBtn: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", backgroundColor: C.purple, borderRadius: R.pill, paddingHorizontal: 12, paddingVertical: 7, marginTop: 10 },
   scoreText: { color: C.white, fontWeight: "800", fontSize: 13 },

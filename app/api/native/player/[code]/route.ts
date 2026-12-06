@@ -9,6 +9,7 @@ import { missionsFor } from "@/lib/missions";
 import { recordsFor } from "@/lib/records-db";
 import { ballTypeStatsFor } from "@/lib/ball-type-stats-db";
 import { ensurePlayerCode } from "@/lib/profile";
+import { adminFor } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ code: stri
       phone: self ? u.phone : null,
       email: self ? u.email : null,
       self,
+      isAdmin: self ? !!(await adminFor(u.id).catch(() => null)) : false,
       stats: u.stats,
       teams: u.teamPlayers.map((t) => t.team),
       badges: badgesOn && career ? badgesFor(career) : null,

@@ -102,6 +102,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
           status: m.status,
           scheduledAt: m.scheduledAt,
           venue: m.venue,
+          overs: m.oversPerInnings,
           home: teamOf(m.homeTeamId) ? { id: m.homeTeamId, name: teamOf(m.homeTeamId)!.name, short: teamOf(m.homeTeamId)!.shortName } : null,
           away: teamOf(m.awayTeamId) ? { id: m.awayTeamId, name: teamOf(m.awayTeamId)!.name, short: teamOf(m.awayTeamId)!.shortName } : null,
           result: m.resultSummary,

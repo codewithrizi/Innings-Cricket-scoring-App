@@ -11,6 +11,7 @@ import {
   bowlerOptions,
   currentInnings,
   formatOvers,
+  rainTarget,
   maxWickets,
   replay,
   scoreboard,
@@ -21,7 +22,7 @@ import {
   type ScoringEvent,
   type TeamSetup,
 } from "../../src/shared/scoring-engine";
-import { BallCircle, Button, Caps, Card, Chip, ErrorText, Grid, Header, Label, Pill, RoundButton, Sheet, tap } from "../../src/ui/kit";
+import { BallCircle, Button, Caps, Card, Chip, ErrorText, Field, Grid, Header, Label, Pill, RoundButton, Sheet, Stepper, tap } from "../../src/ui/kit";
 import { C, R } from "../../src/theme";
 
 const DISMISSALS: { value: DismissalType; label: string }[] = [
@@ -53,7 +54,7 @@ export default function Score() {
   const insets = useSafeAreaInsets();
   const [match, setMatch] = useState<StoredMatch | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<null | "wicket" | ExtraKind | "bowler" | "more">(null);
+  const [sheet, setSheet] = useState<null | "wicket" | ExtraKind | "bowler" | "more" | "rain">(null);
   const [, bump] = useState(0);
 
   useEffect(() => {
@@ -278,7 +279,9 @@ export default function Score() {
             {!single && <Button title="Swap strike" kind="light" icon={<ArrowLeftRight color={C.ink} size={18} />} onPress={() => void commit({ kind: "SWAP_STRIKE" })} style={{ marginTop: 14 }} />}
             <Button title="Change bowler" kind="light" onPress={() => setSheet("bowler")} style={{ marginTop: 10 }} />
             <Button title="Retire a batter / replace" kind="light" onPress={() => setSheet("wicket")} style={{ marginTop: 10 }} />
+            <Button title="Rain / lost time: cut overs" kind="light" onPress={() => setSheet("rain")} style={{ marginTop: 10 }} />
           </Sheet>
+          <RainSheet state={state} open={sheet === "rain"} onClose={() => setSheet(null)} onConfirm={(ev) => void commit(ev)} />
           <Sheet open={state.phase === "TIE_DECISION"} title="It's a tie!" subtitle="Play a super over, or keep the tie.">
             <Button title="Play super over" onPress={() => void commit({ kind: "SUPER_OVER" })} />
             <Button title="Accept the tie" kind="light" onPress={() => void commit({ kind: "ACCEPT_TIE" })} style={{ marginTop: 10 }} />
@@ -344,6 +347,26 @@ function Key({ label, sub, onPress, disabled, tone, icon, wide }: { label: strin
       {label ? <Text style={[st.keyText, { color: fg }, label.length > 2 && { fontSize: 14, fontWeight: "800", letterSpacing: 0.8 }]}>{label}</Text> : null}
       {sub ? <Text style={{ color: fg, fontSize: 9, fontWeight: "800" }}>{sub}</Text> : null}
     </Pressable>
+  );
+}
+
+function RainSheet({ state, open, onClose, onConfirm }: { state: MatchState; open: boolean; onClose: () => void; onConfirm: (ev: ScoringEvent) => void }) {
+  const [overs, setOvers] = useState(Math.max(1, state.setup.rules.oversPerInnings - 2));
+  const [target, setTarget] = useState("");
+  const chase = state.currentInningsIndex === 1;
+  const est = chase ? rainTarget(state, overs) : null;
+  return (
+    <Sheet open={open} title="Cut overs" subtitle={chase ? "The chase gets fewer overs and a revised target." : "Both sides get the new number of overs."} onClose={onClose}>
+      <Stepper label="New overs per innings" value={overs} onChange={setOvers} min={1} max={state.setup.rules.oversPerInnings} />
+      {chase && (
+        <>
+          <Text style={st.note}>Revised target by average run rate: {est ?? "—"}. Enter the umpire's DLS target to use that instead.</Text>
+          <View style={{ height: 10 }} />
+          <Field placeholder="DLS target (optional)" keyboardType="number-pad" value={target} onChangeText={setTarget} />
+        </>
+      )}
+      <Button title="Cut overs" onPress={() => onConfirm({ kind: "REDUCE_OVERS", overs, target: target ? Number(target) : null })} />
+    </Sheet>
   );
 }
 

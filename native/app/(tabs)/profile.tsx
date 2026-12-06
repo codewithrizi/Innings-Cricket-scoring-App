@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Alert, Linking, RefreshControl, ScrollView, View } from "react-native";
 import { router } from "expo-router";
-import { Crown, FileText, LogOut, Pencil, Settings, Shield, Trash2, Users2 } from "lucide-react-native";
+import { Crown, FileText, LogOut, Pencil, Settings, Shield, ShieldCheck, Trash2, Users2 } from "lucide-react-native";
 import { useAuth } from "../../src/auth";
 import { useApi } from "../../src/useApi";
 import { SERVER } from "../../src/api";
@@ -43,6 +43,7 @@ export default function Profile() {
         <Caps style={{ marginTop: 26, marginBottom: 10, marginLeft: 4 }}>More</Caps>
         <Row left={<Crown color={C.gold} size={20} />} title="Innings Pro" sub="No ads, every poster, Go Live" onPress={() => router.push("/pro")} />
         <Row left={<Users2 color={C.purple} size={20} />} title="Clubs" sub="Your club, members and series" onPress={() => router.push("/clubs")} />
+        {(data as unknown as { isAdmin?: boolean } | null)?.isAdmin && <Row left={<ShieldCheck color={C.purple} size={20} />} title="Admin" sub="Features and notifications" onPress={() => router.push("/admin")} />}
         <Row left={<Settings color={C.purple} size={20} />} title="Settings" sub="Notifications and app" onPress={() => router.push("/settings")} />
         <Row left={<Shield color={C.purple} size={20} />} title="Privacy policy" onPress={() => void Linking.openURL(`${SERVER}/privacy`)} />
         <Row left={<FileText color={C.purple} size={20} />} title="Terms" onPress={() => void Linking.openURL(`${SERVER}/terms`)} />
