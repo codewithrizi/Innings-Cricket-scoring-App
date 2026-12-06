@@ -155,6 +155,7 @@ export default function Tournament() {
             <Button title="Generate fixtures" loading={busy === "fix"} onPress={() => Alert.alert("Generate fixtures?", "Every match will be created now.", [{ text: "Cancel", style: "cancel" }, { text: "Generate", onPress: () => void run("fix", "main.generateFixtures", id) }])} style={{ marginTop: 12 }} />
           </View>
         )}
+        {data.isHead && <Button title="Tournament poster" kind="light" onPress={() => router.push(`/poster/event?t=${id}`)} style={{ marginTop: 12 }} />}
         <ErrorText>{err}</ErrorText>
 
         {tab === 0 &&
