@@ -16,12 +16,13 @@
       },
       "edgeToEdgeEnabled": true,
       "permissions": [
-        "INTERNET",
         "ACCESS_NETWORK_STATE",
+        "CAMERA",
+        "INTERNET",
+        "RECORD_AUDIO",
         "VIBRATE"
       ],
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "intentFilters": [
@@ -100,13 +101,26 @@
           "icon": "./assets/notification-icon.png",
           "color": "#7B3FE4"
         }
+      ],
+      "./plugins/withInningsLive",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-3849983574472084~6047054006",
+          "iosAppId": "ca-app-pub-3849983574472084~6047054006"
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": false
     },
     "extra": {
-      "server": "https://innings.codewithrizi.online"
+      "server": "https://innings.codewithrizi.online",
+      "admob": {
+        "banner": "ca-app-pub-3849983574472084/9973644544",
+        "interstitial": "ca-app-pub-3849983574472084/5379793410",
+        "rewarded": "ca-app-pub-3849983574472084/2384190914"
+      }
     }
   }
 }

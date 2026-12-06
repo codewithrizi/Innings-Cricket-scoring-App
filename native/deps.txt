@@ -27,3 +27,4 @@ expo-file-system
 react-native-view-shot
 expo-notifications
 expo-device
+react-native-google-mobile-ads

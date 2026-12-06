@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Share2 } from "lucide-react-native";
 import { api, SERVER } from "../../src/api";
 import { takeOver } from "../../src/matches";
+import { AdBanner } from "../../src/ads";
 import { replay, scoreboard, formatOvers, type MatchSetup, type ScoringEvent, type InningsState } from "../../src/shared/scoring-engine";
 import { BallByBall, InningsCard, teamName } from "../../src/ui/ScorecardViews";
 import { BallCircle, Button, Caps, ErrorText, Header, Pill, RoundButton, Segmented } from "../../src/ui/kit";
@@ -212,6 +213,7 @@ export default function LiveMatch() {
           </>
         )}
       </ScrollView>
+      <AdBanner />
     </View>
   );
 }

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowLeftRight, CloudOff, ListOrdered, Undo2 } from "lucide-react-native";
+import { ArrowLeftRight, CloudOff, ListOrdered, Radio, Undo2 } from "lucide-react-native";
+import { AdBanner, showInningsBreakAd } from "../../src/ads";
 import { isUploading, loadMatch, onSyncChange, saveMatch, type StoredMatch } from "../../src/matches";
 import {
   Keypad,
@@ -79,6 +80,7 @@ export default function Score() {
       tap();
       const saved = await saveMatch({ ...match, events: r.events });
       setMatch(saved);
+      if (r.state.phase === "INNINGS_BREAK") void showInningsBreakAd();
     },
     [match],
   );
@@ -129,9 +131,14 @@ export default function Score() {
         back
         title={`${state.setup.teamA.name.toUpperCase()} vs ${state.setup.teamB.name.toUpperCase()}`}
         right={
-          <RoundButton onPress={() => router.push(`/scorecard/${id}`)}>
-            <ListOrdered color={C.purple} size={20} />
-          </RoundButton>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <RoundButton onPress={() => router.push(`/golive/${id}`)}>
+              <Radio color={C.red} size={19} />
+            </RoundButton>
+            <RoundButton onPress={() => router.push(`/scorecard/${id}`)}>
+              <ListOrdered color={C.purple} size={20} />
+            </RoundButton>
+          </View>
         }
       />
 
@@ -228,6 +235,8 @@ export default function Score() {
 
         <ErrorText>{error}</ErrorText>
       </ScrollView>
+
+      <AdBanner />
 
       {/* Keypad */}
       <View style={[st.pad, { paddingBottom: insets.bottom + 10 }]}>

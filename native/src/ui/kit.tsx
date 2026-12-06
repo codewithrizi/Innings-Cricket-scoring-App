@@ -242,7 +242,7 @@ export function Empty({ icon, title, text, action }: { icon?: ReactNode; title: 
 export const s = StyleSheet.create({
   header: { backgroundColor: C.bg, paddingHorizontal: 16, paddingBottom: 12 },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48 },
-  side: { width: 52 },
+  side: { minWidth: 52 },
   roundBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.white, alignItems: "center", justifyContent: "center", ...shadow },
   headerTitle: { color: C.ink, fontSize: 17, fontWeight: "700", letterSpacing: 0.3 },
   headerSub: { color: C.muted, fontSize: 12, marginTop: 2 },
