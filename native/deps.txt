@@ -28,3 +28,4 @@ react-native-view-shot
 expo-notifications
 expo-device
 react-native-google-mobile-ads
+react-native-purchases
