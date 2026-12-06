@@ -24,7 +24,7 @@ export default function Login() {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: C.navy }}>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: C.purple }}>
       <ScrollView contentContainerStyle={[st.wrap, { paddingTop: insets.top + 60, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
         <View style={st.logoBox}>
           <Image source={require("../assets/icon.png")} style={st.logo} />
@@ -81,7 +81,7 @@ export default function Login() {
 
 const st = StyleSheet.create({
   wrap: { paddingHorizontal: 24, flexGrow: 1 },
-  logoBox: { alignSelf: "center", borderRadius: 28, overflow: "hidden", borderWidth: 2, borderColor: C.line },
+  logoBox: { alignSelf: "center", borderRadius: 28, overflow: "hidden", borderWidth: 2, borderColor: "rgba(255,255,255,0.3)" },
   logo: { width: 96, height: 96 },
   title: { color: C.white, fontSize: 34, fontWeight: "900", textAlign: "center", marginTop: 18 },
   sub: { color: "rgba(255,255,255,0.65)", fontSize: 15, textAlign: "center", marginTop: 6 },
@@ -91,5 +91,5 @@ const st = StyleSheet.create({
   phoneLink: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 18, padding: 8 },
   phoneLinkText: { color: "rgba(255,255,255,0.85)", fontSize: 15, fontWeight: "600" },
   phoneCard: { backgroundColor: C.white, borderRadius: 18, padding: 16, marginTop: 16 },
-  skip: { color: C.mint, fontSize: 14, fontWeight: "700" },
+  skip: { color: C.white, textDecorationLine: "underline", fontSize: 14, fontWeight: "700" },
 });

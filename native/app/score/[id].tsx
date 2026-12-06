@@ -2,25 +2,25 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowLeftRight, CloudOff, Cloud, ListOrdered, Undo2 } from "lucide-react-native";
+import { ArrowLeftRight, CloudOff, ListOrdered, Undo2 } from "lucide-react-native";
 import { isUploading, loadMatch, onSyncChange, saveMatch, type StoredMatch } from "../../src/matches";
 import {
   Keypad,
   availableBatters,
   bowlerOptions,
   currentInnings,
+  formatOvers,
   maxWickets,
   replay,
   scoreboard,
   tryApply,
   undoLastBall,
-  type BallRecord,
   type DismissalType,
   type MatchState,
   type ScoringEvent,
   type TeamSetup,
 } from "../../src/shared/scoring-engine";
-import { Button, Chip, ErrorText, Grid, Header, Label, Sheet, tap } from "../../src/ui/kit";
+import { BallCircle, Button, Caps, Card, Chip, ErrorText, Grid, Header, Label, Pill, RoundButton, Sheet, tap } from "../../src/ui/kit";
 import { C, R } from "../../src/theme";
 
 const DISMISSALS: { value: DismissalType; label: string }[] = [
@@ -52,7 +52,7 @@ export default function Score() {
   const insets = useSafeAreaInsets();
   const [match, setMatch] = useState<StoredMatch | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<null | "wicket" | ExtraKind | "bowler">(null);
+  const [sheet, setSheet] = useState<null | "wicket" | ExtraKind | "bowler" | "more">(null);
   const [, bump] = useState(0);
 
   useEffect(() => {
@@ -115,75 +115,115 @@ export default function Score() {
   const readOnly = !!match.handedOver;
   const inPlay = state.phase === "IN_PLAY" && !readOnly;
 
+  const prev = state.currentInningsIndex > 0 ? state.innings[state.currentInningsIndex - 1] : null;
+  const prevTeam = prev ? teamOf(state, prev.battingTeamId) : null;
+  const thisOverRuns = sb.thisOver.reduce((n, b) => n + b.totalRuns, 0);
+  const legalInOver = sb.thisOver.filter((b) => b.isLegal).length;
+  const slots = Math.max(0, bpo - legalInOver);
+  const bowlerOvers = sb.bowler ? `${Math.floor(sb.bowler.legalBalls / bpo)}.${sb.bowler.legalBalls % bpo}` : "0.0";
+  const bowlerEcon = sb.bowler && sb.bowler.legalBalls ? ((sb.bowler.runs * bpo) / sb.bowler.legalBalls).toFixed(1) : "0.0";
+
   return (
-    <View style={{ flex: 1, backgroundColor: C.canvas }}>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Header
         back
-        title={`${sb.battingTeam.name}`}
-        subtitle={state.setup.title}
+        title={`${state.setup.teamA.name.toUpperCase()} vs ${state.setup.teamB.name.toUpperCase()}`}
         right={
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-            <SyncBadge match={match} />
-            <Pressable hitSlop={10} onPress={() => router.push(`/scorecard/${id}`)}>
-              <ListOrdered color={C.white} size={22} />
-            </Pressable>
-          </View>
+          <RoundButton onPress={() => router.push(`/scorecard/${id}`)}>
+            <ListOrdered color={C.purple} size={20} />
+          </RoundButton>
         }
-      >
+      />
+
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 16 }}>
+        {readOnly && <Text style={st.banner}>Scoring moved to another phone. This phone can only view.</Text>}
+
+        {/* Innings line */}
+        <View style={st.infoRow}>
+          <View style={st.innBadge}>
+            <Text style={st.innBadgeText}>{inn.isSuperOver ? "SUPER OVER" : `INN ${state.currentInningsIndex + 1}`}</Text>
+          </View>
+          <Text style={st.infoText}>
+            {sb.maxOvers} OV{state.setup.rules.modeName ? ` · ${state.setup.rules.modeName.toUpperCase()}` : ""}
+          </Text>
+          <View style={{ flex: 1 }} />
+          <SyncBadge match={match} />
+        </View>
+        <View style={st.infoRow2}>
+          <Text style={st.prevText}>{prev && prevTeam ? `${prevTeam.name.toUpperCase()}  ${prev.runs}/${prev.wickets}  (${formatOvers(prev.legalBalls, bpo)} ov)` : `TOSS: ${teamOf(state, state.setup.toss.winnerTeamId).name.toUpperCase()} CHOSE TO ${state.setup.toss.decision}`}</Text>
+          {sb.target !== null && <Text style={st.targetText}>TARGET  {sb.target}</Text>}
+        </View>
+
+        {/* Big score */}
         <View style={st.scoreRow}>
           <Text style={st.score}>
             {sb.runs}
             <Text style={st.scoreW}>/{sb.wickets}</Text>
           </Text>
+          <Text style={st.scoreOv}>({sb.overs})</Text>
+          <View style={{ flex: 1 }} />
           <View style={{ alignItems: "flex-end" }}>
-            <Text style={st.overs}>
-              {sb.overs}
-              <Text style={st.oversMax}> / {sb.maxOvers} ov</Text>
+            <Text style={st.batTeam} numberOfLines={1}>
+              {sb.battingTeam.name.toUpperCase()}
             </Text>
-            <Text style={st.crr}>CRR {sb.crr.toFixed(2)}</Text>
+            <Caps style={{ marginTop: 2 }}>Batting</Caps>
           </View>
         </View>
-        {sb.required && sb.target !== null ? (
-          <Text style={st.target}>
-            Need {sb.required.runs} from {sb.required.balls} balls · RRR {sb.required.rrr.toFixed(2)}
-          </Text>
-        ) : state.currentInningsIndex === 0 && inn.legalBalls > 0 ? (
-          <Text style={st.target}>Projected {sb.projected}</Text>
-        ) : null}
-        {sb.freeHit && <Text style={st.freeHit}>FREE HIT</Text>}
-      </Header>
 
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 20 }}>
-        {readOnly && <Text style={st.banner}>Scoring moved to another phone. This phone can only view.</Text>}
-
-        <View style={st.panel}>
-          <BatterLine b={sb.striker} on />
-          {!single && <BatterLine b={sb.nonStriker} />}
-          <View style={st.divider} />
-          <View style={st.lineRow}>
-            <Text style={[st.lineName, { color: C.muted }]} numberOfLines={1}>
-              {sb.bowler ? sb.bowler.name : "Bowler"}
-            </Text>
-            {sb.bowler && (
-              <Text style={st.lineFig}>
-                {Math.floor(sb.bowler.legalBalls / bpo)}.{sb.bowler.legalBalls % bpo}-{sb.bowler.maidens}-{sb.bowler.runs}-{sb.bowler.wickets}
-              </Text>
-            )}
-          </View>
-          <View style={st.over}>
-            {sb.thisOver.length === 0 ? <Text style={st.overEmpty}>New over</Text> : sb.thisOver.map((b) => <BallDot key={b.sequence} b={b} />)}
-          </View>
-          <Text style={st.partner}>
-            Partnership {sb.partnership.runs} ({sb.partnership.balls}) · Extras {sb.extrasTotal}
-          </Text>
+        <View style={st.pills}>
+          <Pill label="CRR" value={sb.crr.toFixed(2)} />
+          {sb.required && <Pill label="RRR" value={sb.required.rrr.toFixed(2)} tone="purple" />}
+          {sb.required && <Pill label="NEED" value={`${sb.required.runs} in ${sb.required.balls}`} tone="purple" />}
+          {!sb.required && state.currentInningsIndex === 0 && inn.legalBalls > 0 && <Pill label="PROJ" value={sb.projected} tone="purple" />}
+          {sb.freeHit && <Pill label="FREE HIT" tone="gold" />}
+          {sb.powerplay && <Pill label="POWERPLAY" tone="blue" />}
         </View>
+
+        {/* Batting */}
+        <Caps style={st.block}>Batting</Caps>
+        <View style={st.rule} />
+        <BatterRow b={sb.striker} on />
+        {!single && (
+          <>
+            <View style={st.rule} />
+            <BatterRow b={sb.nonStriker} />
+          </>
+        )}
+
+        {/* Bowling */}
+        <Caps style={st.block}>Bowling</Caps>
+        <View style={st.rule} />
+        <View style={st.personRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={st.personName} numberOfLines={1}>
+              {sb.bowler ? sb.bowler.name.toUpperCase() : "—"}
+            </Text>
+            <Text style={st.personSub}>
+              {bowlerOvers} OV · ECON {bowlerEcon} · <Text style={st.overRuns}> {thisOverRuns} </Text> runs this over
+            </Text>
+          </View>
+          <Text style={st.bigFig}>{sb.bowler ? `${sb.bowler.wickets}/${sb.bowler.runs}` : "0/0"}</Text>
+        </View>
+
+        {/* This over */}
+        <View style={st.over}>
+          {sb.thisOver.map((b) => (
+            <BallCircle key={b.sequence} b={b} size={36} />
+          ))}
+          {Array.from({ length: slots }).map((_, i) => (
+            <BallCircle key={`s${i}`} b={null} size={36} />
+          ))}
+        </View>
+        <Text style={st.partner}>
+          Partnership {sb.partnership.runs} ({sb.partnership.balls}) · Extras {sb.extrasTotal}
+        </Text>
 
         {state.phase === "COMPLETED" && (
-          <View style={st.result}>
-            <Text style={st.resultTitle}>Match finished</Text>
+          <Card style={{ marginTop: 18 }}>
+            <Caps style={{ color: C.purple }}>Match finished</Caps>
             <Text style={st.resultText}>{state.result?.summary}</Text>
             <Button title="Full scorecard" kind="dark" onPress={() => router.replace(`/scorecard/${id}`)} style={{ marginTop: 12 }} />
-          </View>
+          </Card>
         )}
 
         <ErrorText>{error}</ErrorText>
@@ -195,34 +235,22 @@ export default function Score() {
           {[0, 1, 2, 3].map((n) => (
             <Key key={n} label={`${n}`} disabled={!inPlay} onPress={() => void commit(Keypad.runs(n as 0 | 1 | 2 | 3))} />
           ))}
-        </View>
-        <View style={st.padRow}>
           <Key label="4" tone="four" disabled={!inPlay} onPress={() => void commit(Keypad.runs(4))} />
           {single && state.setup.rules.sixIsOut ? (
-            <Key label="6 OUT" tone="out" disabled={!inPlay} onPress={() => inn.strikerId && void commit(Keypad.sixOut(inn.strikerId, availableBatters(state)[0]?.id ?? null))} />
+            <Key label="6" sub="OUT" tone="out" disabled={!inPlay} onPress={() => inn.strikerId && void commit(Keypad.sixOut(inn.strikerId, availableBatters(state)[0]?.id ?? null))} />
           ) : (
             <Key label="6" tone="six" disabled={!inPlay} onPress={() => void commit(Keypad.runs(6))} />
           )}
-          <Key label="Wd" tone="extra" disabled={!inPlay} onPress={() => setSheet("WIDE")} />
-          <Key label="Nb" tone="extra" disabled={!inPlay} onPress={() => setSheet("NO_BALL")} />
+          <Key label="+" disabled={!inPlay} onPress={() => setSheet("more")} />
         </View>
         <View style={st.padRow}>
-          <Key label="Bye" tone="extra" disabled={!inPlay || !state.setup.rules.extras.byesAllowed} onPress={() => setSheet("BYE")} />
+          <Key label="WD" tone="extra" disabled={!inPlay} onPress={() => setSheet("WIDE")} />
+          <Key label="NB" tone="extra" disabled={!inPlay} onPress={() => setSheet("NO_BALL")} />
+          <Key label="BYE" tone="extra" disabled={!inPlay || !state.setup.rules.extras.byesAllowed} onPress={() => setSheet("BYE")} />
           <Key label="LB" tone="extra" disabled={!inPlay || !state.setup.rules.extras.legByesAllowed} onPress={() => setSheet("LEG_BYE")} />
-          <Key label="OUT" tone="out" disabled={!inPlay} onPress={() => setSheet("wicket")} />
-          <Key icon={<Undo2 color={C.ink} size={22} />} label="Undo" small disabled={readOnly || match.events.length === 0} onPress={undo} />
+          <Key icon={<Undo2 color={C.ink} size={20} />} label="" disabled={readOnly || match.events.length === 0} onPress={undo} />
+          <Key label="WICKET" tone="wicket" wide disabled={!inPlay} onPress={() => setSheet("wicket")} />
         </View>
-        {!single && (
-          <View style={st.padTools}>
-            <Pressable disabled={!inPlay} onPress={() => void commit({ kind: "SWAP_STRIKE" })} style={[st.tool, !inPlay && { opacity: 0.4 }]}>
-              <ArrowLeftRight color={C.navy} size={16} />
-              <Text style={st.toolText}>Swap strike</Text>
-            </Pressable>
-            <Pressable disabled={!inPlay} onPress={() => setSheet("bowler")} style={[st.tool, !inPlay && { opacity: 0.4 }]}>
-              <Text style={st.toolText}>Change bowler</Text>
-            </Pressable>
-          </View>
-        )}
       </View>
 
       {!readOnly && (
@@ -232,6 +260,16 @@ export default function Score() {
           <BatterSheet state={state} open={state.phase === "AWAITING_BATTER"} onPick={(incomingId) => void commit({ kind: "REPLACE_BATTER", outgoingId: "", incomingId })} />
           <WicketSheet state={state} open={sheet === "wicket"} onClose={() => setSheet(null)} onConfirm={(ev) => void commit(ev)} />
           <ExtraSheet kind={sheet === "WIDE" || sheet === "NO_BALL" || sheet === "BYE" || sheet === "LEG_BYE" ? sheet : null} single={single} onClose={() => setSheet(null)} onConfirm={(ev) => void commit(ev)} />
+          <Sheet open={sheet === "more"} title="More" onClose={() => setSheet(null)}>
+            <Label>Runs including overthrows</Label>
+            <Grid>
+              <Chip label="5 runs" onPress={() => void commit(Keypad.runs(5))} />
+              <Chip label="7 runs" onPress={() => void commit(Keypad.runs(7))} />
+            </Grid>
+            {!single && <Button title="Swap strike" kind="light" icon={<ArrowLeftRight color={C.ink} size={18} />} onPress={() => void commit({ kind: "SWAP_STRIKE" })} style={{ marginTop: 14 }} />}
+            <Button title="Change bowler" kind="light" onPress={() => setSheet("bowler")} style={{ marginTop: 10 }} />
+            <Button title="Retire a batter / replace" kind="light" onPress={() => setSheet("wicket")} style={{ marginTop: 10 }} />
+          </Sheet>
           <Sheet open={state.phase === "TIE_DECISION"} title="It's a tie!" subtitle="Play a super over, or keep the tie.">
             <Button title="Play super over" onPress={() => void commit({ kind: "SUPER_OVER" })} />
             <Button title="Accept the tie" kind="light" onPress={() => void commit({ kind: "ACCEPT_TIE" })} style={{ marginTop: 10 }} />
@@ -245,45 +283,57 @@ export default function Score() {
 
 function SyncBadge({ match }: { match: StoredMatch }) {
   if (match.events.length === 0) return null;
-  if (match.synced) return <Cloud color={C.mint} size={20} />;
-  return isUploading(match.setup.matchId) ? <ActivityIndicator color={C.mint} size="small" /> : <CloudOff color="rgba(255,255,255,0.6)" size={20} />;
+  if (match.synced)
+    return (
+      <View style={st.live}>
+        <View style={[st.liveDot, { backgroundColor: C.mintDot }]} />
+        <Text style={st.liveText}>LIVE</Text>
+      </View>
+    );
+  return (
+    <View style={st.live}>
+      {isUploading(match.setup.matchId) ? <ActivityIndicator color={C.purple} size="small" /> : <CloudOff color={C.muted} size={14} />}
+      <Text style={[st.liveText, { color: C.muted }]}>{isUploading(match.setup.matchId) ? "UPLOADING" : "SAVED ON PHONE"}</Text>
+    </View>
+  );
 }
 
-function BatterLine({ b, on }: { b: { name: string; runs: number; balls: number; fours: number; sixes: number } | null; on?: boolean }) {
+function BatterRow({ b, on }: { b: { name: string; runs: number; balls: number; fours: number; sixes: number } | null; on?: boolean }) {
+  const sr = b && b.balls ? ((b.runs * 100) / b.balls).toFixed(1) : "0.0";
   return (
-    <View style={st.lineRow}>
-      <Text style={[st.lineName, on && { color: C.ink }]} numberOfLines={1}>
-        {b ? b.name : "—"}
-        {on && b ? " *" : ""}
-      </Text>
-      {b && (
-        <Text style={st.lineFig}>
-          <Text style={{ fontWeight: "800", color: C.ink }}>{b.runs}</Text> ({b.balls}) · {b.fours}×4 {b.sixes}×6
+    <View style={st.personRow}>
+      <View style={[st.strikeDot, { opacity: on ? 1 : 0 }]} />
+      <View style={{ flex: 1 }}>
+        <Text style={[st.personName, !on && { color: C.ink2, fontWeight: "600" }]} numberOfLines={1}>
+          {b ? b.name.toUpperCase() : "—"}
         </Text>
-      )}
+        <Text style={st.personSub}>
+          4 x {b?.fours ?? 0} · 6 x {b?.sixes ?? 0} · SR: {sr}
+        </Text>
+      </View>
+      <View style={{ alignItems: "flex-end" }}>
+        <Text style={[st.bigFig, !on && { color: C.ink2 }]}>{b?.runs ?? 0}</Text>
+        <Text style={st.personSub}>({b?.balls ?? 0})</Text>
+      </View>
     </View>
   );
 }
 
-function BallDot({ b }: { b: BallRecord }) {
-  const bg = b.isWicket ? C.red : b.batRuns === 6 || (b.isBoundary && b.batRuns >= 6) ? "#7C3AED" : b.isBoundary ? C.blue : b.extra !== "NONE" ? C.gold : b.totalRuns === 0 ? C.canvas : C.navy3;
-  const fg = b.totalRuns === 0 && !b.isWicket && b.extra === "NONE" ? C.ink : C.white;
+function Key({ label, sub, onPress, disabled, tone, icon, wide }: { label: string; sub?: string; onPress: () => void; disabled?: boolean; tone?: "four" | "six" | "extra" | "out" | "wicket"; icon?: ReactNode; wide?: boolean }) {
+  const bg = tone === "four" ? C.purpleMid : tone === "six" ? C.purple : tone === "out" ? C.red : tone === "wicket" ? C.black : tone === "extra" ? C.white : "#EDEDF2";
+  const fg = tone === "four" || tone === "six" || tone === "out" || tone === "wicket" ? C.white : C.ink;
   return (
-    <View style={[st.ballDot, { backgroundColor: bg }]}>
-      <Text style={[st.ballText, { color: fg }]} numberOfLines={1}>
-        {b.label}
-      </Text>
-    </View>
-  );
-}
-
-function Key({ label, onPress, disabled, tone, icon, small }: { label: string; onPress: () => void; disabled?: boolean; tone?: "four" | "six" | "extra" | "out"; icon?: ReactNode; small?: boolean }) {
-  const bg = tone === "four" ? C.blue : tone === "six" ? "#7C3AED" : tone === "out" ? C.red : tone === "extra" ? "#FEF3C7" : C.white;
-  const fg = tone === "four" || tone === "six" || tone === "out" ? C.white : tone === "extra" ? "#92400E" : C.ink;
-  return (
-    <Pressable disabled={disabled} onPress={onPress} style={({ pressed }) => [st.key, { backgroundColor: bg, opacity: disabled ? 0.35 : pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
+    <Pressable
+      disabled={disabled}
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      style={({ pressed }) => [st.key, wide && { flex: 2.2 }, tone === "extra" && st.keyExtra, { backgroundColor: bg, opacity: disabled ? 0.35 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] }]}
+    >
       {icon}
-      <Text style={[st.keyText, { color: fg }, (small || label.length > 3) && { fontSize: 15 }]}>{label}</Text>
+      {label ? <Text style={[st.keyText, { color: fg }, label.length > 2 && { fontSize: 14, fontWeight: "800", letterSpacing: 0.8 }]}>{label}</Text> : null}
+      {sub ? <Text style={{ color: fg, fontSize: 9, fontWeight: "800" }}>{sub}</Text> : null}
     </Pressable>
   );
 }
@@ -491,34 +541,38 @@ function ExtraSheet({ kind, single, onClose, onConfirm }: { kind: ExtraKind | nu
 }
 
 const st = StyleSheet.create({
-  scoreRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginTop: 14 },
-  score: { color: C.white, fontSize: 52, fontWeight: "900", letterSpacing: -1 },
-  scoreW: { color: C.mint, fontSize: 36 },
-  overs: { color: C.white, fontSize: 22, fontWeight: "800" },
-  oversMax: { color: "rgba(255,255,255,0.55)", fontSize: 15, fontWeight: "600" },
-  crr: { color: "rgba(255,255,255,0.65)", fontSize: 13, marginTop: 2 },
-  target: { color: C.gold, fontSize: 14, fontWeight: "700", marginTop: 6 },
-  freeHit: { alignSelf: "flex-start", marginTop: 8, backgroundColor: C.gold, color: "#1a1405", fontWeight: "900", fontSize: 12, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, overflow: "hidden" },
-  banner: { backgroundColor: "#FEF3C7", color: "#92400E", fontWeight: "600", padding: 12, borderRadius: R.md, marginBottom: 10 },
-  panel: { backgroundColor: C.white, borderRadius: R.lg, padding: 14 },
-  lineRow: { flexDirection: "row", alignItems: "center", paddingVertical: 6, gap: 10 },
-  lineName: { flex: 1, fontSize: 16, fontWeight: "700", color: C.ink2 },
-  lineFig: { fontSize: 14, color: C.muted },
-  divider: { height: 1, backgroundColor: C.border, marginVertical: 6 },
-  over: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
-  overEmpty: { color: C.faint, fontSize: 13, paddingVertical: 6 },
-  ballDot: { minWidth: 34, height: 34, borderRadius: 17, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
-  ballText: { fontSize: 12, fontWeight: "800" },
-  partner: { marginTop: 10, fontSize: 12, color: C.muted },
-  result: { marginTop: 14, backgroundColor: C.white, borderRadius: R.lg, padding: 16, borderWidth: 2, borderColor: C.green },
-  resultTitle: { fontSize: 13, fontWeight: "800", color: C.greenDeep, textTransform: "uppercase" },
-  resultText: { fontSize: 18, fontWeight: "800", color: C.ink, marginTop: 4 },
-  pad: { backgroundColor: C.navy, paddingHorizontal: 10, paddingTop: 10, gap: 8 },
-  padRow: { flexDirection: "row", gap: 8 },
-  key: { flex: 1, height: 58, borderRadius: R.md, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 },
-  keyText: { fontSize: 22, fontWeight: "900" },
-  padTools: { flexDirection: "row", gap: 8 },
-  tool: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: C.mint, borderRadius: R.sm, paddingVertical: 9 },
-  toolText: { fontSize: 13, fontWeight: "800", color: C.navy },
-  note: { marginTop: 14, backgroundColor: C.canvas, padding: 10, borderRadius: R.sm, color: C.ink2, fontSize: 13 },
+  banner: { backgroundColor: C.goldSoft, color: "#8A6200", fontWeight: "600", padding: 12, borderRadius: R.md, marginBottom: 10 },
+  infoRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4 },
+  innBadge: { backgroundColor: C.black, borderRadius: 6, paddingHorizontal: 9, paddingVertical: 5 },
+  innBadgeText: { color: C.white, fontWeight: "800", fontSize: 12, letterSpacing: 0.6 },
+  infoText: { color: C.muted, fontSize: 13, fontWeight: "600", letterSpacing: 1 },
+  infoRow2: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 10 },
+  prevText: { flex: 1, color: C.muted, fontSize: 13, fontWeight: "600", letterSpacing: 0.8 },
+  targetText: { color: C.muted, fontSize: 13, fontWeight: "700", letterSpacing: 1.6 },
+  scoreRow: { flexDirection: "row", alignItems: "flex-end", marginTop: 6, gap: 8 },
+  score: { color: C.ink, fontSize: 76, fontWeight: "900", letterSpacing: -3, lineHeight: 84 },
+  scoreW: { color: C.faint, fontWeight: "800" },
+  scoreOv: { color: C.muted, fontSize: 20, fontWeight: "500", marginBottom: 14 },
+  batTeam: { color: C.ink, fontSize: 18, fontWeight: "800", maxWidth: 150 },
+  pills: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
+  block: { marginTop: 26, marginBottom: 8 },
+  rule: { height: 1, backgroundColor: C.border },
+  personRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 14 },
+  strikeDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: C.purple },
+  personName: { fontSize: 18, fontWeight: "700", color: C.ink, letterSpacing: 0.4 },
+  personSub: { fontSize: 13, color: C.muted, marginTop: 3, letterSpacing: 0.3 },
+  overRuns: { backgroundColor: C.purpleSoft, color: C.purple, fontWeight: "800" },
+  bigFig: { fontSize: 34, fontWeight: "900", color: C.ink, letterSpacing: -1 },
+  over: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
+  partner: { marginTop: 12, fontSize: 12, color: C.muted },
+  resultText: { fontSize: 19, fontWeight: "800", color: C.ink, marginTop: 6 },
+  live: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: C.white, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 5 },
+  liveDot: { width: 7, height: 7, borderRadius: 4 },
+  liveText: { fontSize: 11, fontWeight: "800", color: C.ink, letterSpacing: 1 },
+  pad: { backgroundColor: C.bg, paddingHorizontal: 12, paddingTop: 10, gap: 8, borderTopWidth: 1, borderTopColor: C.border },
+  padRow: { flexDirection: "row", gap: 7 },
+  key: { flex: 1, height: 60, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  keyExtra: { borderWidth: 1.5, borderColor: C.border },
+  keyText: { fontSize: 26, fontWeight: "600" },
+  note: { marginTop: 14, backgroundColor: C.white, padding: 10, borderRadius: R.sm, color: C.ink2, fontSize: 13 },
 });

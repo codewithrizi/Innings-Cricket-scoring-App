@@ -97,8 +97,8 @@ export default function NewMatch() {
         <View style={st.steps}>
           {STEPS.map((label, i) => (
             <Pressable key={label} disabled={i > step} onPress={() => setStep(i as Step)} style={{ flex: 1 }}>
-              <View style={[st.stepBar, i <= step && { backgroundColor: C.greenGlow }]} />
-              <Text style={[st.stepText, i === step && { color: C.white }]}>{label}</Text>
+              <View style={[st.stepBar, i <= step && { backgroundColor: C.purple }]} />
+              <Text style={[st.stepText, i === step && { color: C.purple }]}>{label}</Text>
             </Pressable>
           ))}
         </View>
@@ -236,8 +236,8 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
 
 const st = StyleSheet.create({
   steps: { flexDirection: "row", gap: 6, marginTop: 16 },
-  stepBar: { height: 4, borderRadius: 2, backgroundColor: C.line },
-  stepText: { color: "rgba(255,255,255,0.5)", fontSize: 12, fontWeight: "700", marginTop: 6 },
+  stepBar: { height: 4, borderRadius: 2, backgroundColor: C.border },
+  stepText: { color: C.muted, fontSize: 12, fontWeight: "700", marginTop: 6 },
   ball: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: C.white, borderRadius: R.lg, padding: 16, marginBottom: 10, borderWidth: 2, borderColor: "transparent" },
   ballOn: { borderColor: C.green },
   ballDot: { width: 38, height: 38, borderRadius: 19 },

@@ -3,13 +3,13 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "r
 import { router, useFocusEffect } from "expo-router";
 import { Image } from "expo-image";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { ChevronRight, CloudOff, LogOut, Plus, Radio, Trophy, UserRound } from "lucide-react-native";
-import { useAuth } from "../src/auth";
-import { api } from "../src/api";
-import { isUploading, listMatches, onSyncChange, type StoredMatch } from "../src/matches";
-import { formatOvers, replay, type MatchState } from "../src/shared/scoring-engine";
-import { Button, Card, Header, SectionTitle } from "../src/ui/kit";
-import { C, R } from "../src/theme";
+import { ChevronRight, CloudOff, Plus, Radio, Search, Trophy, UserRound } from "lucide-react-native";
+import { useAuth } from "../../src/auth";
+import { api } from "../../src/api";
+import { isUploading, listMatches, onSyncChange, type StoredMatch } from "../../src/matches";
+import { formatOvers, replay, type MatchState } from "../../src/shared/scoring-engine";
+import { Button, Card, Header, SectionTitle } from "../../src/ui/kit";
+import { C, R } from "../../src/theme";
 
 interface Stats {
   matches: number;
@@ -118,23 +118,21 @@ export default function Home() {
         <Header>
           <View style={st.topRow}>
             <Pressable style={st.profile} onPress={() => (session ? undefined : router.push("/login"))}>
-              {photo ? <Image source={{ uri: photo }} style={st.avatar} /> : <View style={[st.avatar, st.avatarEmpty]}><UserRound color={C.mint} size={22} /></View>}
+              {photo ? <Image source={{ uri: photo }} style={st.avatar} /> : <View style={[st.avatar, st.avatarEmpty]}><UserRound color={C.purple} size={22} /></View>}
               <View style={{ flex: 1 }}>
                 <Text style={st.hello}>{firstName ? `Hi, ${firstName}` : "Welcome"}</Text>
                 <Text style={st.helloSub}>{me?.playerCode ? `Player ID ${me.playerCode}` : session ? "Innings" : "Tap to sign in"}</Text>
               </View>
             </Pressable>
-            {session && (
-              <Pressable hitSlop={10} onPress={() => void signOut()}>
-                <LogOut color="rgba(255,255,255,0.6)" size={20} />
-              </Pressable>
-            )}
+            <Pressable hitSlop={10} onPress={() => router.push("/search")} style={st.searchBtn}>
+              <Search color={C.purple} size={20} />
+            </Pressable>
           </View>
 
           <View style={st.quick}>
             <Text style={st.quickTitle}>Quick match</Text>
             <Text style={st.quickSub}>Score ball by ball. Works without internet.</Text>
-            <Button title="Start a match" icon={<Plus color={C.white} size={20} />} onPress={() => router.push("/new-match")} style={{ marginTop: 14 }} />
+            <Button title="Start a match" kind="light" icon={<Plus color={C.purple} size={20} />} onPress={() => router.push("/new-match")} style={{ marginTop: 16, borderWidth: 0 }} />
           </View>
         </Header>
 
@@ -251,13 +249,14 @@ function MatchRow({ m, onPress }: { m: StoredMatch; onPress: () => void }) {
 const st = StyleSheet.create({
   topRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   profile: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.navy3 },
+  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: C.purpleSoft },
+  searchBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.white, alignItems: "center", justifyContent: "center" },
   avatarEmpty: { alignItems: "center", justifyContent: "center" },
-  hello: { color: C.white, fontSize: 20, fontWeight: "800" },
-  helloSub: { color: "rgba(255,255,255,0.6)", fontSize: 13, marginTop: 1 },
-  quick: { marginTop: 18, backgroundColor: C.navy2, borderRadius: R.lg, padding: 16, borderWidth: 1, borderColor: C.line },
-  quickTitle: { color: C.white, fontSize: 18, fontWeight: "800" },
-  quickSub: { color: "rgba(255,255,255,0.65)", fontSize: 13, marginTop: 3 },
+  hello: { color: C.ink, fontSize: 24, fontWeight: "900", letterSpacing: -0.5 },
+  helloSub: { color: C.muted, fontSize: 13, marginTop: 1 },
+  quick: { marginTop: 18, backgroundColor: C.purple, borderRadius: R.xl, padding: 20 },
+  quickTitle: { color: C.white, fontSize: 26, fontWeight: "900", letterSpacing: -0.6 },
+  quickSub: { color: "rgba(255,255,255,0.8)", fontSize: 14, marginTop: 4 },
   statRow: { flexDirection: "row", gap: 8, marginTop: 10 },
   statGroup: { marginTop: 16, fontSize: 12, fontWeight: "800", color: C.muted, textTransform: "uppercase", letterSpacing: 0.5 },
   statValue: { fontSize: 19, fontWeight: "800", color: C.ink },
