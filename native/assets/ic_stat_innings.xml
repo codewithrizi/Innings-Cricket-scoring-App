@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon for notifications: a cricket ball (white on transparent, as Android needs) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M12,2A10,10 0 1,1 12,22A10,10 0 1,1 12,2ZM10.2,3.4C8.6,5.9 8.6,18.1 10.2,20.6L11.2,20.7C9.8,18 9.8,6 11.2,3.3ZM13.8,3.4C15.4,5.9 15.4,18.1 13.8,20.6L12.8,20.7C14.2,18 14.2,6 12.8,3.3Z"/>
+</vector>

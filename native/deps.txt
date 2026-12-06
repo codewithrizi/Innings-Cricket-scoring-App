@@ -25,3 +25,5 @@ expo-clipboard
 expo-sharing
 expo-file-system
 react-native-view-shot
+expo-notifications
+expo-device

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "372678977137",
+    "project_id": "innings-cricket-scoring",
+    "storage_bucket": "innings-cricket-scoring.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:372678977137:android:d13045302c0dcf52525dd0",
+        "android_client_info": {
+          "package_name": "com.codewithrizi.innings"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBKt58ji6Y1LmrRMdODC9cczKi9TB695k0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
