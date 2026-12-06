@@ -490,6 +490,8 @@ export function drawFormat(canvas: HTMLCanvasElement, d: FormatData, tpl: Format
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high"; // photos are scaled to fit; the default "low" makes faces blocky
   ctx.imageSmoothingQuality = "high";
   if (tpl === "schedule") bgSchedule(ctx, W, H);
   else if (tpl === "blackgold") bgBlack(ctx, W, H);

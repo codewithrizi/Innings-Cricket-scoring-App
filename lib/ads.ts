@@ -27,6 +27,16 @@ async function adsSwitchOn(): Promise<boolean> {
   }
 }
 
+/** Pro / Pro Plus members see no banners or full-screen ads (videos they choose to watch still work). */
+async function adFree(): Promise<boolean> {
+  try {
+    const { isPro } = await import("@/lib/plan");
+    return await isPro();
+  } catch {
+    return false;
+  }
+}
+
 export const ADMOB_IDS = {
   banner: process.env.NEXT_PUBLIC_ADMOB_BANNER_ID || "ca-app-pub-3849983574472084/9973644544",
   interstitial: process.env.NEXT_PUBLIC_ADMOB_INTERSTITIAL_ID || "ca-app-pub-3849983574472084/5379793410",
@@ -110,6 +120,7 @@ export async function showBanner(owner = "default"): Promise<boolean> {
   bannerOwner = owner;
   if (bannerShownFor === owner) return true;
   try {
+    if (await adFree()) return false;
     const m = await admob();
     if (!m) return false;
     await watchBanner(m);
@@ -155,6 +166,7 @@ export async function hideBanner(owner = "default"): Promise<void> {
  */
 export async function showInningsBreakAd(): Promise<boolean> {
   try {
+    if (await adFree()) return false;
     const m = await admob();
     if (!m) return false;
     await m.AdMob.prepareInterstitial({ adId: ADMOB_IDS.interstitial, isTesting: ADMOB_IDS.testing });

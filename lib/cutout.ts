@@ -65,7 +65,7 @@ export function cutout(img: HTMLImageElement | HTMLCanvasElement): Promise<HTMLC
 /** Cut-out as a small transparent image (WebP, PNG if the phone can't make WebP). */
 export async function cutoutDataUrl(img: HTMLImageElement | HTMLCanvasElement): Promise<string | null> {
   const c = await cutout(img);
-  const k = Math.min(1, 512 / Math.max(c.width, c.height));
+  const k = Math.min(1, 1080 / Math.max(c.width, c.height)); // poster resolution: 512 pixelated on POTM / squad posters
   const o = document.createElement("canvas");
   o.width = Math.round(c.width * k);
   o.height = Math.round(c.height * k);

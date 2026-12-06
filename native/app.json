@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Innings",
+    "slug": "innings",
+    "scheme": "innings",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#0E1E33",
+    "android": {
+      "package": "com.codewithrizi.innings",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#0E1E33" },
+      "edgeToEdgeEnabled": true,
+      "permissions": ["INTERNET", "ACCESS_NETWORK_STATE", "VIBRATE"],
+      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW"]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      ["expo-splash-screen", { "image": "./assets/splash.png", "imageWidth": 140, "backgroundColor": "#0E1E33" }],
+      ["expo-build-properties", { "android": { "enableProguardInReleaseBuilds": true, "enableShrinkResourcesInReleaseBuilds": true } }],
+      "./plugins/withReleaseSigning"
+    ],
+    "experiments": { "typedRoutes": false },
+    "extra": {
+      "server": "https://innings.codewithrizi.online"
+    }
+  }
+}

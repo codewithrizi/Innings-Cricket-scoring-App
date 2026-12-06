@@ -76,7 +76,10 @@ export default function AwardPoster({ input }: { input: AwardInput }) {
     const [w, h] = AWARD_SIZES[size];
     c.width = w;
     c.height = h;
-    drawAward(c.getContext("2d")!, data, tpl, size);
+    const ctx = c.getContext("2d")!;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high"; // the POTM photo is drawn large; the default "low" pixelates it
+    drawAward(ctx, data, tpl, size);
   }, [data, tpl, size]);
 
   async function pickPhoto(f: File) {

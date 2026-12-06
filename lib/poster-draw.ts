@@ -748,6 +748,8 @@ export function drawPoster(canvas: HTMLCanvasElement, d: PosterData, design: Des
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high"; // photos are scaled to fit; the default "low" makes faces blocky
   ctx.clearRect(0, 0, W, H);
   ctx.imageSmoothingQuality = "high";
   if (design === "board") board(ctx, d, W, H);

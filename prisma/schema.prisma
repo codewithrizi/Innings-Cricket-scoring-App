@@ -194,6 +194,14 @@ model User {
   streamFree    Boolean   @default(false)
   /// Secret for the user's fixed live-stream scoreboard link (/overlay/u/<key>)
   overlayKey    String?   @unique
+  /// Paid plans (Google Play via RevenueCat). Ad-free + all posters while in the future.
+  proUntil      DateTime?
+  /// Pro Plus: everything in Pro + 200 Go Live matches a year
+  proPlusUntil  DateTime?
+  /// Single-match Go Live tokens bought and not used yet
+  goLiveCredits Int       @default(0)
+  /// Last time purchases were checked with RevenueCat
+  planCheckedAt DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -216,6 +224,53 @@ model User {
   streamTokensUsed     StreamToken[] @relation("TokenRedeemer")
   adminLogs            AdminLog[]
   pushTokens           PushToken[]
+  purchases            Purchase[]
+  goLivePasses         GoLivePass[]
+  goLiveUses           GoLiveUse[]
+}
+
+/// One Google Play one-time purchase, credited once (store transaction id is unique)
+model Purchase {
+  id        String   @id @default(cuid())
+  userId    String
+  txnId     String   @unique
+  productId String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("purchases")
+}
+
+/// Go Live pass for one tournament / series (30 or 50 matches). Attached to the tournament on first use.
+model GoLivePass {
+  id           String   @id @default(cuid())
+  userId       String
+  size         Int
+  used         Int      @default(0)
+  tournamentId String?
+  purchaseId   String?  @unique
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("golive_passes")
+}
+
+/// A match unlocked for Go Live by a trial video, token, pass or Pro Plus
+model GoLiveUse {
+  id          String   @id @default(cuid())
+  userId      String
+  liveMatchId String   @unique
+  /// TRIAL | CREDIT | PASS | PRO_PLUS
+  source      String
+  deviceId    String?
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, source])
+  @@index([deviceId, source])
+  @@map("golive_uses")
 }
 
 /// Firebase Cloud Messaging token of one phone

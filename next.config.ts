@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   // Prisma's query engine is loaded at runtime, so tracing can miss it.
   outputFileTracingIncludes: { "/**": ["./node_modules/.prisma/client/**"] },
   experimental: {
-    serverActions: { bodySizeLimit: "8mb" },
+    serverActions: { bodySizeLimit: "24mb" }, // a 30-player team form carries every 1080px photo in one request
     // Keep pages you just visited in the in-app cache so switching tabs is instant;
     // live sections still refresh themselves in the background.
     staleTimes: { dynamic: 60, static: 300 },

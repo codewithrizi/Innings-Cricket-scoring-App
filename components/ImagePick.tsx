@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Camera, RotateCw, X } from "lucide-react";
 import { cutoutDataUrl } from "@/lib/cutout";
 
-const OUT = 512; // saved photo size (square JPEG)
+const OUT = 1080; // saved photo size (square JPEG). Posters are 1080 wide; a 512 photo had to be blown up 2x and looked blurry
 
 /**
  * Pick a photo, then move / zoom / rotate it inside a square frame before it is saved.
@@ -108,7 +108,7 @@ function CropSheet({ img, round, onCancel, onDone }: { img: ImageBitmap; round: 
     const s = scale * k;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, (-img.width * s) / 2, (-img.height * s) / 2, img.width * s, img.height * s);
-    onDone(c.toDataURL("image/jpeg", 0.85), c);
+    onDone(c.toDataURL("image/jpeg", 0.9), c);
   };
 
   // Preview: draw the bitmap into a canvas once (ImageBitmap can't go straight into <img>)

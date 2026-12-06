@@ -1,0 +1,19 @@
+{
+  "name": "innings-native",
+  "version": "2.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "sync-shared": "node scripts/sync-shared.js",
+    "start": "npm run sync-shared && expo start",
+    "android": "npm run sync-shared && expo run:android",
+    "typecheck": "npm run sync-shared && tsc --noEmit"
+  },
+  "dependencies": {
+    "expo": "~58.0.0"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.0",
+    "@types/react": "~19.2.0"
+  }
+}

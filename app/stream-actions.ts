@@ -8,6 +8,7 @@ import { prisma, hasDatabase } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/session";
 import { newTokenCode, normaliseToken, overlayKey } from "@/lib/stream";
 import { overlayLocked } from "@/lib/settings";
+import { passLeft, planFor, spendUnlock } from "@/lib/billing-server";
 
 export interface OverlayInfo {
   unlocked: boolean;
@@ -17,6 +18,24 @@ export interface OverlayInfo {
   path: string | null;
   scope: "MATCH" | "EVENT" | null;
   inEvent: boolean;
+  /** Ways to unlock this match the user has right now (only while locked) */
+  options: UnlockOptions | null;
+}
+
+export interface UnlockOptions {
+  /** Free trial matches left (each after a rewarded video) */
+  trialsLeft: number;
+  /** Single-match tokens bought */
+  credits: number;
+  /** Matches left on a pass for this tournament (0 when the match isn't in one) */
+  passLeft: number;
+  /** Pro Plus matches left this year */
+  proPlusLeft: number;
+  tournamentId: string | null;
+}
+
+function cleanDevice(d: unknown): string | null {
+  return typeof d === "string" && /^[a-z0-9-]{8,64}$/i.test(d) ? d : null;
 }
 
 async function isAdmin(userId: string | undefined): Promise<boolean> {
@@ -33,7 +52,7 @@ async function personalPath(userId: string): Promise<string> {
   return `/overlay/u/${key}`;
 }
 
-async function info(matchId: string, userId?: string): Promise<OverlayInfo | null> {
+async function info(matchId: string, userId?: string, deviceId?: string | null): Promise<OverlayInfo | null> {
   const m = await prisma.liveMatch.findUnique({ where: { id: matchId }, select: { id: true, overlayKey: true, overlayUnlocked: true, tournamentId: true, tournament: { select: { overlayUnlocked: true } } } });
   if (!m) return null;
   let unlocked = !(await overlayLocked()) || m.overlayUnlocked || !!m.tournament?.overlayUnlocked;
@@ -50,15 +69,20 @@ async function info(matchId: string, userId?: string): Promise<OverlayInfo | nul
     key = overlayKey();
     await prisma.liveMatch.update({ where: { id: m.id }, data: { overlayKey: key } });
   }
-  return { unlocked, personalPath: unlocked && userId ? await personalPath(userId) : null, path: unlocked ? `/overlay/${m.id}?k=${key}` : null, scope: m.tournament?.overlayUnlocked ? "EVENT" : m.overlayUnlocked ? "MATCH" : null, inEvent: !!m.tournamentId };
+  let options: UnlockOptions | null = null;
+  if (!unlocked && userId) {
+    const plan = await planFor(userId, { deviceId });
+    options = { trialsLeft: plan.trialsLeft, credits: plan.goLiveCredits, passLeft: await passLeft(userId, m.tournamentId), proPlusLeft: plan.proPlusLeft, tournamentId: m.tournamentId };
+  }
+  return { unlocked, personalPath: unlocked && userId ? await personalPath(userId) : null, path: unlocked ? `/overlay/${m.id}?k=${key}` : null, scope: m.tournament?.overlayUnlocked ? "EVENT" : m.overlayUnlocked ? "MATCH" : null, inEvent: !!m.tournamentId, options };
 }
 
 /** Overlay state for the match (and its link when unlocked). Signed-in users only. */
-export async function getOverlayInfo(matchId: string): Promise<OverlayInfo | { error: string }> {
+export async function getOverlayInfo(matchId: string, device?: string): Promise<OverlayInfo | { error: string }> {
   if (!hasDatabase) return { error: "Database is not connected yet." };
   const me = await getSessionUser();
   if (!me) return { error: "Sign in to use the live-stream overlay." };
-  const i = await info(matchId, me.id);
+  const i = await info(matchId, me.id, cleanDevice(device));
   if (!i) return { error: "Start the match first (score the first ball), then open the overlay." };
   return i;
 }
@@ -88,17 +112,35 @@ export async function redeemStreamToken(matchId: string, raw: string): Promise<O
   return (await info(m.id, me.id))!;
 }
 
-/** Unlock this match after the player watched a rewarded video (only while ads are switched on). */
-export async function unlockWithAd(matchId: string): Promise<OverlayInfo | { error: string }> {
+/**
+ * Free trial: unlock this match after the player watched a rewarded video (only while ads are on).
+ * 5 matches per account and per phone; after that a token, pass or Pro Plus is needed.
+ */
+export async function unlockWithAd(matchId: string, device?: string): Promise<OverlayInfo | { error: string }> {
   if (!hasDatabase) return { error: "Database is not connected yet." };
   if (!(await featureOn("ads"))) return { error: "Not available right now." };
   const me = await getSessionUser();
   if (!me) return { error: "Sign in first." };
-  const m = await prisma.liveMatch.findUnique({ where: { id: matchId }, select: { id: true } });
+  const m = await prisma.liveMatch.findUnique({ where: { id: matchId }, select: { id: true, tournamentId: true } });
   if (!m) return { error: "Start the match first (score the first ball), then unlock it." };
-  await prisma.liveMatch.update({ where: { id: m.id }, data: { overlayUnlocked: true } });
+  const err = await spendUnlock(me.id, m, "TRIAL", cleanDevice(device));
+  if (err) return { error: err };
   revalidatePath(`/match/${m.id}`);
-  return (await info(m.id, me.id))!;
+  return (await info(m.id, me.id, cleanDevice(device)))!;
+}
+
+/** Unlock this match with something the user bought: a match token, the tournament pass, or Pro Plus. */
+export async function unlockWithPurchase(matchId: string, source: "CREDIT" | "PASS" | "PRO_PLUS", device?: string): Promise<OverlayInfo | { error: string }> {
+  if (!hasDatabase) return { error: "Database is not connected yet." };
+  if (source !== "CREDIT" && source !== "PASS" && source !== "PRO_PLUS") return { error: "Bad request." };
+  const me = await getSessionUser();
+  if (!me) return { error: "Sign in first." };
+  const m = await prisma.liveMatch.findUnique({ where: { id: matchId }, select: { id: true, tournamentId: true } });
+  if (!m) return { error: "Start the match first (score the first ball), then unlock it." };
+  const err = await spendUnlock(me.id, m, source, cleanDevice(device));
+  if (err) return { error: err };
+  revalidatePath(`/match/${m.id}`);
+  return (await info(m.id, me.id, cleanDevice(device)))!;
 }
 
 // ── Admin ────────────────────────────────────────────────────────────────────
